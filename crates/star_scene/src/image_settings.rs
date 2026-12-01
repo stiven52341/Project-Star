@@ -1,16 +1,18 @@
-//! The settings of an image of the assets folder (decision 88, part D): how
-//! sprites made from it start. They live in a file beside the image, named
-//! after it (`hero.png.image` for `hero.png`). They are starting values:
-//! a sprite takes them when it is made or given the image, and is its own
-//! afterwards. An image without the file starts sprites as the engine
-//! always did.
+//! The settings of an image of the assets folder (decision 88, parts D and
+//! B): how sprites made from it start, and the slices it is cut into. They
+//! live in a file beside the image, named after it (`hero.png.image` for
+//! `hero.png`). The filter, pixels per unit and anchor are starting
+//! values: a sprite takes them when it is made or given the image, and is
+//! its own afterwards. An image without the file starts sprites as the
+//! engine always did, and has no slices.
 
 use serde::{Deserialize, Serialize};
 use star_assets::{AssetFolder, AssetPath};
 use star_core::{EngineError, EngineResult};
 use star_math::Vec2;
-use star_render::{Sprite, TextureFilter};
+use star_render::{PixelRegion, Sprite, TextureFilter};
 
+use crate::image_slices::ImageSlice;
 use crate::scene_file::FilterData;
 use crate::scene_outline::SpriteOutline;
 
@@ -20,8 +22,8 @@ const FORMAT_VERSION: u32 = 1;
 /// What is added to an image's name to name its settings, with its dot.
 pub const IMAGE_SETTINGS_EXTENSION: &str = ".image";
 
-/// How sprites made from an image start.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// How sprites made from an image start, and its slices.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ImageSettings {
     /// How the image is sampled: smooth, or pixelated for pixel art.
     pub filter: TextureFilter,
@@ -31,15 +33,19 @@ pub struct ImageSettings {
     /// The point of the sprite placed at its node, from `(0, 0)` (its
     /// bottom-left corner) to `(1, 1)` (its top-right one).
     pub anchor: Vec2,
+    /// Named rectangles of the image, each with a name of its own.
+    pub slices: Vec<ImageSlice>,
 }
 
 impl Default for ImageSettings {
-    /// Smooth, sized by whoever makes the sprite, anchored at its center.
+    /// Smooth, sized by whoever makes the sprite, anchored at its center,
+    /// without slices.
     fn default() -> Self {
         Self {
             filter: TextureFilter::Smooth,
             pixels_per_unit: None,
             anchor: Sprite::CENTER,
+            slices: Vec::new(),
         }
     }
 }
@@ -95,6 +101,7 @@ impl ImageSettings {
             filter: file.filter.into(),
             pixels_per_unit: file.pixels_per_unit,
             anchor: file.anchor.map_or(Sprite::CENTER, |[x, y]| Vec2::new(x, y)),
+            slices: file.slices.into_iter().map(ImageSlice::from).collect(),
         };
         settings.validate()?;
         Ok(settings)
@@ -113,18 +120,38 @@ impl ImageSettings {
             filter: self.filter.into(),
             pixels_per_unit: self.pixels_per_unit,
             anchor: (self.anchor != Sprite::CENTER).then_some([self.anchor.x, self.anchor.y]),
+            slices: self.slices.iter().map(SliceData::from).collect(),
         };
         toml::to_string(&file)
             .map_err(|error| invalid(&format!("cannot write the image settings: {error}")))
     }
 
+    /// The slice called `name`.
+    #[must_use]
+    pub fn slice(&self, name: &str) -> Option<&ImageSlice> {
+        self.slices.iter().find(|slice| slice.name == name)
+    }
+
     /// Checks that the pixels per unit, if given, are a number above zero,
-    /// and that the anchor is made of numbers.
+    /// that the anchor is made of numbers, and that every slice has a name
+    /// of its own and some pixels.
     ///
     /// # Errors
     ///
     /// Returns [`EngineError::Asset`] naming the first value that is not.
     pub fn validate(&self) -> EngineResult<()> {
+        for (index, slice) in self.slices.iter().enumerate() {
+            validate_slice(slice)?;
+            if self.slices[..index]
+                .iter()
+                .any(|other| other.name == slice.name)
+            {
+                return Err(invalid(&format!(
+                    "two slices are called \"{}\"",
+                    slice.name
+                )));
+            }
+        }
         if self
             .pixels_per_unit
             .is_some_and(|pixels| !(pixels.is_finite() && pixels > 0.0))
@@ -166,6 +193,19 @@ impl ImageSettings {
     }
 }
 
+fn validate_slice(slice: &ImageSlice) -> EngineResult<()> {
+    if slice.name.trim().is_empty() {
+        return Err(invalid("a slice has no name"));
+    }
+    if slice.region.width == 0 || slice.region.height == 0 {
+        return Err(invalid(&format!(
+            "the slice \"{}\" has no pixels",
+            slice.name
+        )));
+    }
+    Ok(())
+}
+
 fn invalid(reason: &str) -> EngineError {
     EngineError::Asset(reason.to_owned())
 }
@@ -181,6 +221,33 @@ struct SettingsFile {
     pixels_per_unit: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     anchor: Option<[f32; 2]>,
+    #[serde(rename = "slice", default, skip_serializing_if = "Vec::is_empty")]
+    slices: Vec<SliceData>,
+}
+
+/// One `[[slice]]` table: its name and `region = [x, y, width, height]`.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SliceData {
+    name: String,
+    region: [u32; 4],
+}
+
+impl From<SliceData> for ImageSlice {
+    fn from(data: SliceData) -> Self {
+        let [x, y, width, height] = data.region;
+        Self::new(data.name, PixelRegion::new(x, y, width, height))
+    }
+}
+
+impl From<&ImageSlice> for SliceData {
+    fn from(slice: &ImageSlice) -> Self {
+        let region = slice.region;
+        Self {
+            name: slice.name.clone(),
+            region: [region.x, region.y, region.width, region.height],
+        }
+    }
 }
 
 #[cfg(test)]
@@ -188,7 +255,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use star_render::{Color, PixelRegion, SpriteSheet};
+    use star_render::{Color, SpriteSheet};
 
     use super::*;
 
@@ -203,6 +270,10 @@ mod tests {
             filter: TextureFilter::Pixelated,
             pixels_per_unit: Some(32.0),
             anchor: Vec2::new(0.5, 0.0),
+            slices: vec![
+                ImageSlice::new("coin", PixelRegion::new(0, 0, 16, 16)),
+                ImageSlice::new("gem", PixelRegion::new(16, 0, 16, 16)),
+            ],
         }
     }
 
@@ -243,7 +314,41 @@ mod tests {
 
         assert!(text.contains("filter = \"pixelated\""), "{text}");
         assert!(text.contains("pixels_per_unit = 32.0"), "{text}");
+        assert!(
+            text.contains("[[slice]]\nname = \"gem\"\nregion = [16, 0, 16, 16]"),
+            "{text}"
+        );
         assert_eq!(ImageSettings::from_text(&text).unwrap(), pixel_art());
+    }
+
+    #[test]
+    fn slices_are_found_by_name() {
+        let settings = pixel_art();
+
+        assert_eq!(
+            settings.slice("gem").map(|slice| slice.region),
+            Some(PixelRegion::new(16, 0, 16, 16))
+        );
+        assert_eq!(settings.slice("star"), None);
+    }
+
+    #[test]
+    fn slices_need_a_name_of_their_own_and_pixels() {
+        let slice =
+            |name: &str, width: u32| ImageSlice::new(name, PixelRegion::new(0, 0, width, 4));
+        let invalid = [
+            vec![slice("coin", 4), slice("coin", 4)],
+            vec![slice("  ", 4)],
+            vec![slice("coin", 0)],
+        ];
+        for slices in invalid {
+            let settings = ImageSettings {
+                slices,
+                ..ImageSettings::default()
+            };
+            assert!(settings.validate().is_err(), "{settings:?}");
+            assert!(settings.to_text().is_err());
+        }
     }
 
     #[test]
@@ -265,6 +370,8 @@ mod tests {
             "format = 1\npixels_per_unit = -16.0",
             "format = 1\nfilter = \"blurry\"",
             "format = 1\nsize = 3",
+            "format = 1\n[[slice]]\nname = \"coin\"\nregion = [0, 0, 0, 4]\n",
+            "format = 1\n[[slice]]\nname = \"coin\"\n",
         ];
         for text in errors {
             assert!(ImageSettings::from_text(text).is_err(), "{text}");

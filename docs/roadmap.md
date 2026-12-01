@@ -1577,7 +1577,28 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 anchor of its image's settings when made in a game.
       - [ ] B. Slices: an image cut into named rectangles of any size, by
             hand, by a grid with margin and spacing, or found by
-            transparency; regions and frames may name them.
+            transparency; regions and frames may name them. The owner
+            chose (2026-11-30): slices are kept in the image's `.image`
+            file; a sprite that names one follows it (it always shows the
+            slice's current rectangle); clips of `.frames` may name them
+            too (B4).
+        - [x] B1. The engine: `ImageSettings::slices` (`[[slice]]` tables
+              with a `name` and a `region = [x, y, width, height]`, each
+              name its own), `SliceGrid` (cells of a size, or of a count
+              of columns and rows, with margin and spacing) and
+              `transparent_slices` (a slice around each part of the image
+              that is seen).
+        - [ ] B2. The editor: a slices tab of the image (double click on
+              it, or a button of its settings), on a canvas like the
+              region window's: slices drawn, moved, resized, renamed and
+              deleted by hand, “Grid…” and “Automatic”.
+        - [ ] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
+              in the inspector (and in the region window), StarScript's
+              `slice` of `Sprite`, compiled and interpreted; the engine
+              shows the slice's current rectangle.
+        - [ ] B4. Clips of `.frames` name slices instead of cells, for
+              sheets of cells of different sizes: the file, the frames
+              editor and the runtime.
       - [ ] C. Painting pixels: pencil, eraser, fill, picker and color, with
             undo, saved to the same PNG.
 - [ ] **Future — Consoles** (PlayStation, Xbox).
