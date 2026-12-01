@@ -143,6 +143,7 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
 | 85 | **Frames per second shown in the game's window, with a digit font of the engine's own** | Agreed with the owner (2026-11-26). A small counter in a corner of the game's window (frames per second and milliseconds per frame), so it is seen in full screen and on phones too, unlike the window's title or the editor. The engine cannot draw text yet (fonts come with the interface nodes, 16h), so the counter's few characters are a tiny pixel font written in code, drawn as overlays (`Frame::draw_overlay`): no dependency. `show_fps` in `project.toml` says when it is shown: `"editor"` (the default: when played from the editor), `"always"` or `"never"`; F3 shows or hides it while playing, and StarScript's `Debug.show_fps(shown)` too |
 | 86 | **2D shapes are sprites of images the engine brings; their bodies take their shape** | Agreed with the owner (2026-11-26), over a new `Shape2D` node. `@square` and `@circle` (`star_assets::BuiltinImage`) are asset paths no file takes by chance; `AssetFolder::load_image` makes their pixels (a white square, a white circle smooth at its edge) without reading anything, so they work in games, in “Play”, exported, packaged and in the editor alike. A `Sprite` shows one in its color, scaled as any sprite. A 2D body on a node whose sprite shows one always takes its shape and the sprite's size: a rectangle of the square, a circle as wide as the circle's largest side (keeping the body's offset); its own shape is not used. `visible = false` already hides a node without touching its body |
 | 87 | **An audio editor in parts, after Unity's** | Agreed with the owner (2026-11-27): (a) a tab of each sound, with its waveform and details, heard in the editor through an output of its own; (b) a `SoundPlayer` node, as Unity's audio source: a sound, its volume, looping and playing on start, in scenes and StarScript; (c) groups of sounds with their volume, in a mixer; (d) 2D and 3D sound, quieter with the distance to the camera and panned left or right. Each part comes with its tests, compiled and interpreted where StarScript reaches it |
+| 88 | **A sprite editor in parts, after Godot's; an image's settings are starting values kept beside it** | Agreed with the owner (2026-11-27 and 2026-11-30): (A) regions in pixels (`PixelRegion`, scenes' `region = [x, y, width, height]`, StarScript's `region_x/y/width/height`, the editor's “Edit region…” window); (D) the settings of each image in a TOML file beside it named after it (`hero.png.image`, `star_scene::ImageSettings`): filter, pixels per unit and anchor, which a sprite takes when it is made or given the image (and again with “Apply image settings”), and is its own afterwards; pixels per unit give the sprite the size of the part of the image it shows. An image without the file starts sprites as before. Then (B) slices and (C) painting pixels. Rejected: settings applied live to every sprite of the image unless it overrides them, as Unity does (scenes would mark each value as their own, and the engine, the compiled and the interpreted games would read the files while playing: far more parts for little gain) |
 
 ## ECS
 
@@ -339,6 +340,14 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   on each other. Damaged packets are skipped; a sound that changes its
   channels or rate midway is an error. Playback comes in the next steps of
   Phase 7.
+- An image may have **settings** in a file beside it, named after it
+  (`sprites/hero.png.image`, decision 88): `star_scene::ImageSettings`,
+  TOML with `format = 1`, `filter` (`"smooth"` or `"pixelated"`),
+  `pixels_per_unit` and `anchor`, every value optional. They are the
+  values sprites start with (`ImageSettings::apply_to`); an image without
+  the file has the defaults (smooth, sized by whoever makes the sprite,
+  anchored at its center). `AssetFolder::read_text_if_present` tells a
+  missing file (the defaults) from one that cannot be read (an error).
 
 ## Input
 

@@ -108,21 +108,41 @@ impl AssetFolder {
     ///
     /// Returns [`EngineError::Asset`] if the file does not exist or cannot be read.
     pub fn read(&self, path: &AssetPath) -> EngineResult<Vec<u8>> {
+        self.read_bytes(path)
+            .map_err(|error| self.cannot_read(path, &error))
+    }
+
+    /// The text of the asset at `path`, or `None` if there is no such
+    /// file: for assets that may be left out, such as an image's settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError::Asset`] if the file exists but cannot be read
+    /// or is not UTF-8 text.
+    pub fn read_text_if_present(&self, path: &AssetPath) -> EngineResult<Option<String>> {
+        match self.read_bytes(path) {
+            Ok(bytes) => text_of(path, bytes).map(Some),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(self.cannot_read(path, &error)),
+        }
+    }
+
+    fn read_bytes(&self, path: &AssetPath) -> std::io::Result<Vec<u8>> {
         match &self.source {
-            Source::Directory(root) => {
-                let file = root.join(path.to_relative_path());
-                std::fs::read(&file).map_err(|error| {
-                    EngineError::Asset(format!(
-                        "cannot read \"{path}\" ({}): {error}",
-                        file.display()
-                    ))
-                })
-            }
-            Source::Packaged(files) => files.read(path.as_str()).map_err(|error| {
-                EngineError::Asset(format!(
-                    "cannot read \"{path}\" from the game's package: {error}"
-                ))
-            }),
+            Source::Directory(root) => std::fs::read(root.join(path.to_relative_path())),
+            Source::Packaged(files) => files.read(path.as_str()),
+        }
+    }
+
+    fn cannot_read(&self, path: &AssetPath, error: &std::io::Error) -> EngineError {
+        match &self.source {
+            Source::Directory(root) => EngineError::Asset(format!(
+                "cannot read \"{path}\" ({}): {error}",
+                root.join(path.to_relative_path()).display()
+            )),
+            Source::Packaged(_) => EngineError::Asset(format!(
+                "cannot read \"{path}\" from the game's package: {error}"
+            )),
         }
     }
 
@@ -132,8 +152,7 @@ impl AssetFolder {
     ///
     /// Returns [`EngineError::Asset`] if the file cannot be read or is not UTF-8 text.
     pub fn read_text(&self, path: &AssetPath) -> EngineResult<String> {
-        String::from_utf8(self.read(path)?)
-            .map_err(|_| EngineError::Asset(format!("\"{path}\" is not UTF-8 text")))
+        text_of(path, self.read(path)?)
     }
 
     /// Reads and decodes the image at `path`, in the format of its
@@ -193,6 +212,12 @@ impl AssetFolder {
             .decode(&bytes)
             .map_err(|error| EngineError::Asset(format!("\"{path}\": {error}")))
     }
+}
+
+/// The bytes of the asset at `path` as text.
+fn text_of(path: &AssetPath, bytes: Vec<u8>) -> EngineResult<String> {
+    String::from_utf8(bytes)
+        .map_err(|_| EngineError::Asset(format!("\"{path}\" is not UTF-8 text")))
 }
 
 #[cfg(test)]
@@ -268,6 +293,24 @@ mod tests {
             "name = \"Nivel\""
         );
         assert!(folder.0.read_text(&path("binary.scene")).is_err());
+    }
+
+    #[test]
+    fn assets_that_may_be_left_out_are_read_if_present() {
+        let folder = TemporaryFolder::new("optional");
+        folder.write("hero.png.image", b"format = 1");
+        folder.write("broken.png.image", &[0xFF, 0xFE]);
+
+        let present = folder.0.read_text_if_present(&path("hero.png.image"));
+        assert_eq!(present.unwrap().as_deref(), Some("format = 1"));
+        let missing = folder.0.read_text_if_present(&path("other.png.image"));
+        assert_eq!(missing.unwrap(), None);
+        assert!(
+            folder
+                .0
+                .read_text_if_present(&path("broken.png.image"))
+                .is_err()
+        );
     }
 
     #[test]

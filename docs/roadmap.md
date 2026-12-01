@@ -1551,7 +1551,22 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               opens a window with the image (zoom, pan), where a rectangle
               is dragged, snapped to pixels or to the sheet's cells.
       - [ ] D. Import settings of each image (filter, pixels per unit,
-            default anchor), kept in a file beside it.
+            default anchor), kept in a file beside it. The owner chose
+            (2026-11-30) starting values: a sprite takes them when it is
+            made or given the image, and is its own afterwards; pixels per
+            unit give it the size of the part of the image it shows.
+        - [x] D1. The engine: `star_scene::ImageSettings`, read from and
+              written to `<image>.image` (TOML: `filter`,
+              `pixels_per_unit`, `anchor`), the defaults without the file,
+              and `apply_to` a sprite.
+        - [ ] D2. The editor: the settings edited when the image is
+              selected in the assets panel (the file kept beside the
+              image when it is moved, renamed or deleted, and not listed
+              on its own); used when a sprite is dropped, created or given
+              the image; “Apply image settings” in the sprite's inspector.
+        - [ ] D3. StarScript: `Sprite(name, texture)` takes the settings of
+              its image when made in a game, compiled and interpreted (the
+              games' packages carry the settings files).
       - [ ] B. Slices: an image cut into named rectangles of any size, by
             hand, by a grid with margin and spacing, or found by
             transparency; regions and frames may name them.
