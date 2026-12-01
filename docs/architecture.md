@@ -950,6 +950,19 @@ had when the window opened, and “Done” (or closing the window) keeps it.
 The image is loaded by `image_texture.rs`, shared with the frames editor.
 Images of the engine (`@square`, `@circle`) have no pixels to choose from.
 
+An image's settings (decision 88, part D) are edited in the inspector when
+the image is clicked in the assets panel (`workspace/image_inspector.rs`):
+filter, “Size from pixels” with its pixels per unit (and the size the whole
+image would have), and anchor, each change saved at once in the file
+beside the image. The inspector shows them until a node is clicked in the
+tree or the view, or the image is moved or deleted. The panel does not
+list settings files, and renames and deletes them with their image
+(`asset_files.rs`). Sprites take them (`scene_editor/image_settings.rs`)
+when an image is dropped on a 2D scene, when a sprite node is created or
+added to a node, when a sprite is given another image, and with “Apply
+image settings” in its inspector; an image or settings that cannot be read
+leave the sprite as it was, with a warning in the console.
+
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.
 A node's “Animator” part (`scene_editor/animator_rows.rs`) chooses its

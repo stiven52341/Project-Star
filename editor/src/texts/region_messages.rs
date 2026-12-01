@@ -45,6 +45,17 @@ impl Texts {
         self.pick("Done", "Listo")
     }
 
+    pub(crate) const fn apply_image_settings(&self) -> &'static str {
+        self.pick("Apply image settings", "Aplicar ajustes de la imagen")
+    }
+
+    pub(crate) const fn apply_image_settings_hint(&self) -> &'static str {
+        self.pick(
+            "Gives the sprite the filter, anchor and size (from its pixels per unit) of its image's settings again.",
+            "Vuelve a dar al sprite el filtro, el ancla y el tamaño (por sus píxeles por unidad) de los ajustes de su imagen.",
+        )
+    }
+
     pub(crate) const fn image_not_loaded(&self) -> &'static str {
         self.pick(
             "The image cannot be loaded: see the console.",

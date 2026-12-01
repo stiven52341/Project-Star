@@ -1,12 +1,14 @@
 //! What the assets panel does to the files of the assets folder: creating
 //! folders and files ready to use, renaming and deleting them. Paths are
-//! inside the assets folder, with `/` between folders.
+//! inside the assets folder, with `/` between folders. An image's settings
+//! file (decision 88) goes wherever its image goes.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use star_engine::prelude::SceneOutline;
+use star_engine::star_scene::IMAGE_SETTINGS_EXTENSION;
 
 use super::project_classes::is_class_taken;
 use crate::blueprint_editor::{BlueprintTemplate, new_blueprint_text, new_script_text};
@@ -319,7 +321,25 @@ pub(super) fn rename(
         return Err(AssetFileError::ClassExists(stem.to_owned()));
     }
     fs::rename(assets.join(path), target)?;
+    if !is_folder {
+        move_settings(assets, path, &new_path)?;
+    }
     Ok(new_path)
+}
+
+/// Moves the settings of the file at `from`, if it has any, after it to
+/// `to`.
+fn move_settings(assets: &Path, from: &str, to: &str) -> io::Result<()> {
+    let settings = settings_file(assets, from);
+    if settings.exists() {
+        fs::rename(settings, settings_file(assets, to))?;
+    }
+    Ok(())
+}
+
+/// Where the settings of the file at `path` are, if it has any.
+fn settings_file(assets: &Path, path: &str) -> std::path::PathBuf {
+    assets.join(format!("{path}{IMAGE_SETTINGS_EXTENSION}"))
 }
 
 /// Deletes the file or folder (with everything in it) at `path`.
@@ -330,9 +350,12 @@ pub(super) fn rename(
 pub(super) fn delete(assets: &Path, path: &str, is_folder: bool) -> io::Result<()> {
     let target = assets.join(path);
     if is_folder {
-        fs::remove_dir_all(target)
-    } else {
-        fs::remove_file(target)
+        return fs::remove_dir_all(target);
+    }
+    fs::remove_file(target)?;
+    match fs::remove_file(settings_file(assets, path)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 
@@ -570,6 +593,26 @@ mod tests {
         let result = rename(assets.path(), &first, "Two", false);
 
         assert!(matches!(result, Err(AssetFileError::AlreadyExists(_))));
+    }
+
+    #[test]
+    fn images_take_their_settings_when_renamed_and_deleted() {
+        let assets = assets("asset_files_image_settings");
+        let folder = assets.path().join("levels");
+        fs::write(folder.join("hero.png"), b"image").unwrap();
+        fs::write(folder.join("hero.png.image"), b"format = 1").unwrap();
+        fs::write(folder.join("plain.png"), b"image").unwrap();
+
+        let renamed = rename(assets.path(), "levels/hero.png", "knight", false).unwrap();
+
+        assert_eq!(renamed, "levels/knight.png");
+        assert!(folder.join("knight.png.image").exists());
+        assert!(!folder.join("hero.png.image").exists());
+        delete(assets.path(), &renamed, false).unwrap();
+        assert!(!folder.join("knight.png.image").exists());
+        rename(assets.path(), "levels/plain.png", "simple", false).unwrap();
+        delete(assets.path(), "levels/simple.png", false).unwrap();
+        assert!(!folder.join("simple.png").exists());
     }
 
     #[test]

@@ -10,6 +10,7 @@ mod console_panel;
 mod documents;
 mod editor_camera;
 mod grid;
+mod image_inspector;
 mod inspector_panel;
 mod live_check;
 mod menu_bar;
@@ -32,6 +33,7 @@ pub(crate) use self::assets_panel::{DEFAULT_ICON_SIZE, ICON_SIZES};
 use self::class_rename::ClassRename;
 use self::console_panel::ConsolePanel;
 use self::documents::{ActiveDocument, Documents};
+use self::image_inspector::ImageInspector;
 use self::inspector_panel::show_inspector;
 use self::live_check::LiveCheck;
 use self::menu_bar::{
@@ -132,6 +134,9 @@ pub(crate) struct EditorWindow {
     show_fps: ShowFps,
     /// A size of the icons chosen this frame, to hand to the preferences.
     icon_size_chosen: Option<u16>,
+    /// The image clicked last in the assets panel, whose settings the
+    /// inspector shows until a node is clicked in the tree or the view.
+    image_inspector: Option<ImageInspector>,
 }
 
 impl EditorWindow {
@@ -185,6 +190,7 @@ impl EditorWindow {
             about_open: false,
             show_fps,
             icon_size_chosen: None,
+            image_inspector: None,
         }
     }
 
@@ -209,72 +215,33 @@ impl EditorWindow {
         self.follow_timeline();
         let mut action = self.show_menu(ui);
         egui::Panel::bottom("status_bar").show(ui, |ui| self.show_status_bar(ui));
-        egui::Panel::left("hierarchy")
+        let hierarchy = egui::Panel::left("hierarchy")
             .resizable(true)
             .default_size(SIDE_PANEL_WIDTH)
             .min_size(SIDE_PANEL_MIN_WIDTH)
-            .show(ui, |ui| self.show_hierarchy(ui));
+            .show(ui, |ui| self.show_hierarchy(ui))
+            .response
+            .rect;
+        if clicked_in(ui.ctx(), hierarchy) {
+            self.image_inspector = None;
+        }
         egui::Panel::right("inspector")
             .resizable(true)
             .default_size(SIDE_PANEL_WIDTH)
             .min_size(SIDE_PANEL_MIN_WIDTH)
-            .show(ui, |ui| match self.documents.active() {
-                ActiveDocument::Scene => show_inspector(
-                    ui,
-                    &self.project,
-                    self.documents.scene_mut(),
-                    self.assets.images(),
-                    AssetFiles {
-                        folder: self.assets.directory(),
-                        paths: self.assets.animations(),
-                        keyframes: self.assets.keyframes(),
-                        states: self.assets.states(),
-                        models: self.assets.models(),
-                        sounds: self.assets.sounds(),
-                    },
-                    self.live_check.outline().map(|outline| &outline.classes),
-                ),
-                ActiveDocument::Blueprint(tab) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    tab.show_inspector(ui, self.problems.problems());
-                }
-                ActiveDocument::Script(_) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    ui.weak(texts::current().script_inspector_hint());
-                }
-                ActiveDocument::Sound(_) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    ui.weak(texts::current().sound_inspector_hint());
-                }
-                ActiveDocument::Mixer(_) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    ui.weak(texts::current().mixer_hint());
-                }
-                ActiveDocument::Frames(tab) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .show(ui, |ui| tab.show_inspector(ui));
-                }
-                ActiveDocument::States(tab) => {
-                    ui.strong(texts::current().inspector);
-                    ui.separator();
-                    egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .show(ui, |ui| tab.show_inspector(ui));
-                }
-            });
+            .show(ui, |ui| self.show_inspector(ui));
         egui::Panel::bottom("bottom_panel")
             .resizable(true)
             .default_size(BOTTOM_PANEL_HEIGHT)
             .min_size(BOTTOM_PANEL_MIN_HEIGHT)
             .show(ui, |ui| self.show_bottom_panel(ui));
-        egui::CentralPanel::default().show(ui, |ui| self.show_central_area(ui));
+        let central = egui::CentralPanel::default()
+            .show(ui, |ui| self.show_central_area(ui))
+            .response
+            .rect;
+        if clicked_in(ui.ctx(), central) {
+            self.image_inspector = None;
+        }
         if let Some(scene) = self.documents.scene_mut() {
             scene.show_class_choice(ui.ctx());
             scene.settle(ui.ctx());
@@ -290,6 +257,70 @@ impl EditorWindow {
         }
         self.show_about(ui.ctx());
         action
+    }
+
+    /// The inspector: the settings of the image clicked last, if there is
+    /// one, or else what the active document has to show.
+    fn show_inspector(&mut self, ui: &mut egui::Ui) {
+        if let Some(image) = &mut self.image_inspector {
+            ui.strong(texts::current().image_settings());
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .auto_shrink(false)
+                .show(ui, |ui| image.show(ui));
+            return;
+        }
+        match self.documents.active() {
+            ActiveDocument::Scene => show_inspector(
+                ui,
+                &self.project,
+                self.documents.scene_mut(),
+                self.assets.images(),
+                AssetFiles {
+                    folder: self.assets.directory(),
+                    paths: self.assets.animations(),
+                    keyframes: self.assets.keyframes(),
+                    states: self.assets.states(),
+                    models: self.assets.models(),
+                    sounds: self.assets.sounds(),
+                },
+                self.live_check.outline().map(|outline| &outline.classes),
+            ),
+            ActiveDocument::Blueprint(tab) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                tab.show_inspector(ui, self.problems.problems());
+            }
+            ActiveDocument::Script(_) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                ui.weak(texts::current().script_inspector_hint());
+            }
+            ActiveDocument::Sound(_) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                ui.weak(texts::current().sound_inspector_hint());
+            }
+            ActiveDocument::Mixer(_) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                ui.weak(texts::current().mixer_hint());
+            }
+            ActiveDocument::Frames(tab) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| tab.show_inspector(ui));
+            }
+            ActiveDocument::States(tab) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| tab.show_inspector(ui));
+            }
+        }
     }
 
     /// The menu bar, and what its entries do. Returns what the editor
@@ -593,12 +624,19 @@ impl EditorWindow {
                 Some(AssetEvent::Listen(path)) => {
                     self.audio.listen(self.assets.directory(), &path);
                 }
-                Some(AssetEvent::Gone(path)) => self.forget(&path),
+                Some(AssetEvent::Gone(path)) => {
+                    self.forget(&path);
+                    self.stop_inspecting_image(&path);
+                }
                 Some(AssetEvent::Renamed { from, to }) => {
                     self.forget(&from);
+                    self.stop_inspecting_image(&from);
                     self.rename_class(&from, &to);
                 }
                 Some(AssetEvent::IconSizeChosen(size)) => self.icon_size_chosen = Some(size),
+                Some(AssetEvent::Inspect(path)) => {
+                    self.image_inspector = ImageInspector::open(self.assets.directory(), path);
+                }
                 None => {}
             },
             BottomTab::Problems => {
@@ -639,6 +677,18 @@ impl EditorWindow {
 
     /// Closes what was open from the file or folder at `path`, which is
     /// gone.
+    /// Stops showing the settings of an image moved or deleted from
+    /// `path`, or from inside the folder at `path`.
+    fn stop_inspecting_image(&mut self, path: &str) {
+        if self
+            .image_inspector
+            .as_ref()
+            .is_some_and(|inspector| inspector.is_of(path))
+        {
+            self.image_inspector = None;
+        }
+    }
+
     fn forget(&mut self, path: &str) {
         self.documents.forget(path);
         if self.documents.scene_mut().is_none() {
@@ -801,3 +851,13 @@ fn show_engine_preparing(ui: &mut egui::Ui) {
 
 /// Where the source code is published, as the GPL asks programs to tell users.
 const REPOSITORY_URL: &str = env!("CARGO_PKG_REPOSITORY");
+/// Whether the primary button was clicked inside `area` this frame.
+fn clicked_in(ctx: &egui::Context, area: egui::Rect) -> bool {
+    ctx.input(|input| {
+        input.pointer.primary_clicked()
+            && input
+                .pointer
+                .interact_pos()
+                .is_some_and(|point| area.contains(point))
+    })
+}

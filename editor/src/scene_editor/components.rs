@@ -17,6 +17,7 @@ use star_engine::star_scene::{
 };
 
 use super::animator_rows::new_animator;
+use super::image_settings::give_image_settings;
 use super::properties::NodeContext;
 use crate::project::ProjectDimension;
 use crate::texts;
@@ -43,6 +44,7 @@ pub(super) fn add_component_menu(
     context: &NodeContext<'_>,
 ) -> bool {
     let (dimension, images) = (context.dimension, context.images);
+    let assets = context.animations.folder;
     let texts = texts::current();
     let mut added = false;
     ui.menu_button(texts.add_component, |ui| {
@@ -66,7 +68,9 @@ pub(super) fn add_component_menu(
                 if node.sprite.is_none() {
                     match new_sprite(images) {
                         Some(sprite) => offer(ui, true, texts.sprite_section, &mut || {
-                            node.sprite = Some(sprite.clone());
+                            let mut sprite = sprite.clone();
+                            give_image_settings(&mut sprite, assets);
+                            node.sprite = Some(sprite);
                         }),
                         None => {
                             ui.add_enabled(false, egui::Button::new(texts.sprite_section))

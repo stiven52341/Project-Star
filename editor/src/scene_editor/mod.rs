@@ -19,6 +19,7 @@ mod exported_fields;
 mod fields;
 mod gizmo;
 mod history;
+mod image_settings;
 mod key_buttons;
 mod picking;
 mod properties;
@@ -53,6 +54,7 @@ pub(crate) use self::gizmo::{
     Drag, Handle, HandleShape, Lens, Target, Tip, Tool, handle_at, shapes,
 };
 use self::history::{KeyframeFiles, Now, SceneHistory, Snapshot};
+use self::image_settings::give_node_image_settings;
 pub(crate) use self::picking::Ray;
 use self::properties::{NodeContext, edit_node};
 use self::timeline::{Change, Timeline, TimelineFile};
@@ -256,9 +258,10 @@ impl SceneDocument {
             ProjectDimension::ThreeD => place.1.translation(),
         });
         let name = unique_child_name(outline, parent, image.node_name());
-        let Some(node) = image.node(name, self.dimension, world, place) else {
+        let Some(mut node) = image.node(name, self.dimension, world, place) else {
             return;
         };
+        give_node_image_settings(&mut node, &self.assets);
         match outline.add_node(parent, node) {
             Ok(index) => {
                 self.selected = Some(index);
@@ -432,6 +435,7 @@ impl SceneDocument {
             outline,
             selected: &mut self.selected,
             dimension: self.dimension,
+            assets: &self.assets,
         };
         let changed = match action {
             TreeAction::Create { parent, template } => editor.add_child(parent, template, images),
@@ -600,6 +604,8 @@ struct TreeEditor<'scene> {
     outline: &'scene mut SceneOutline,
     selected: &'scene mut Option<usize>,
     dimension: ProjectDimension,
+    /// The assets folder, whose images' settings new sprites take.
+    assets: &'scene Path,
 }
 
 impl TreeEditor<'_> {
@@ -607,6 +613,7 @@ impl TreeEditor<'_> {
     fn add_child(&mut self, parent: usize, template: NodeTemplate, images: &[String]) -> bool {
         let name = unique_child_name(self.outline, parent, template.node_name());
         let mut node = template.build(name, self.dimension, images);
+        give_node_image_settings(&mut node, self.assets);
         if self.outline.main_camera().is_some() {
             stop_being_main(&mut node);
         }
@@ -792,6 +799,7 @@ mod tests {
             outline: scene.content.as_mut().unwrap(),
             selected: &mut scene.selected,
             dimension: scene.dimension,
+            assets: &scene.assets,
         }
     }
 

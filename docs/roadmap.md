@@ -1559,7 +1559,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               written to `<image>.image` (TOML: `filter`,
               `pixels_per_unit`, `anchor`), the defaults without the file,
               and `apply_to` a sprite.
-        - [ ] D2. The editor: the settings edited when the image is
+        - [x] D2. The editor: the settings edited when the image is
               selected in the assets panel (the file kept beside the
               image when it is moved, renamed or deleted, and not listed
               on its own); used when a sprite is dropped, created or given

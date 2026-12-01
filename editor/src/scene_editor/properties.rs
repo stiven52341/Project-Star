@@ -30,6 +30,7 @@ use super::fields::{
     color_row, fraction_row, number_from_row, number_row, size2_row, size3_row, tags_row, text_row,
     vec2_row, vec3_row, whole_row,
 };
+use super::image_settings::give_image_settings;
 use super::key_buttons::{KeyButtons, keyed};
 use super::region_window::region_window_row;
 use star_script::semantic::ClassTable;
@@ -295,9 +296,14 @@ fn edit_sprite(
 ) -> bool {
     let texts = texts::current();
     let mut texture = Some(sprite.texture.clone());
-    let mut changed = image_row(ui, &mut texture, context.images, false, keys);
+    let image_changed = image_row(ui, &mut texture, context.images, false, keys);
+    let mut changed = image_changed;
     if let Some(texture) = texture {
         sprite.texture = texture;
+    }
+    // A sprite given an image starts as the image's settings say.
+    if image_changed {
+        give_image_settings(sprite, context.animations.folder);
     }
     changed |= filter_row(ui, &mut sprite.filter, keys);
     changed |= size2_row(
@@ -308,6 +314,7 @@ fn edit_sprite(
     changed |= vec2_row(ui, texts.anchor, &mut sprite.anchor);
     changed |= region_rows(ui, &mut sprite.region);
     changed |= region_window_row(ui, sprite, context.animations.folder);
+    changed |= apply_settings_row(ui, sprite, context.animations.folder);
     changed |= sheet_rows(ui, &mut sprite.sheet, keys);
     changed |= color_row(ui, keyed(keys, texts.color, &["color"]), &mut sprite.color);
     changed
@@ -317,6 +324,29 @@ fn edit_sprite(
             &mut sprite.layer,
             i32::MIN..=i32::MAX,
         )
+}
+
+/// “Apply image settings”: gives the sprite the settings of its image
+/// again, after they changed or the sprite was changed by hand. Images of
+/// the engine (`@square`) have none.
+fn apply_settings_row(ui: &mut egui::Ui, sprite: &mut SpriteOutline, assets: &Path) -> bool {
+    let texts = texts::current();
+    ui.label("");
+    let has_settings = sprite.texture.builtin_image().is_none();
+    let clicked = ui
+        .add_enabled(
+            has_settings,
+            egui::Button::new(texts.apply_image_settings()),
+        )
+        .on_hover_text(texts.apply_image_settings_hint())
+        .clicked();
+    ui.end_row();
+    if !clicked {
+        return false;
+    }
+    let before = sprite.clone();
+    give_image_settings(sprite, assets);
+    *sprite != before
 }
 
 /// The part of the image a sprite shows, in pixels: its corner, then its

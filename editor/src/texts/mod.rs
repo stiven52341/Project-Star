@@ -8,6 +8,7 @@ mod asset_messages;
 mod console_messages;
 mod english;
 mod frames_messages;
+mod image_messages;
 mod messages;
 mod region_messages;
 mod scene_messages;

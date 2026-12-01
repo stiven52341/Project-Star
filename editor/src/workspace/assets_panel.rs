@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use star_engine::prelude::AssetPath;
 use star_engine::star_assets::{ImageFormat, ModelFormat, SoundFormat};
+use star_engine::star_scene::IMAGE_SETTINGS_EXTENSION;
 
 use super::asset_actions::{AssetActions, Choice, Outcome, Target};
 use super::asset_files::NewAsset;
@@ -69,11 +70,15 @@ pub(crate) enum AssetEvent {
     IconSizeChosen(u16),
     /// Asked to hear the sound at this path.
     Listen(String),
+    /// Clicked the image at this path: the inspector shows its settings.
+    Inspect(String),
 }
 
 /// What the user chose in a menu or with a key.
 enum MenuChoice {
     Open(Entry),
+    /// Show the settings of the image at this path.
+    Inspect(String),
     Listen(String),
     Act(Choice),
     Refresh,
@@ -343,6 +348,7 @@ impl AssetsPanel {
         match choice {
             MenuChoice::Open(entry) => self.open(&entry).map(AssetEvent::Opened),
             MenuChoice::Listen(path) => Some(AssetEvent::Listen(path)),
+            MenuChoice::Inspect(path) => Some(AssetEvent::Inspect(path)),
             MenuChoice::Act(choice) => {
                 self.actions.choose(choice);
                 None
@@ -531,9 +537,12 @@ impl AssetsPanel {
             galley,
             text_color,
         );
-        let mut choice = response
-            .double_clicked()
-            .then(|| MenuChoice::Open(entry.clone()));
+        let mut choice = if response.double_clicked() {
+            Some(MenuChoice::Open(entry.clone()))
+        } else {
+            (response.clicked() && entry.kind == AssetKind::Image)
+                .then(|| MenuChoice::Inspect(entry.path.clone()))
+        };
         let dimension = self.actions.dimension();
         let is_main_scene = self.main_scene.as_deref() == Some(entry.path.as_str());
         response.context_menu(|ui| tile_menu(ui, entry, dimension, is_main_scene, &mut choice));
@@ -607,6 +616,7 @@ fn entries_of(nodes: &[FileNode], open_folder: &[String]) -> Option<Vec<Entry>> 
     Some(
         shown
             .iter()
+            .filter(|node| !is_image_settings(node))
             .map(|node| {
                 let name = node.name().to_owned();
                 let kind = match node {
@@ -621,6 +631,18 @@ fn entries_of(nodes: &[FileNode], open_folder: &[String]) -> Option<Vec<Entry>> 
             })
             .collect(),
     )
+}
+
+/// Whether `node` is the settings file of an image (`hero.png.image`),
+/// which is not listed: it goes wherever its image goes, and the inspector
+/// edits it when the image is clicked.
+fn is_image_settings(node: &FileNode) -> bool {
+    let FileNode::File { name } = node else {
+        return false;
+    };
+    name.strip_suffix(IMAGE_SETTINGS_EXTENSION)
+        .and_then(|image| AssetPath::new(image).ok())
+        .is_some_and(|image| ImageFormat::of(&image).is_ok())
 }
 
 /// The menu of a tile: open it, rename it, delete it, copy its path, show
@@ -870,6 +892,20 @@ mod tests {
         let kinds: Vec<_> = entries.iter().map(|entry| entry.kind).collect();
         assert_eq!(kinds, [AssetKind::Folder, AssetKind::Scene]);
         assert_eq!(entries[1].path, "level.scene");
+    }
+
+    #[test]
+    fn the_settings_of_images_are_not_listed() {
+        let nodes = vec![
+            file("hero.png"),
+            file("hero.png.image"),
+            file("notes.image"),
+        ];
+
+        let entries = entries_of(&nodes, &[]).unwrap();
+
+        let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, ["hero.png", "notes.image"]);
     }
 
     #[test]
