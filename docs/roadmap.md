@@ -1591,7 +1591,9 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [ ] B2. The editor: a slices tab of the image (double click on
               it, or a button of its settings), on a canvas like the
               region window's: slices drawn, moved, resized, renamed and
-              deleted by hand, “Grid…” and “Automatic”.
+              deleted by hand, “Grid…” and “Automatic”; and choosing a
+              slice in the region window (“Edit region…”), left over
+              from B3.
         - [x] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
               in the inspector (and in the region window), StarScript's
               `slice` of `Sprite`, compiled and interpreted; the engine
