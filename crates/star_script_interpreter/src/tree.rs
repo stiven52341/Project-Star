@@ -338,6 +338,12 @@ pub(crate) enum EngineField {
     Rows,
     Frame,
     Frames,
+    /// `region_x`, `region_y`, `region_width` and `region_height` of
+    /// `Sprite`: the part of its image it shows, in pixels.
+    RegionX,
+    RegionY,
+    RegionWidth,
+    RegionHeight,
     /// `kind`, `intensity`, `range`, `angle` and `blend` of `Light2D`
     /// (`kind` of `Body` too).
     Kind,

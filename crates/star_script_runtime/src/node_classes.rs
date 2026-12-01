@@ -32,6 +32,16 @@ pub struct SpriteFields<H: Host> {
     /// `frames`: the asset path of the `.frames` file of its animations;
     /// empty for none.
     pub frames: Field<String>,
+    /// `region_x`: pixels from the image's left side to the part shown.
+    pub region_x: Field<i32>,
+    /// `region_y`: pixels from the image's top side to the part shown.
+    pub region_y: Field<i32>,
+    /// `region_width`: width in pixels of the part shown; 0 shows the
+    /// whole image.
+    pub region_width: Field<i32>,
+    /// `region_height`: height in pixels of the part shown; 0 shows the
+    /// whole image.
+    pub region_height: Field<i32>,
     /// The clip playing, or the last one played; empty before any.
     pub(crate) animation: Field<String>,
     /// Whether `animation` is playing.
@@ -55,6 +65,10 @@ impl<H: Host> SpriteFields<H> {
             rows: Field::new(1),
             frame: Field::new(0),
             frames: Field::new(String::new()),
+            region_x: Field::new(0),
+            region_y: Field::new(0),
+            region_width: Field::new(0),
+            region_height: Field::new(0),
             animation: Field::new(String::new()),
             playing: Cell::new(false),
             clip_time: Cell::new(0.0),

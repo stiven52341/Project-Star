@@ -478,6 +478,10 @@ fn add_sprite_class(classes: &mut ClassTable, node: ClassId, color: ClassId) -> 
         native_field("rows", Type::Int),
         native_field("frame", Type::Int),
         native_field("frames", Type::String),
+        native_field("region_x", Type::Int),
+        native_field("region_y", Type::Int),
+        native_field("region_width", Type::Int),
+        native_field("region_height", Type::Int),
     ];
     sprite.constructor = Some(native_constructor(&[
         ("name", Type::String),

@@ -1543,7 +1543,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `[x, y, width, height]` in pixels; `SpriteFile` has one; the
               inspector edits it in pixels (a width or height of 0 is the
               whole image).
-        - [ ] A2. StarScript: `region_x`, `region_y`, `region_width` and
+        - [x] A2. StarScript: `region_x`, `region_y`, `region_width` and
               `region_height` of `Sprite`, in pixels (a width of 0 is the
               whole image), compiled and interpreted; scenes loaded by
               scripts keep their sprites' regions.

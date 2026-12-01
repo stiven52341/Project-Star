@@ -25,7 +25,7 @@ use star_core::EngineResult;
 use star_ecs::{Entity, World};
 use star_math::{Mat4, Vec2, Vec3};
 use star_physics::{BodySettings, ContactPhase};
-use star_render::{Camera, Color, Sprite, SpriteSheet, TextureFilter};
+use star_render::{Camera, Color, PixelRegion, Sprite, SpriteSheet, TextureFilter};
 use star_scene::{
     Body2D, Body3D, ClipAt, GlobalTransform2D, GlobalTransform3D, Hidden, Hierarchy, Light2dNode,
     LightNode, ModelNode, ModelPose, Name, NodeBody, NodeContact, PhysicsNodes, PhysicsNodes3d,
@@ -99,6 +99,8 @@ pub struct ScriptSprite<'a> {
     pub color: Color,
     /// How the image is cut into cells, and the one shown.
     pub sheet: SpriteSheet,
+    /// The part of the image shown, in pixels; `None` for all of it.
+    pub region: Option<PixelRegion>,
 }
 
 /// A StarScript `Camera2D`, as the generated game describes it.
@@ -636,6 +638,7 @@ impl ScriptNodes {
                 file.layer = sprite.layer;
                 file.color = sprite.color;
                 file.sheet = sprite.sheet;
+                file.region = sprite.region;
             }
             same_image
         });
@@ -644,11 +647,12 @@ impl ScriptNodes {
         }
         match AssetPath::new(sprite.texture) {
             Ok(path) => {
-                let file = SpriteFile::new(path, sprite.size)
+                let mut file = SpriteFile::new(path, sprite.size)
                     .with_filter(filter)
                     .with_layer(sprite.layer)
                     .with_color(sprite.color)
                     .with_sheet(sprite.sheet);
+                file.region = sprite.region;
                 world.insert(entity, file)?;
             }
             Err(error) => {
@@ -802,6 +806,7 @@ mod tests {
             pixelated: true,
             color: Color::rgb(1.0, 0.5, 0.0),
             sheet: SpriteSheet::new(4, 1, 2),
+            region: None,
         }
     }
 
@@ -1308,5 +1313,26 @@ mod tests {
         hero.sprite = Some(sprite("../outside.png"));
         frame(&mut mirror, &mut world, &[hero]);
         assert!(!world.has::<SpriteFile>(entity));
+    }
+
+    #[test]
+    fn sprites_follow_the_region_of_their_image() {
+        let mut world = World::new();
+        let mut mirror = ScriptNodes::new();
+        let mut coin = node(1, None, "Coin");
+        let mut image = sprite("sprites/items.png");
+        image.region = Some(PixelRegion::new(16, 0, 16, 16));
+        coin.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[coin]);
+        let entity = mirror.entity(1).unwrap();
+        assert_eq!(
+            world.get::<SpriteFile>(entity).unwrap().region,
+            image.region
+        );
+
+        image.region = None;
+        coin.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[coin]);
+        assert_eq!(world.get::<SpriteFile>(entity).unwrap().region, None);
     }
 }

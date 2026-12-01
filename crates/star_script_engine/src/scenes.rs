@@ -11,8 +11,8 @@ use star_script_runtime::scenes::{
 };
 
 /// Reads the scene at `path` of the asset `folder`. Parts of a scene that
-/// scripts have no field for yet (a sprite's region and anchor, the
-/// divisions of a sphere) are left out.
+/// scripts have no field for yet (a sprite's anchor, the divisions of a
+/// sphere) are left out.
 ///
 /// # Errors
 ///
@@ -51,6 +51,10 @@ fn scene_node(node: NodeOutline) -> SceneNode {
                 .map(|path| path.as_str().to_owned())
                 .unwrap_or_default(),
             animation: image.animation.unwrap_or_default(),
+            region: image.region.map_or([0; 4], |region| {
+                [region.x, region.y, region.width, region.height]
+                    .map(|pixels| i32::try_from(pixels).unwrap_or(i32::MAX))
+            }),
         }),
         body: match (node.transform_3d.is_some(), node.body_3d, node.body) {
             (true, Some(settings), _) => Some(scene_body(&ScriptBody::from_settings_3d(&settings))),
@@ -206,6 +210,7 @@ position = [1.0, 2.0]
 [node.sprite]
 texture = "sprites/ball.png"
 size = [0.5, 0.5]
+region = [16, 8, 32, 24]
 
 [node.body]
 kind = "dynamic"
@@ -239,6 +244,7 @@ speed = 3.5
         assert!((place.x - 1.0).abs() < f32::EPSILON && (place.y - 2.0).abs() < f32::EPSILON);
         let sprite = ball.sprite.as_ref().expect("sprite");
         assert_eq!(sprite.texture, "sprites/ball.png");
+        assert_eq!(sprite.region, [16, 8, 32, 24]);
         let body = ball.body.as_ref().expect("body");
         assert_eq!(
             (body.kind.as_str(), body.shape.as_str()),

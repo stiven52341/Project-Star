@@ -45,6 +45,7 @@ fn sprite() -> SceneSprite {
         frame: 5,
         frames: "ship.frames".to_owned(),
         animation: "fly".to_owned(),
+        region: [16, 8, 32, 24],
     }
 }
 
@@ -140,6 +141,13 @@ fn nodes_without_a_class_are_what_their_parts_show() {
     let sheet = (look.columns.get(), look.rows.get(), look.frame.get());
     assert_eq!(sheet, (4, 2, 5));
     assert_eq!(look.frames.get(), "ship.frames");
+    let region = [
+        look.region_x.get(),
+        look.region_y.get(),
+        look.region_width.get(),
+        look.region_height.get(),
+    ];
+    assert_eq!(region, [16, 8, 32, 24]);
     assert_eq!(crate::animations::animation::<TestHost>(&built), "fly");
     assert!(crate::animations::is_playing::<TestHost>(&built));
     assert!(nodes::has_tag::<TestHost>(&built, "player"));

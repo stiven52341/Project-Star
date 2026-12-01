@@ -205,6 +205,9 @@ pub struct SceneSprite {
     pub frame: i32,
     /// Asset path of the `.frames` file of its animations; empty for none.
     pub frames: String,
+    /// The part of the image shown, in pixels: `[x, y, width, height]`
+    /// from its top-left corner; a width or height of 0 shows all of it.
+    pub region: [i32; 4],
     /// The clip of `frames` it plays from the start; empty for none.
     pub animation: String,
 }

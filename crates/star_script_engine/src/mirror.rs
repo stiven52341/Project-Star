@@ -11,7 +11,7 @@ use star_engine::script_nodes::{
 use star_engine::star_assets::{AssetPath, ModelFormat};
 use star_engine::star_ecs::World;
 use star_engine::star_math::{Quat, Vec2, Vec3};
-use star_engine::star_render::{Color, SpriteSheet};
+use star_engine::star_render::{Color, PixelRegion, SpriteSheet};
 use star_engine::star_scene::{ClipAt, Transform2D, Transform3D};
 use star_script_runtime::bodies::Contact;
 use star_script_runtime::nodes::{Host, NodeFields};
@@ -102,6 +102,12 @@ fn with_sprite<H: Host>(node: &H::Node, then: impl FnOnce(Option<ScriptSprite<'_
                     pixelated: look.pixelated.get(),
                     color: look.color.read(engine_color::<H>),
                     sheet: sheet(look.columns.get(), look.rows.get(), look.frame.get()),
+                    region: region(
+                        look.region_x.get(),
+                        look.region_y.get(),
+                        look.region_width.get(),
+                        look.region_height.get(),
+                    ),
                 }));
             }
         });
@@ -121,6 +127,17 @@ fn sheet(columns: i32, rows: i32, frame: i32) -> SpriteSheet {
     let frames = i64::from(columns) * i64::from(rows);
     let frame = u32::try_from(i64::from(frame).rem_euclid(frames)).unwrap_or(0);
     SpriteSheet::new(columns, rows, frame)
+}
+
+/// The part of the image a `Sprite`'s `region_x`, `region_y`,
+/// `region_width` and `region_height` show, whatever the script set them
+/// to: a width or height below one shows the whole image (so a sprite never
+/// vanishes because of its region), and sides before the image's start at
+/// its edge.
+fn region(x: i32, y: i32, width: i32, height: i32) -> Option<PixelRegion> {
+    let pixels = |count: i32| u32::try_from(count).unwrap_or(0);
+    (width > 0 && height > 0)
+        .then(|| PixelRegion::new(pixels(x), pixels(y), pixels(width), pixels(height)))
 }
 
 /// Runs `then` with the body of the node of `fields`, if it has one, and
@@ -359,6 +376,19 @@ mod tests {
         assert_eq!(sheet(4, 2, 5), SpriteSheet::new(4, 2, 5));
         assert_eq!(sheet(0, -3, 9), SpriteSheet::SINGLE);
         assert_eq!(sheet(100_000, 1, 1), SpriteSheet::new(u16::MAX, 1, 1));
+    }
+
+    #[test]
+    fn script_regions_with_pixels_are_shown() {
+        assert_eq!(region(16, 8, 32, 24), Some(PixelRegion::new(16, 8, 32, 24)));
+        assert_eq!(region(-4, -1, 8, 8), Some(PixelRegion::new(0, 0, 8, 8)));
+    }
+
+    #[test]
+    fn script_regions_without_pixels_show_the_whole_image() {
+        assert_eq!(region(16, 8, 0, 24), None);
+        assert_eq!(region(16, 8, 32, 0), None);
+        assert_eq!(region(0, 0, -5, -5), None);
     }
 
     #[test]
