@@ -617,6 +617,18 @@ class Space extends Game {
   node outside the sprite; one that is not a number is the middle. A body
   on a sprite of `@square` or `@circle` follows its anchor. A scene's
   sprite keeps it as `anchor = [x, y]` in its `[node.sprite]`.
+- An image may have settings beside it (`sprites/hero.png.image`, made by
+  the editor's inspector): its filter, pixels per unit and anchor. A
+  `Sprite` made while a game runs starts as they say: `pixelated` as the
+  filter, `anchor_x` and `anchor_y` as the anchor, and, with pixels per
+  unit, `width` and `height` as the whole image's pixels divided by them
+  (a 32 x 16 image at 16 per unit is 2 x 1). They are starting values:
+  the script changes them as any field, and giving the sprite another
+  `texture` later keeps them. An image without settings starts sprites as
+  always (smooth, 1 by 1, centered); settings that cannot be read are
+  written once to the error output and not used. Sprites of scenes keep
+  the values of their scene. Console programs have no asset folder: their
+  sprites start as always.
 - A sprite's animations are the clips of a `.frames` file of the assets,
   named in its `frames` field. The file names the image and its cells, and
   each clip's frames, speed (frames per second) and whether it loops:

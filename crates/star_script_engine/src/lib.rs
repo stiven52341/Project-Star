@@ -11,6 +11,7 @@
 pub mod audio;
 pub mod frames;
 pub mod game;
+pub mod images;
 pub mod input;
 pub mod machines;
 mod mirror;
@@ -24,8 +25,9 @@ use star_engine::star_assets::AssetFolder;
 use star_engine::star_audio::Audio;
 
 /// Gives StarScript's runtime the scenes, sounds, `.frames`, `.anim` and
-/// `.states` files of the asset `folder`: `Scene.load` reads scenes,
-/// sprites play the clips of `.frames` files, animators the animations of
+/// `.states` files and the images' settings of the asset `folder`:
+/// `Scene.load` reads scenes, sprites start as their images' settings say
+/// and play the clips of `.frames` files, animators the animations of
 /// `.anim` files as their `.states` machines choose, and
 /// `Sound` plays sounds through the returned
 /// audio output, which stays silent until the game replaces it with the
@@ -50,6 +52,10 @@ pub fn connect_runtime(folder: &AssetFolder) -> Rc<RefCell<Audio>> {
     let states_folder = folder.clone();
     star_script_runtime::machines::set_loader(move |path| {
         machines::read_states(&states_folder, path)
+    });
+    let images_folder = folder.clone();
+    star_script_runtime::image_settings::set_loader(move |path| {
+        images::read_image_start(&images_folder, path)
     });
     output
 }

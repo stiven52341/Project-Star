@@ -348,6 +348,12 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   the file has the defaults (smooth, sized by whoever makes the sprite,
   anchored at its center). `AssetFolder::read_text_if_present` tells a
   missing file (the defaults) from one that cannot be read (an error).
+  StarScript's `Sprite` takes them when it is made in a game:
+  `star_script_runtime::image_settings` asks a loader the engine sets
+  (`star_script_engine::images`, which reads the image only for its size),
+  once per image, from `SpriteFields::new`, which compiled and interpreted
+  games share. Games read the whole asset folder (and Android packages
+  it whole), so the settings travel with them.
 
 ## Input
 

@@ -1,0 +1,4 @@
+format = 1
+filter = "pixelated"
+pixels_per_unit = 16.0
+anchor = [0.5, 0.0]

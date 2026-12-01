@@ -33,6 +33,9 @@ const KNIGHT_SCENE: &str = include_str!("games/knight.scene");
 const TWEEN_GAME: &str = include_str!("games/tween_game.star");
 const STATES_GAME: &str = include_str!("games/states_game.star");
 const MODEL_GAME: &str = include_str!("games/model_game.star");
+const IMAGE_GAME: &str = include_str!("games/image_game.star");
+const CRATE_IMAGE: &[u8] = include_bytes!("games/crate.png");
+const CRATE_SETTINGS: &str = include_str!("games/crate.png.image");
 const WAVE_MODEL: &[u8] = include_bytes!("games/wave.glb");
 const GUARD_SCENE: &str = include_str!("games/guard.scene");
 const GUARD_ANIMATIONS: &str = include_str!("games/guard.anim");
@@ -94,6 +97,7 @@ fn games_run_in_the_engine_until_they_quit() {
         ("tween_game", TWEEN_GAME),
         ("states_game", STATES_GAME),
         ("model_game", MODEL_GAME),
+        ("image_game", IMAGE_GAME),
     ] {
         package
             .add_program(name, compile_with(name, source, &valid))
@@ -137,6 +141,11 @@ fn games_run_in_the_engine_until_they_quit() {
 
     let (stdout, _) = play(&directory, "mesh_game");
     assert_eq!(stdout, include_str!("games/mesh_game.out"));
+
+    std::fs::write(levels.join("crate.png"), CRATE_IMAGE).expect("image written");
+    std::fs::write(levels.join("crate.png.image"), CRATE_SETTINGS).expect("settings written");
+    let (stdout, _) = play(&directory, "image_game");
+    assert_eq!(stdout, include_str!("games/image_game.out"));
 
     let (stdout, _) = play(&directory, "square_game");
     assert_eq!(stdout, include_str!("games/square_game.out"));

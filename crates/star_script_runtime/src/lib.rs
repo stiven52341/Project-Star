@@ -20,6 +20,7 @@ mod fault;
 mod field;
 pub mod fps;
 pub mod game;
+pub mod image_settings;
 pub mod input;
 mod list;
 pub mod machines;

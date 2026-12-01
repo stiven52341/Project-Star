@@ -1550,7 +1550,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] A3. The editor: “Edit region…” in the sprite's inspector
               opens a window with the image (zoom, pan), where a rectangle
               is dragged, snapped to pixels or to the sheet's cells.
-      - [ ] D. Import settings of each image (filter, pixels per unit,
+      - [x] D. Import settings of each image (filter, pixels per unit,
             default anchor), kept in a file beside it. The owner chose
             (2026-11-30) starting values: a sprite takes them when it is
             made or given the image, and is its own afterwards; pixels per
@@ -1564,7 +1564,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               image when it is moved, renamed or deleted, and not listed
               on its own); used when a sprite is dropped, created or given
               the image; “Apply image settings” in the sprite's inspector.
-        - [ ] D3. StarScript: `Sprite(name, texture)` takes the settings of
+        - [x] D3. StarScript: `Sprite(name, texture)` takes the settings of
               its image when made in a game, compiled and interpreted (the
               games' packages carry the settings files). StarScript's
               sprites had no anchor, so the owner chose (2026-11-30) to add
@@ -1573,7 +1573,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 compiled and interpreted, drawn by the engine
                 (`SpriteFile::anchor`), followed by bodies of `@square` and
                 `@circle`, and kept by scenes loaded by scripts.
-          - [ ] D3b. `Sprite(name, texture)` takes the filter, size and
+          - [x] D3b. `Sprite(name, texture)` takes the filter, size and
                 anchor of its image's settings when made in a game.
       - [ ] B. Slices: an image cut into named rectangles of any size, by
             hand, by a grid with margin and spacing, or found by

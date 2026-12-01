@@ -61,7 +61,7 @@ struct Game {
 
 const COUNTING_GAME: &str = game_file!("counting_game.star");
 
-const GAMES: [Game; 14] = [
+const GAMES: [Game; 15] = [
     Game {
         name: "counting_game",
         source: COUNTING_GAME,
@@ -193,6 +193,21 @@ const GAMES: [Game; 14] = [
         bindings: &BINDINGS,
         main_scene: None,
         ending: Ending::Prints(game_file!("model_game.out")),
+        warns: None,
+    },
+    Game {
+        name: "image_game",
+        source: game_file!("image_game.star"),
+        scenes: &[
+            (
+                "crate.png",
+                include_bytes!("../../star_script/tests/games/crate.png"),
+            ),
+            ("crate.png.image", game_file!("crate.png.image").as_bytes()),
+        ],
+        bindings: &BINDINGS,
+        main_scene: None,
+        ending: Ending::Prints(game_file!("image_game.out")),
         warns: None,
     },
     // Never quits by itself: played only with a scene it cannot load.

@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::f32::consts::{FRAC_PI_3, FRAC_PI_6};
 
 use crate::Field;
+use crate::image_settings::ImageStart;
 use crate::machines::MachineRun;
 use crate::nodes::Host;
 
@@ -60,10 +61,13 @@ pub struct SpriteFields<H: Host> {
 }
 
 impl<H: Host> SpriteFields<H> {
-    /// A sprite of 1 by 1 showing the whole `texture` as it is, in layer 0.
+    /// A sprite of 1 by 1 showing the whole `texture` as it is, centered,
+    /// in layer 0; while a game runs, as the settings of its image say
+    /// instead.
     #[must_use]
     pub fn new(texture: String) -> Self {
-        Self {
+        let start = crate::image_settings::start_of(&texture);
+        let sprite = Self {
             texture: Field::new(texture),
             width: Field::new(1.0),
             height: Field::new(1.0),
@@ -83,7 +87,23 @@ impl<H: Host> SpriteFields<H> {
             animation: Field::new(String::new()),
             playing: Cell::new(false),
             clip_time: Cell::new(0.0),
+        };
+        if let Some(start) = start {
+            sprite.start_as(start);
         }
+        sprite
+    }
+
+    /// Gives the sprite how its image's settings start it.
+    fn start_as(&self, start: ImageStart) {
+        self.pixelated.set(start.pixelated);
+        if let Some([width, height]) = start.size {
+            self.width.set(width);
+            self.height.set(height);
+        }
+        let [anchor_x, anchor_y] = start.anchor;
+        self.anchor_x.set(anchor_x);
+        self.anchor_y.set(anchor_y);
     }
 }
 
