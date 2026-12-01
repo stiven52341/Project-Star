@@ -1592,10 +1592,13 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               it, or a button of its settings), on a canvas like the
               region window's: slices drawn, moved, resized, renamed and
               deleted by hand, “Grid…” and “Automatic”.
-        - [ ] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
+        - [x] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
               in the inspector (and in the region window), StarScript's
               `slice` of `Sprite`, compiled and interpreted; the engine
-              shows the slice's current rectangle.
+              shows the slice's current rectangle. Done before B2, at the
+              owner's request: until B2, slices are written by hand in the
+              `.image` file. Choosing one in the region window is left for
+              B2.
         - [ ] B4. Clips of `.frames` name slices instead of cells, for
               sheets of cells of different sizes: the file, the frames
               editor and the runtime.

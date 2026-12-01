@@ -179,13 +179,19 @@ impl ImageSettings {
     }
 
     /// Gives `sprite` these settings: its filter and anchor, and, if they
-    /// give pixels per unit, the size of the part of the image it shows,
-    /// whose whole is `image_pixels` (width, height).
+    /// give pixels per unit, the size of the part of the image it shows
+    /// (the slice it names, its region, or the whole image of
+    /// `image_pixels`, width and height).
     pub fn apply_to(&self, sprite: &mut SpriteOutline, image_pixels: [u32; 2]) {
         sprite.filter = self.filter;
         sprite.anchor = self.anchor;
-        let shown = sprite
-            .region
+        let named = sprite
+            .slice
+            .as_deref()
+            .and_then(|name| self.slice(name))
+            .map(|slice| slice.region);
+        let shown = named
+            .or(sprite.region)
             .map_or(image_pixels, |region| [region.width, region.height]);
         if let Some(size) = self.size_of(shown) {
             sprite.size = size;
@@ -283,6 +289,7 @@ mod tests {
             filter: TextureFilter::Smooth,
             size: Vec2::ONE,
             region: None,
+            slice: None,
             anchor: Sprite::CENTER,
             color: Color::WHITE,
             layer: 0,
@@ -428,6 +435,17 @@ mod tests {
         pixel_art().apply_to(&mut coin, IMAGE);
 
         assert_eq!(coin.size, Vec2::new(0.5, 0.5));
+    }
+
+    #[test]
+    fn sprites_of_a_slice_are_sized_by_it() {
+        let mut gem = sprite();
+        gem.region = Some(PixelRegion::new(0, 0, 64, 32));
+        gem.slice = Some("gem".to_owned());
+
+        pixel_art().apply_to(&mut gem, IMAGE);
+
+        assert_eq!(gem.size, Vec2::new(0.5, 0.5));
     }
 
     #[test]

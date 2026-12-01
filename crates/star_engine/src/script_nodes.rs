@@ -101,6 +101,9 @@ pub struct ScriptSprite<'a> {
     pub sheet: SpriteSheet,
     /// The part of the image shown, in pixels; `None` for all of it.
     pub region: Option<PixelRegion>,
+    /// The name of the slice of the image shown instead of `region`, if
+    /// the image has it; empty for none.
+    pub slice: &'a str,
     /// The point of the sprite placed at its node, from `(0, 0)` (its
     /// bottom-left corner) to `(1, 1)` (its top-right one).
     pub anchor: Vec2,
@@ -642,6 +645,7 @@ impl ScriptNodes {
                 file.sheet = sprite.sheet;
                 file.region = sprite.region;
                 file.anchor = sprite.anchor;
+                follow_slice(&mut file.slice, sprite.slice);
             }
             same_image
         });
@@ -657,6 +661,7 @@ impl ScriptNodes {
                     .with_sheet(sprite.sheet);
                 file.region = sprite.region;
                 file.anchor = sprite.anchor;
+                follow_slice(&mut file.slice, sprite.slice);
                 world.insert(entity, file)?;
             }
             Err(error) => {
@@ -702,6 +707,15 @@ where
         }
     }
     Ok(!kept)
+}
+
+/// Gives a sprite file the slice a script names (none if empty), copying
+/// the name only when it changed, so nothing is allocated while it stays.
+fn follow_slice(slice: &mut Option<String>, named: &str) {
+    let named = (!named.is_empty()).then_some(named);
+    if slice.as_deref() != named {
+        *slice = named.map(str::to_owned);
+    }
 }
 
 fn is_finite(vector: Vec3) -> bool {
@@ -811,6 +825,7 @@ mod tests {
             color: Color::rgb(1.0, 0.5, 0.0),
             sheet: SpriteSheet::new(4, 1, 2),
             region: None,
+            slice: "",
             anchor: Sprite::CENTER,
         }
     }
@@ -1339,6 +1354,25 @@ mod tests {
         coin.sprite = Some(image);
         frame(&mut mirror, &mut world, &[coin]);
         assert_eq!(world.get::<SpriteFile>(entity).unwrap().region, None);
+    }
+
+    #[test]
+    fn sprites_follow_the_slice_they_name() {
+        let mut world = World::new();
+        let mut mirror = ScriptNodes::new();
+        let mut coin = node(1, None, "Coin");
+        let mut image = sprite("sprites/items.png");
+        image.slice = "coin";
+        coin.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[coin]);
+        let entity = mirror.entity(1).unwrap();
+        let slice = |world: &World| world.get::<SpriteFile>(entity).unwrap().slice.clone();
+        assert_eq!(slice(&world).as_deref(), Some("coin"));
+
+        image.slice = "";
+        coin.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[coin]);
+        assert_eq!(slice(&world), None);
     }
 
     #[test]

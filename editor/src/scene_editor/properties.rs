@@ -8,14 +8,14 @@ use star_engine::prelude::{
     BodyKind, BodySettings, LightNode, MeshShape, Quat, Shape2d, Shape3d, ShapeKind, ShapeKind3d,
     TextureFilter, Transform2D, Transform3D, Vec2, Vec3,
 };
-use star_engine::star_assets::{AssetPath, BuiltinImage};
+use star_engine::star_assets::{AssetFolder, AssetPath, BuiltinImage};
 use star_engine::star_render::{
     DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, MAX_SPHERE_DIVISIONS, MIN_SPHERE_RINGS,
     MIN_SPHERE_SEGMENTS, PixelRegion, SpriteSheet,
 };
 use star_engine::star_scene::{
-    Bone2dNode, Camera2dNode, Camera3dNode, Light2dNode, MeshOutline, ModelNode, NodeOutline,
-    SoundPlayerNode, SpriteLook, SpriteOutline, shaped_by_sprite,
+    Bone2dNode, Camera2dNode, Camera3dNode, ImageSettings, Light2dNode, MeshOutline, ModelNode,
+    NodeOutline, SoundPlayerNode, SpriteLook, SpriteOutline, shaped_by_sprite,
 };
 
 use super::animation_rows::{AssetFiles, animation_rows};
@@ -313,6 +313,7 @@ fn edit_sprite(
     );
     changed |= vec2_row(ui, texts.anchor, &mut sprite.anchor);
     changed |= region_rows(ui, &mut sprite.region);
+    changed |= slice_row(ui, sprite, context.animations.folder);
     changed |= region_window_row(ui, sprite, context.animations.folder);
     changed |= apply_settings_row(ui, sprite, context.animations.folder);
     changed |= sheet_rows(ui, &mut sprite.sheet, keys);
@@ -324,6 +325,48 @@ fn edit_sprite(
             &mut sprite.layer,
             i32::MIN..=i32::MAX,
         )
+}
+
+/// The slice of its image the sprite shows instead of its region, chosen
+/// among the image's slices, which are read only while the list is open.
+/// The sprite follows the slice: it shows its rectangle as the image's
+/// settings say at every moment.
+fn slice_row(ui: &mut egui::Ui, sprite: &mut SpriteOutline, assets: &Path) -> bool {
+    let texts = texts::current();
+    ui.label(texts.slice()).on_hover_text(texts.slice_hint());
+    let before = sprite.slice.clone();
+    let shown = sprite.slice.as_deref().unwrap_or(texts.no_slice());
+    egui::ComboBox::from_id_salt("sprite_slice")
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut sprite.slice, None, texts.no_slice());
+            for name in slice_names(sprite, assets) {
+                let choice = Some(name.clone());
+                ui.selectable_value(&mut sprite.slice, choice, name);
+            }
+        });
+    ui.end_row();
+    sprite.slice != before
+}
+
+/// The names of the slices of the sprite's image, and the one it names
+/// even if the image no longer has it.
+fn slice_names(sprite: &SpriteOutline, assets: &Path) -> Vec<String> {
+    let mut names: Vec<String> = ImageSettings::read(&AssetFolder::new(assets), &sprite.texture)
+        .map(|settings| {
+            settings
+                .slices
+                .into_iter()
+                .map(|slice| slice.name)
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(named) = &sprite.slice
+        && !names.contains(named)
+    {
+        names.push(named.clone());
+    }
+    names
 }
 
 /// “Apply image settings”: gives the sprite the settings of its image

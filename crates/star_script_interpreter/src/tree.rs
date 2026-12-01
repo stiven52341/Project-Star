@@ -344,6 +344,8 @@ pub(crate) enum EngineField {
     RegionY,
     RegionWidth,
     RegionHeight,
+    /// `slice` of `Sprite`: the slice of its image it shows.
+    Slice,
     /// `anchor_x` and `anchor_y` of `Sprite`: the point of it placed at
     /// its node.
     AnchorX,

@@ -98,6 +98,9 @@ pub(crate) struct SpriteData {
     /// from its top-left corner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) region: Option<[u32; 4]>,
+    /// The name of the slice of the image shown, instead of `region`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) slice: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) anchor: Option<[f32; 2]>,
     /// Red, green, blue and alpha, from 0 to 1, in sRGB.
@@ -228,6 +231,7 @@ mod tests {
                     filter: FilterData::Smooth,
                     size: [1.0, 1.0],
                     region: Some([0, 0, 16, 32]),
+                    slice: None,
                     anchor: None,
                     color: None,
                     layer: 3,

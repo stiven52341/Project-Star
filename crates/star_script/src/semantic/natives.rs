@@ -482,6 +482,7 @@ fn add_sprite_class(classes: &mut ClassTable, node: ClassId, color: ClassId) -> 
         native_field("region_y", Type::Int),
         native_field("region_width", Type::Int),
         native_field("region_height", Type::Int),
+        native_field("slice", Type::String),
         native_field("anchor_x", Type::Float),
         native_field("anchor_y", Type::Float),
     ];

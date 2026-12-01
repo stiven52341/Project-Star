@@ -45,6 +45,21 @@ impl Texts {
         self.pick("Done", "Listo")
     }
 
+    pub(crate) const fn slice(&self) -> &'static str {
+        self.pick("Slice", "Corte")
+    }
+
+    pub(crate) const fn no_slice(&self) -> &'static str {
+        self.pick("None", "Ninguno")
+    }
+
+    pub(crate) const fn slice_hint(&self) -> &'static str {
+        self.pick(
+            "A slice of the image, by name: the sprite shows its rectangle instead of the region, and follows it when the image is cut again. Slices are kept in the image's settings.",
+            "Un corte de la imagen, por su nombre: el sprite muestra su rectángulo en vez de la región, y lo sigue cuando la imagen se vuelve a cortar. Los cortes se guardan en los ajustes de la imagen.",
+        )
+    }
+
     pub(crate) const fn apply_image_settings(&self) -> &'static str {
         self.pick("Apply image settings", "Aplicar ajustes de la imagen")
     }

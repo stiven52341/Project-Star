@@ -130,6 +130,7 @@ fn scene_sprite(image: SpriteOutline) -> SceneSprite {
             [region.x, region.y, region.width, region.height]
                 .map(|pixels| i32::try_from(pixels).unwrap_or(i32::MAX))
         }),
+        slice: image.slice.unwrap_or_default(),
         anchor: [image.anchor.x, image.anchor.y],
     }
 }
@@ -217,6 +218,7 @@ texture = "sprites/ball.png"
 size = [0.5, 0.5]
 region = [16, 8, 32, 24]
 anchor = [0.5, 0.0]
+slice = "ball"
 
 [node.body]
 kind = "dynamic"
@@ -252,6 +254,7 @@ speed = 3.5
         assert_eq!(sprite.texture, "sprites/ball.png");
         assert_eq!(sprite.region, [16, 8, 32, 24]);
         assert_eq!(sprite.anchor, [0.5, 0.0]);
+        assert_eq!(sprite.slice, "ball");
         let body = ball.body.as_ref().expect("body");
         assert_eq!(
             (body.kind.as_str(), body.shape.as_str()),

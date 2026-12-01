@@ -94,23 +94,26 @@ fn with_sprite<H: Host>(node: &H::Node, then: impl FnOnce(Option<ScriptSprite<'_
     let mut then = Some(then);
     H::with_sprite(node, |look| {
         look.texture.read(|texture| {
-            if let Some(then) = then.take() {
-                then(Some(ScriptSprite {
-                    texture,
-                    size: Vec2::new(look.width.get(), look.height.get()),
-                    layer: look.layer.get(),
-                    pixelated: look.pixelated.get(),
-                    color: look.color.read(engine_color::<H>),
-                    sheet: sheet(look.columns.get(), look.rows.get(), look.frame.get()),
-                    region: region(
-                        look.region_x.get(),
-                        look.region_y.get(),
-                        look.region_width.get(),
-                        look.region_height.get(),
-                    ),
-                    anchor: anchor(look.anchor_x.get(), look.anchor_y.get()),
-                }));
-            }
+            look.slice.read(|slice| {
+                if let Some(then) = then.take() {
+                    then(Some(ScriptSprite {
+                        texture,
+                        size: Vec2::new(look.width.get(), look.height.get()),
+                        layer: look.layer.get(),
+                        pixelated: look.pixelated.get(),
+                        color: look.color.read(engine_color::<H>),
+                        sheet: sheet(look.columns.get(), look.rows.get(), look.frame.get()),
+                        region: region(
+                            look.region_x.get(),
+                            look.region_y.get(),
+                            look.region_width.get(),
+                            look.region_height.get(),
+                        ),
+                        slice,
+                        anchor: anchor(look.anchor_x.get(), look.anchor_y.get()),
+                    }));
+                }
+            });
         });
     });
     if let Some(then) = then {

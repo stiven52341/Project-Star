@@ -417,6 +417,7 @@ pub(super) const fn sprite_of(texture: AssetPath, size: Vec2) -> SpriteOutline {
         filter: TextureFilter::Smooth,
         size,
         region: None,
+        slice: None,
         anchor: Sprite::CENTER,
         color: Color::WHITE,
         layer: 0,

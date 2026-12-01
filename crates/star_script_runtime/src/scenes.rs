@@ -208,6 +208,8 @@ pub struct SceneSprite {
     /// The part of the image shown, in pixels: `[x, y, width, height]`
     /// from its top-left corner; a width or height of 0 shows all of it.
     pub region: [i32; 4],
+    /// The slice of the image shown instead of `region`; empty for none.
+    pub slice: String,
     /// The point of the sprite placed at its node, from `[0, 0]` (its
     /// bottom-left corner) to `[1, 1]` (its top-right one).
     pub anchor: [f32; 2],

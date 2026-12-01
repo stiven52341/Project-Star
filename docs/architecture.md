@@ -355,6 +355,15 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   `transparent_slices` (the rectangle around each group of pixels that
   are not fully transparent and touch, also by a corner, from top to
   bottom and left to right).
+  A sprite names a slice with `slice` (scenes' `[node.sprite]`,
+  `SpriteOutline::slice`, `SpriteFile::slice`, StarScript's
+  `Sprite.slice`): while the image has it, the sprite shows its rectangle
+  instead of `region`. `star_engine::SliceLibrary` reads each image's
+  slices once and, with hot reload, again when the settings file changes
+  (a `FileWatcher` of every file asked for, even before it exists), so
+  sprites follow their slice; the engine's sprites, the editor's view and
+  scenes loaded by Rust games (`SceneAssets::slice_region`, resolved when
+  loaded; a captured scene keeps the rectangle, not the name) use it.
   StarScript's `Sprite` takes them when it is made in a game:
   `star_script_runtime::image_settings` asks a loader the engine sets
   (`star_script_engine::images`, which reads the image only for its size),
@@ -974,7 +983,10 @@ list settings files, and renames and deletes them with their image
 when an image is dropped on a 2D scene, when a sprite node is created or
 added to a node, when a sprite is given another image, and with “Apply
 image settings” in its inspector; an image or settings that cannot be read
-leave the sprite as it was, with a warning in the console.
+leave the sprite as it was, with a warning in the console. The sprite's
+“Slice” row chooses one of the image's slices by name (read only while the
+list is open), and the view draws it through the same `SliceLibrary`,
+which notices when the settings change.
 
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.

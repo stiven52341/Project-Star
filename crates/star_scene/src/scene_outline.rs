@@ -100,6 +100,9 @@ pub struct SpriteOutline {
     pub size: Vec2,
     /// Part of the image shown, in pixels; `None` for all of it.
     pub region: Option<PixelRegion>,
+    /// The slice of the image shown, by name: while the image has a slice
+    /// so called, the sprite shows its rectangle instead of `region`.
+    pub slice: Option<String>,
     /// Point of the sprite placed at the node, from `(0, 0)` (bottom-left
     /// corner) to `(1, 1)` (top-right corner).
     pub anchor: Vec2,
@@ -449,6 +452,7 @@ fn read_sprite(sprite: &SpriteData) -> EngineResult<SpriteOutline> {
         filter: sprite.filter.into(),
         size: vec2(sprite.size),
         region,
+        slice: sprite.slice.clone(),
         anchor: sprite.anchor.map_or(Sprite::CENTER, vec2),
         color: sprite
             .color
@@ -501,6 +505,7 @@ fn write_sprite(sprite: &SpriteOutline) -> SpriteData {
         filter: sprite.filter.into(),
         size: array(sprite.size),
         region: region.map(|region| [region.x, region.y, region.width, region.height]),
+        slice: sprite.slice.clone(),
         anchor: (sprite.anchor != Sprite::CENTER).then(|| array(sprite.anchor)),
         color: (color != Color::WHITE).then_some([color.r, color.g, color.b, color.a]),
         layer: sprite.layer,
@@ -703,6 +708,7 @@ mod tests {
         assert_eq!(sprite.texture.as_str(), "sprites/hero.png");
         assert_eq!(sprite.filter, TextureFilter::Pixelated);
         assert_eq!(sprite.region, None);
+        assert_eq!(sprite.slice, None);
         assert_eq!(sprite.anchor, Sprite::CENTER);
         assert_eq!(sprite.color, Color::rgba(1.0, 0.5, 0.5, 1.0));
         assert_eq!(sprite.sheet, SpriteSheet::SINGLE);
@@ -711,6 +717,18 @@ mod tests {
 
     fn hero_text(outline: &SceneOutline) -> String {
         outline.to_text().unwrap()
+    }
+
+    #[test]
+    fn the_slices_sprites_name_are_read_and_written() {
+        let text = "format = 1\n[[node]]\nname = \"Coin\"\n[node.sprite]\n\
+                    texture = \"items.png\"\nsize = [1.0, 1.0]\nslice = \"coin\"\n";
+
+        let outline = SceneOutline::from_text(text).unwrap();
+
+        let sprite = outline.nodes()[0].sprite.as_ref().unwrap();
+        assert_eq!(sprite.slice.as_deref(), Some("coin"));
+        assert!(outline.to_text().unwrap().contains("slice = \"coin\""));
     }
 
     #[test]

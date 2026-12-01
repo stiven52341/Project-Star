@@ -4,8 +4,11 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
+use star_engine::SliceLibrary;
 use star_engine::prelude::{AssetFolder, AssetPath, Mesh3dId, MeshShape, TextureFilter, TextureId};
+use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::ShownModel;
 use star_render::interop::OffscreenRenderer;
 use star_render::upload_model;
@@ -19,17 +22,28 @@ pub(crate) struct ViewportAssets {
     textures: Vec<(AssetPath, TextureFilter, Option<TextureId>)>,
     meshes: Vec<(MeshShape, Option<Mesh3dId>)>,
     models: Vec<(AssetPath, Option<Arc<ShownModel>>)>,
+    /// The images' slices, read again when their settings change, so the
+    /// sprites that name one follow it.
+    slices: SliceLibrary,
 }
 
 impl ViewportAssets {
     /// Reads images from the `assets` folder.
     pub(crate) fn new(assets: &Path) -> Self {
+        let folder = AssetFolder::new(assets);
         Self {
-            folder: AssetFolder::new(assets),
+            slices: SliceLibrary::new(folder.clone(), true),
+            folder,
             textures: Vec::new(),
             meshes: Vec::new(),
             models: Vec::new(),
         }
+    }
+
+    /// Lets `elapsed` time pass, reading again the slices of images whose
+    /// settings changed.
+    pub(crate) fn forget_changed_slices(&mut self, elapsed: Duration) {
+        self.slices.forget_changed(elapsed);
     }
 
     /// Makes what is missing with `renderer`.
@@ -71,6 +85,10 @@ impl SceneGpu for Loader<'_> {
 
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]> {
         self.renderer.texture_size(texture)
+    }
+
+    fn slice_region(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion> {
+        self.assets.slices.region_of(image, slice)
     }
 
     fn mesh(&mut self, unit: MeshShape) -> Option<Mesh3dId> {

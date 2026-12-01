@@ -11,6 +11,7 @@ use star_engine::prelude::{
 };
 use star_engine::star_assets::AssetPath;
 use star_engine::star_platform::WindowConfig;
+use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{
     Bone2dNode, Camera2dNode, Camera3dNode, Light2dNode, LightNode, NodeOutline, SpriteOutline,
 };
@@ -42,6 +43,9 @@ pub(crate) trait SceneGpu {
     fn texture(&mut self, path: &AssetPath, filter: TextureFilter) -> Option<TextureId>;
     /// Width and height in pixels of `texture`, given by [`Self::texture`].
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]>;
+    /// The rectangle of the slice called `slice` of the image at `image`,
+    /// as its settings say now.
+    fn slice_region(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion>;
     fn mesh(&mut self, unit: MeshShape) -> Option<Mesh3dId>;
     /// The 3D model of `file`, read and uploaded once.
     fn model(&mut self, file: &AssetPath) -> Option<Arc<ShownModel>>;
@@ -278,7 +282,11 @@ fn draw_sprite(
     let Some(texture) = gpu.texture(&sprite.texture, sprite.filter) else {
         return;
     };
-    let region = match (sprite.region, gpu.texture_size(texture)) {
+    let named = sprite
+        .slice
+        .as_deref()
+        .and_then(|slice| gpu.slice_region(&sprite.texture, slice));
+    let region = match (named.or(sprite.region), gpu.texture_size(texture)) {
         (Some(region), Some(size)) => region.in_texture(size),
         _ => TextureRegion::FULL,
     };
@@ -659,6 +667,11 @@ mod tests {
             Some([64, 32])
         }
 
+        /// Every image has one slice, `gem`, the right half of its top.
+        fn slice_region(&mut self, _image: &AssetPath, slice: &str) -> Option<PixelRegion> {
+            (slice == "gem").then_some(PixelRegion::new(32, 0, 32, 16))
+        }
+
         fn mesh(&mut self, unit: MeshShape) -> Option<Mesh3dId> {
             self.meshes.push(unit);
             Some(Mesh3dId::from_index(self.meshes.len()))
@@ -737,6 +750,23 @@ mod tests {
         };
         assert_eq!(coin.region.min, Vec2::new(0.25, 0.25));
         assert_eq!(coin.region.max, Vec2::new(0.75, 0.5));
+    }
+
+    #[test]
+    fn sprites_show_the_slice_they_name() {
+        let scene = outline(
+            "[[node]]\nname = \"Gem\"\nposition = [0.0, 0.0]\n\
+             [node.sprite]\ntexture = \"items.png\"\nsize = [1.0, 1.0]\n\
+             region = [16, 8, 32, 8]\nslice = \"gem\"\n",
+        );
+
+        let (frame, _) = draw(&scene, None);
+
+        let [gem] = frame.sprites() else {
+            panic!("the gem is drawn");
+        };
+        assert_eq!(gem.region.min, Vec2::new(0.5, 0.0));
+        assert_eq!(gem.region.max, Vec2::new(1.0, 0.5));
     }
 
     #[test]

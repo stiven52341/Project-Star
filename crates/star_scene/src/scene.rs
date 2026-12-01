@@ -80,6 +80,10 @@ pub trait SceneAssets {
     /// [`texture`](Self::texture): what a sprite's region is cut from.
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]>;
 
+    /// The rectangle of the slice called `slice` of the image at `image`,
+    /// if it has one: what a sprite that names it shows.
+    fn slice_region(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion>;
+
     /// The 3D mesh of `shape`.
     ///
     /// # Errors
@@ -266,7 +270,11 @@ fn load_node(outline: NodeOutline, assets: &mut impl SceneAssets) -> EngineResul
         .as_ref()
         .map(|sprite| {
             let texture = assets.texture(&sprite.texture, sprite.filter)?;
-            let region = match (sprite.region, assets.texture_size(texture)) {
+            let named = sprite
+                .slice
+                .as_deref()
+                .and_then(|slice| assets.slice_region(&sprite.texture, slice));
+            let region = match (named.or(sprite.region), assets.texture_size(texture)) {
                 (Some(region), Some(size)) => region.in_texture(size),
                 _ => TextureRegion::FULL,
             };
@@ -392,6 +400,7 @@ fn outline_sprite(sprite: SpriteNode, sources: &impl SceneSources) -> EngineResu
         filter,
         size: sprite.size,
         region,
+        slice: None,
         anchor: sprite.anchor,
         color: sprite.color,
         layer: sprite.layer,
@@ -526,6 +535,11 @@ mod tests {
 
         fn texture_size(&self, _texture: TextureId) -> Option<[u32; 2]> {
             Some(IMAGE_SIZE)
+        }
+
+        /// Every image has one slice, `gem`, the right half of its top.
+        fn slice_region(&mut self, _image: &AssetPath, slice: &str) -> Option<PixelRegion> {
+            (slice == "gem").then_some(PixelRegion::new(32, 0, 32, 16))
         }
 
         fn mesh(&mut self, shape: MeshShape) -> EngineResult<Mesh3dId> {
@@ -689,6 +703,32 @@ mod tests {
             .to_text(&textures)
             .unwrap();
         assert!(saved.contains("region = [16, 8, 32, 8]"), "{saved}");
+    }
+
+    #[test]
+    fn sprites_show_the_slice_they_name() {
+        let text = |slice: &str| {
+            format!(
+                "format = 1\n[[node]]\nname = \"Gem\"\n[node.sprite]\ntexture = \"items.png\"\n\
+                 size = [1.0, 1.0]\nregion = [0, 0, 16, 8]\nslice = \"{slice}\"\n"
+            )
+        };
+        let textures = Textures::default();
+        let shown = |slice: &str| {
+            let scene = read(&text(slice), &textures).unwrap();
+            let mut world = World::new();
+            let root = scene.instantiate(&mut world, None).unwrap();
+            world.get::<SpriteNode>(root).unwrap().region
+        };
+
+        let gem = shown("gem");
+        assert_eq!(
+            (gem.min, gem.max),
+            (Vec2::new(0.5, 0.0), Vec2::new(1.0, 0.5))
+        );
+        // A slice the image does not have leaves the sprite its region.
+        let missing = shown("star");
+        assert_eq!(missing.max, Vec2::new(0.25, 0.25));
     }
 
     #[test]

@@ -22,6 +22,9 @@ pub struct SpriteFile {
     pub size: Vec2,
     /// The part of the image shown, in pixels; `None` for all of it.
     pub region: Option<PixelRegion>,
+    /// The slice of the image shown, by name: while the image has a slice
+    /// so called, its current rectangle is shown instead of `region`.
+    pub slice: Option<String>,
     /// The point of the sprite placed at its node, from `(0, 0)` (its
     /// bottom-left corner) to `(1, 1)` (its top-right one).
     pub anchor: Vec2,
@@ -44,6 +47,7 @@ impl SpriteFile {
             filter: TextureFilter::Smooth,
             size,
             region: None,
+            slice: None,
             anchor: Sprite::CENTER,
             layer: 0,
             color: Color::WHITE,

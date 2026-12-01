@@ -10,7 +10,8 @@ use star_ecs::{Entity, World};
 use star_math::Mat4;
 use star_physics::ShapeKind3d;
 use star_render::{
-    Camera, Frame, Mesh3dId, MeshShape, Renderer, TextureFilter, TextureId, TextureRegion,
+    Camera, Frame, Mesh3dId, MeshShape, PixelRegion, Renderer, TextureFilter, TextureId,
+    TextureRegion,
 };
 use star_scene::{
     Body3D, CollisionMesh, GlobalTransform2D, GlobalTransform3D, MeshNode, ModelDrawing, ModelNode,
@@ -20,6 +21,7 @@ use star_scene::{
 use crate::EngineWorld as _;
 use crate::mesh_file::MeshFile;
 use crate::model_library::{ModelLibrary, upload_to};
+use crate::slice_library::SliceLibrary;
 use crate::sound_library::SoundLibrary;
 use crate::sound_players::{SoundPlayers, listener_of};
 use crate::sprite_file::SpriteFile;
@@ -40,12 +42,15 @@ pub(crate) struct GameAssets {
     /// triangles from.
     unshaped: HashSet<Entity>,
     sound_players: SoundPlayers,
+    /// The slices of the images, for sprites that name one.
+    slices: SliceLibrary,
 }
 
 impl GameAssets {
     /// The assets of `folder`, watched for changes if `hot_reload`.
     pub(crate) fn new(folder: AssetFolder, hot_reload: bool) -> Self {
         Self {
+            slices: SliceLibrary::new(folder.clone(), hot_reload),
             folder,
             textures: TextureLibrary::new(hot_reload),
             sounds: SoundLibrary::default(),
@@ -154,7 +159,11 @@ impl GameAssets {
                 |error| log::warn!("{error}"),
             );
             if let Some(texture) = texture {
-                let region = match (file.region, renderer.texture_size(texture)) {
+                let named = file
+                    .slice
+                    .as_deref()
+                    .and_then(|slice| self.slices.region_of(&file.path, slice));
+                let region = match (named.or(file.region), renderer.texture_size(texture)) {
                     (Some(region), Some(size)) => region.in_texture(size),
                     _ => TextureRegion::FULL,
                 };
@@ -290,10 +299,12 @@ impl GameAssets {
             .ok()
     }
 
-    /// Uploads again the textures whose files changed. A file that cannot be
+    /// Uploads again the textures whose files changed, and reads again the
+    /// slices of the images whose settings changed. A file that cannot be
     /// loaded, e.g. one an image editor is still writing, only logs a warning:
     /// the texture keeps its last image until the file changes again.
     pub(crate) fn reload_changed_textures(&mut self, renderer: &mut Renderer, elapsed: Duration) {
+        self.slices.forget_changed(elapsed);
         let folder = &self.folder;
         self.textures.reload_changed(elapsed, |texture| {
             let reloaded = folder
@@ -321,6 +332,10 @@ impl SceneAssets for SceneLoader<'_> {
 
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]> {
         self.renderer.texture_size(texture)
+    }
+
+    fn slice_region(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion> {
+        self.assets.slices.region_of(image, slice)
     }
 
     fn mesh(&mut self, shape: MeshShape) -> EngineResult<Mesh3dId> {

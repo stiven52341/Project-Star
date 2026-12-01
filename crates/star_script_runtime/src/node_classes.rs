@@ -46,6 +46,9 @@ pub struct SpriteFields<H: Host> {
     /// `region_height`: height in pixels of the part shown; 0 shows the
     /// whole image.
     pub region_height: Field<i32>,
+    /// `slice`: the name of the slice of its image shown instead of the
+    /// region, while the image has one so called; empty for none.
+    pub slice: Field<String>,
     /// `anchor_x`: the point of the sprite placed at its node, across, from
     /// 0 (its left side) to 1 (its right side).
     pub anchor_x: Field<f32>,
@@ -82,6 +85,7 @@ impl<H: Host> SpriteFields<H> {
             region_y: Field::new(0),
             region_width: Field::new(0),
             region_height: Field::new(0),
+            slice: Field::new(String::new()),
             anchor_x: Field::new(CENTER),
             anchor_y: Field::new(CENTER),
             animation: Field::new(String::new()),

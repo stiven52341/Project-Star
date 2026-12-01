@@ -112,6 +112,9 @@ impl SceneViewport {
     /// selects the node under the pointer, and the handles of the tool
     /// chosen move, turn or scale the node selected.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, mut scene: Option<&mut SceneDocument>) {
+        let elapsed = ui.input(|input| input.stable_dt);
+        self.assets
+            .forget_changed_slices(std::time::Duration::from_secs_f32(elapsed.max(0.0)));
         let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         if response.hovered()

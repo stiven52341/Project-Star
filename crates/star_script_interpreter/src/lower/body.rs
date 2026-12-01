@@ -437,6 +437,7 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Sprite", "region_y") => EngineField::RegionY,
         ("Sprite", "region_width") => EngineField::RegionWidth,
         ("Sprite", "region_height") => EngineField::RegionHeight,
+        ("Sprite", "slice") => EngineField::Slice,
         ("Sprite", "anchor_x") => EngineField::AnchorX,
         ("Sprite", "anchor_y") => EngineField::AnchorY,
         ("Sprite" | "Mesh", "pixelated") => EngineField::Pixelated,
