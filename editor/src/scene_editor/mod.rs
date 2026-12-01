@@ -22,6 +22,7 @@ mod history;
 mod key_buttons;
 mod picking;
 mod properties;
+mod region_window;
 mod reparenting;
 mod timeline;
 mod tree;

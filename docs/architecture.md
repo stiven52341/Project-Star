@@ -927,6 +927,20 @@ sprite, so the scene view shows the frame it starts on without reading the
 file while drawing; the file is read only when one is chosen, or while the
 list of its clips is open.
 
+A sprite's region (decision 88) is edited in pixels in its inspector, or
+on its image: “Edit region…” opens a modal window
+(`scene_editor/region_window.rs`) with the image on a canvas that zooms and
+moves like the graphs' (`CanvasView`, with its own zoom limits, up to 64
+times, outlining every pixel from 8 times on). Dragging with the primary
+button draws the region between two corners snapped to whole pixels or to
+the cells of a grid (sized at first as the sprite's sheet cuts the whole
+image, and editable); the sprite follows it while it is dragged, so the
+scene view shows the result, and each drag is one step of the scene's
+history. “Whole image” clears it, “Cancel” puts back the region the sprite
+had when the window opened, and “Done” (or closing the window) keeps it.
+The image is loaded by `image_texture.rs`, shared with the frames editor.
+Images of the engine (`@square`, `@circle`) have no pixels to choose from.
+
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.
 A node's “Animator” part (`scene_editor/animator_rows.rs`) chooses its

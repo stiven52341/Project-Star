@@ -11,6 +11,7 @@ mod file_tree;
 mod folder_dialog;
 mod frames_editor;
 mod game_run;
+mod image_texture;
 mod language_menu;
 mod last_scenes;
 mod launcher;

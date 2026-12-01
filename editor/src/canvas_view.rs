@@ -1,5 +1,5 @@
 //! Which part of a graph a canvas shows (a blueprint's, a state
-//! machine's): how far it is moved and how close it is.
+//! machine's, an image's): how far it is moved and how close it is.
 
 use eframe::egui::{self, Event, Modifiers, MouseWheelUnit, Pos2, Rect, Response, Vec2, vec2};
 
@@ -20,6 +20,8 @@ const ZOOM_PER_LINE: f32 = 0.1;
 pub(crate) struct CanvasView {
     pan: Vec2,
     zoom: f32,
+    /// The farthest and the closest the view gets.
+    zoom_limits: (f32, f32),
 }
 
 impl Default for CanvasView {
@@ -27,11 +29,21 @@ impl Default for CanvasView {
         Self {
             pan: START_OFFSET,
             zoom: 1.0,
+            zoom_limits: (MIN_ZOOM, MAX_ZOOM),
         }
     }
 }
 
 impl CanvasView {
+    /// A view that zooms between `farthest` and `closest`, instead of the
+    /// limits of a graph: an image's pixels are worth seeing far closer.
+    pub(crate) fn with_zoom_limits(farthest: f32, closest: f32) -> Self {
+        Self {
+            zoom_limits: (farthest, closest),
+            ..Self::default()
+        }
+    }
+
     pub(crate) const fn zoom(self) -> f32 {
         self.zoom
     }
@@ -59,6 +71,17 @@ impl CanvasView {
         self.pan = size / 2.0 - point.to_vec2() * self.zoom;
     }
 
+    /// Zooms so all of `rect` of the graph fits a canvas of `size`, as
+    /// close as the limits allow, and puts it in the middle.
+    pub(crate) fn show_all(&mut self, rect: Rect, size: Vec2) {
+        let (farthest, closest) = self.zoom_limits;
+        let fitting = (size.x / rect.width()).min(size.y / rect.height());
+        if fitting.is_finite() {
+            self.zoom = fitting.clamp(farthest, closest);
+        }
+        self.look_at(rect.center(), size);
+    }
+
     /// Moves the graph by `delta` screen points.
     pub(crate) fn pan_by(&mut self, delta: Vec2) {
         self.pan += delta;
@@ -68,7 +91,8 @@ impl CanvasView {
     /// point under `screen_point` where it is.
     pub(crate) fn zoom_around(&mut self, canvas_origin: Pos2, screen_point: Pos2, factor: f32) {
         let fixed = self.to_graph(canvas_origin, screen_point);
-        self.zoom = (self.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
+        let (farthest, closest) = self.zoom_limits;
+        self.zoom = (self.zoom * factor).clamp(farthest, closest);
         self.pan = screen_point - canvas_origin - fixed.to_vec2() * self.zoom;
     }
 }
@@ -191,6 +215,42 @@ mod tests {
 
         view.zoom_around(ORIGIN, ORIGIN, 0.001);
         assert_eq!(view.zoom(), MIN_ZOOM);
+    }
+
+    #[test]
+    fn views_can_have_their_own_zoom_limits() {
+        let mut view = CanvasView::with_zoom_limits(0.5, 32.0);
+
+        view.zoom_around(ORIGIN, ORIGIN, 100.0);
+        assert_eq!(view.zoom(), 32.0);
+
+        view.zoom_around(ORIGIN, ORIGIN, 0.001);
+        assert_eq!(view.zoom(), 0.5);
+    }
+
+    #[test]
+    fn showing_all_of_a_rect_fits_it_in_the_middle() {
+        let mut view = CanvasView::with_zoom_limits(0.5, 32.0);
+        let image = Rect::from_min_size(Pos2::ZERO, vec2(64.0, 32.0));
+        let size = vec2(640.0, 480.0);
+
+        view.show_all(image, size);
+
+        assert_eq!(view.zoom(), 10.0);
+        let middle = ORIGIN + size / 2.0;
+        assert!((view.to_screen(ORIGIN, image.center()) - middle).length() < 1e-3);
+    }
+
+    #[test]
+    fn showing_all_of_an_empty_rect_keeps_the_zoom() {
+        let mut view = CanvasView::default();
+
+        view.show_all(
+            Rect::from_min_size(Pos2::ZERO, Vec2::ZERO),
+            vec2(640.0, 480.0),
+        );
+
+        assert_eq!(view.zoom(), 1.0);
     }
 
     #[test]

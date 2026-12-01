@@ -31,6 +31,7 @@ use super::fields::{
     vec2_row, vec3_row, whole_row,
 };
 use super::key_buttons::{KeyButtons, keyed};
+use super::region_window::region_window_row;
 use star_script::semantic::ClassTable;
 
 use crate::project::{ProjectDimension, read_sound_groups};
@@ -77,8 +78,7 @@ pub(super) fn edit_node(
         |ui, transform| edit_transform_3d(ui, transform, keys),
     );
     changed |= optional_section(ui, texts.sprite_section, &mut node.sprite, |ui, sprite| {
-        edit_sprite(ui, sprite, context.images, keys)
-            | animation_rows(ui, sprite, context.animations)
+        edit_sprite(ui, sprite, context, keys) | animation_rows(ui, sprite, context.animations)
     });
     changed |= optional_section(ui, texts.mesh_section, &mut node.mesh, |ui, mesh| {
         edit_mesh(ui, mesh, context.images, keys)
@@ -290,12 +290,12 @@ fn edit_transform_3d(
 fn edit_sprite(
     ui: &mut egui::Ui,
     sprite: &mut SpriteOutline,
-    images: &[String],
+    context: &NodeContext<'_>,
     keys: Option<&KeyButtons>,
 ) -> bool {
     let texts = texts::current();
     let mut texture = Some(sprite.texture.clone());
-    let mut changed = image_row(ui, &mut texture, images, false, keys);
+    let mut changed = image_row(ui, &mut texture, context.images, false, keys);
     if let Some(texture) = texture {
         sprite.texture = texture;
     }
@@ -307,6 +307,7 @@ fn edit_sprite(
     );
     changed |= vec2_row(ui, texts.anchor, &mut sprite.anchor);
     changed |= region_rows(ui, &mut sprite.region);
+    changed |= region_window_row(ui, sprite, context.animations.folder);
     changed |= sheet_rows(ui, &mut sprite.sheet, keys);
     changed |= color_row(ui, keyed(keys, texts.color, &["color"]), &mut sprite.color);
     changed
@@ -320,7 +321,7 @@ fn edit_sprite(
 
 /// The part of the image a sprite shows, in pixels: its corner, then its
 /// size, where a width or height of 0 is the whole image (`None`).
-fn region_rows(ui: &mut egui::Ui, region: &mut Option<PixelRegion>) -> bool {
+pub(super) fn region_rows(ui: &mut egui::Ui, region: &mut Option<PixelRegion>) -> bool {
     let texts = texts::current();
     let mut pixels = region.unwrap_or(PixelRegion::new(0, 0, 0, 0));
     let mut changed = pixel_pair_row(ui, texts.region, [&mut pixels.x, &mut pixels.y]);

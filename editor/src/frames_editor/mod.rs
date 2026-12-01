@@ -10,9 +10,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use star_engine::prelude::{AssetFolder, AssetPath};
+use star_engine::prelude::AssetPath;
 use star_engine::star_scene::{DEFAULT_CLIP_SPEED, FrameClip, SpriteFrames};
 
+use crate::image_texture::load_image_texture;
 use crate::style::ERROR_COLOR;
 use crate::texts;
 
@@ -302,31 +303,9 @@ fn loaded_image<'image>(
     ctx: &egui::Context,
 ) -> Option<&'image egui::TextureHandle> {
     if image.as_ref().is_none_or(|(path, _)| path != texture) {
-        *image = Some((texture.clone(), load_texture(assets, texture, ctx)));
+        *image = Some((texture.clone(), load_image_texture(assets, texture, ctx)));
     }
     image.as_ref().and_then(|(_, loaded)| loaded.as_ref())
-}
-
-/// The image at `path` of the `assets` folder as a texture, kept sharp so
-/// pixel art shows its cells as they are.
-fn load_texture(
-    assets: &Path,
-    path: &AssetPath,
-    ctx: &egui::Context,
-) -> Option<egui::TextureHandle> {
-    let image = AssetFolder::new(assets)
-        .load_image(path)
-        .inspect_err(|error| log::warn!("{error}"))
-        .ok()?;
-    let size = [
-        usize::try_from(image.width()).ok()?,
-        usize::try_from(image.height()).ok()?,
-    ];
-    Some(ctx.load_texture(
-        format!("frames:{path}"),
-        egui::ColorImage::from_rgba_unmultiplied(size, image.pixels()),
-        egui::TextureOptions::NEAREST,
-    ))
 }
 
 /// The text of a new `.frames` file of the image at `image`: the whole

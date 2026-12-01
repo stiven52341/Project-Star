@@ -9,6 +9,7 @@ mod console_messages;
 mod english;
 mod frames_messages;
 mod messages;
+mod region_messages;
 mod scene_messages;
 mod script_messages;
 mod sound_messages;

@@ -1536,7 +1536,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
     - [ ] A sprite editor (after Godot's). Plan agreed with the owner
           (2026-11-27, decision 88): four parts, done one by one, in this
           order:
-      - [ ] A. Regions: the part of an image a sprite shows, in pixels.
+      - [x] A. Regions: the part of an image a sprite shows, in pixels.
         - [x] A1. The engine: `star_render::PixelRegion`, made a
               `TextureRegion` once the texture's size is known
               (`Renderer::texture_size`); scenes keep `region` as
@@ -1547,7 +1547,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `region_height` of `Sprite`, in pixels (a width of 0 is the
               whole image), compiled and interpreted; scenes loaded by
               scripts keep their sprites' regions.
-        - [ ] A3. The editor: “Edit region…” in the sprite's inspector
+        - [x] A3. The editor: “Edit region…” in the sprite's inspector
               opens a window with the image (zoom, pan), where a rectangle
               is dragged, snapped to pixels or to the sheet's cells.
       - [ ] D. Import settings of each image (filter, pixels per unit,
