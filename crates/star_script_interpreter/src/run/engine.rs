@@ -252,6 +252,8 @@ fn sprite_slot(sprite: &SpriteFields<Interpreted>, field: EngineField) -> Option
         EngineField::RegionY => Slot::Int(&sprite.region_y),
         EngineField::RegionWidth => Slot::Int(&sprite.region_width),
         EngineField::RegionHeight => Slot::Int(&sprite.region_height),
+        EngineField::AnchorX => Slot::Float(&sprite.anchor_x),
+        EngineField::AnchorY => Slot::Float(&sprite.anchor_y),
         _ => return None,
     })
 }

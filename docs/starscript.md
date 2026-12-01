@@ -462,7 +462,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Debug` | `static print(message: string)`: writes a line to the output. It also takes a number of any type and writes it as its `to_string` does (`Debug.print(2.0)` writes `2.0`); anything else (a `bool`, a list, an object, a nullable number) is converted first with `.to_string()` if it has one. `static show_fps(shown: bool)`: shows or hides the frames-per-second counter in the corner of the game's window from the end of the frame (decision 85; F3 does too); a console program shows nothing. |
 | `Game` | fields `background: Color` (black), `camera: Camera2D?` (`null`), `camera_3d: Camera3D?` (`null`), `ambient: Color` (black: no ambient light), `ambient_2d: Color` (white: sprites show their own colors); `start()`, `update(delta: float)`, `quit()`, `add_child(node: Node)` |
 | `Node` | `init(name: string)`; fields `name: string`, `x`, `y`, `rotation`, `scale_x`, `scale_y: float`, `visible: bool` (`true`), `body: Body?` (`null`), `tags: [string]` (`[]`); `start()`, `update(delta: float)`, `add_child(child: Node)`, `remove()`, `parent() -> Node?`, `children() -> [Node]`, `find_child(name: string) -> Node?`, `has_tag(tag: string) -> bool`, `find_by_name(name: string) -> Node?`, `find_by_tag(tag: string) -> [Node]`, `global_x() -> float`, `global_y() -> float`, `global_rotation() -> float`, `set_global_position(x: float, y: float)`, `set_global_rotation(angle: float)`, `translate(x: float, y: float)`, `translate_global(x: float, y: float)`, `rotate(angle: float)`; tweens (see below): `async tween(property: string, to: float, seconds: float, ease: string)`, `async tween_by(property: string, by: float, seconds: float, ease: string)`, `async tween_color(property: string, to: Color, seconds: float, ease: string)`, `async tween_with(property: string, to: float, seconds: float, ease: string, options: TweenOptions)`, `stop_tweens()` |
-| `Sprite` (extends `Node`) | `init(name: string, texture: string)`; fields `texture: string`, `width`, `height: float`, `layer: int`, `pixelated: bool`, `color: Color` (white: the image's own colors), `columns`, `rows: int` (1), `frame: int` (0): its sprite sheet; `frames: string` (`""`): its `.frames` file; `region_x`, `region_y`, `region_width`, `region_height: int` (0): the part of the image shown, in pixels (a width or height of 0 is the whole image); `play(name: string)`, `stop()`, `is_playing() -> bool`, `animation() -> string`; the event `animation_finished(name: string)` |
+| `Sprite` (extends `Node`) | `init(name: string, texture: string)`; fields `texture: string`, `width`, `height: float`, `layer: int`, `pixelated: bool`, `color: Color` (white: the image's own colors), `columns`, `rows: int` (1), `frame: int` (0): its sprite sheet; `frames: string` (`""`): its `.frames` file; `region_x`, `region_y`, `region_width`, `region_height: int` (0): the part of the image shown, in pixels (a width or height of 0 is the whole image); `anchor_x`, `anchor_y: float` (0.5): the point of it placed at its node; `play(name: string)`, `stop()`, `is_playing() -> bool`, `animation() -> string`; the event `animation_finished(name: string)` |
 | `Light2D` (extends `Node`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (3.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2) |
 | `Animator` (extends `Node`) | `init(name: string)`; fields `animations: string` (`""`): its `.anim` file, and `states: string` (`""`): the `.states` file of its state machine; `play(name: string)`, `stop()`, `is_playing() -> bool`, `animation() -> string`; the event `animation_finished(name: string)`; its machine's `set_value(name: string, value: float)`, `set_flag(name: string, value: bool)`, `trigger(name: string)` and `state() -> string` |
 | `Bone2D` (extends `Node`) | `init(name: string)`; field `length: float` (0.5): how far the bone reaches along its rotation. Bones are joints of cut-out characters: their sprites are their children and turn with them; they are not drawn while the game plays (decision 82). A scene's bone is a `[node.bone]` (`length = 0.5`) |
@@ -610,6 +610,13 @@ class Space extends Game {
   image too. A sprite sheet's cells are cut from the region. A scene's
   sprite keeps it as `region = [x, y, width, height]` in its
   `[node.sprite]`.
+- A sprite's `anchor_x` and `anchor_y` are the point of it placed at its
+  node: from 0 (its left side, its bottom) to 1 (its right side, its top).
+  Every sprite starts at 0.5 and 0.5, its middle; `anchor_y = 0.0` stands
+  a tree or a character on its node. Values beyond 0 and 1 place the
+  node outside the sprite; one that is not a number is the middle. A body
+  on a sprite of `@square` or `@circle` follows its anchor. A scene's
+  sprite keeps it as `anchor = [x, y]` in its `[node.sprite]`.
 - A sprite's animations are the clips of a `.frames` file of the assets,
   named in its `frames` field. The file names the image and its cells, and
   each clip's frames, speed (frames per second) and whether it loops:
@@ -815,8 +822,8 @@ class Space extends Game {
 - `Scene.load("levels/one.scene")` builds the nodes of a `.scene` file of
   the asset folder: a new tree, out of the game until it is added, whose
   root is returned. Nodes with an image become `Sprite` objects (with their
-  size, layer, color, filter and region), the others `Node` objects; a
-  sprite's `anchor` is not used yet. Each file is read once, so loading
+  size, layer, color, filter, region and anchor), the others `Node`
+  objects. Each file is read once, so loading
   the same scene again (a bullet, an enemy) only builds new objects. If the
   scene cannot be loaded, `load` gives `null` and the reason is written once
   to the error output. Console programs have no asset folder: for them it

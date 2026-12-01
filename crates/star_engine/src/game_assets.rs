@@ -160,6 +160,7 @@ impl GameAssets {
                 };
                 let sprite = SpriteNode::new(texture, file.size)
                     .with_region(region)
+                    .with_anchor(file.anchor)
                     .with_layer(file.layer)
                     .with_color(file.color)
                     .with_sheet(file.sheet);

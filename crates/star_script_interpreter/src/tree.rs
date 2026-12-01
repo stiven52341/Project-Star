@@ -344,6 +344,10 @@ pub(crate) enum EngineField {
     RegionY,
     RegionWidth,
     RegionHeight,
+    /// `anchor_x` and `anchor_y` of `Sprite`: the point of it placed at
+    /// its node.
+    AnchorX,
+    AnchorY,
     /// `kind`, `intensity`, `range`, `angle` and `blend` of `Light2D`
     /// (`kind` of `Body` too).
     Kind,

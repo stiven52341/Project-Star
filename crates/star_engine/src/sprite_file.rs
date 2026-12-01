@@ -3,7 +3,7 @@
 use star_assets::AssetPath;
 use star_core::EngineResult;
 use star_math::Vec2;
-use star_render::{Color, PixelRegion, SpriteSheet, TextureFilter, TextureId};
+use star_render::{Color, PixelRegion, Sprite, SpriteSheet, TextureFilter, TextureId};
 
 use crate::texture_slot::TextureSlot;
 
@@ -22,6 +22,9 @@ pub struct SpriteFile {
     pub size: Vec2,
     /// The part of the image shown, in pixels; `None` for all of it.
     pub region: Option<PixelRegion>,
+    /// The point of the sprite placed at its node, from `(0, 0)` (its
+    /// bottom-left corner) to `(1, 1)` (its top-right one).
+    pub anchor: Vec2,
     /// Sprites in higher layers are drawn on top of lower ones.
     pub layer: i32,
     /// Multiplied by the image's colors.
@@ -33,7 +36,7 @@ pub struct SpriteFile {
 
 impl SpriteFile {
     /// The image at `path`, `size` world units big, smooth, with its own
-    /// colors, in layer 0.
+    /// colors, centered on its node, in layer 0.
     #[must_use]
     pub const fn new(path: AssetPath, size: Vec2) -> Self {
         Self {
@@ -41,6 +44,7 @@ impl SpriteFile {
             filter: TextureFilter::Smooth,
             size,
             region: None,
+            anchor: Sprite::CENTER,
             layer: 0,
             color: Color::WHITE,
             sheet: SpriteSheet::SINGLE,

@@ -1566,7 +1566,15 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               the image; “Apply image settings” in the sprite's inspector.
         - [ ] D3. StarScript: `Sprite(name, texture)` takes the settings of
               its image when made in a game, compiled and interpreted (the
-              games' packages carry the settings files).
+              games' packages carry the settings files). StarScript's
+              sprites had no anchor, so the owner chose (2026-11-30) to add
+              it first:
+          - [x] D3a. `anchor_x` and `anchor_y` of `Sprite` (0.5 each),
+                compiled and interpreted, drawn by the engine
+                (`SpriteFile::anchor`), followed by bodies of `@square` and
+                `@circle`, and kept by scenes loaded by scripts.
+          - [ ] D3b. `Sprite(name, texture)` takes the filter, size and
+                anchor of its image's settings when made in a game.
       - [ ] B. Slices: an image cut into named rectangles of any size, by
             hand, by a grid with margin and spacing, or found by
             transparency; regions and frames may name them.

@@ -3,7 +3,7 @@
 use star_engine::script_nodes::{ScriptBody, ScriptLight, ScriptMesh};
 use star_engine::star_assets::{AssetFolder, AssetPath};
 use star_engine::star_render::TextureFilter;
-use star_engine::star_scene::{FieldValue, NodeOutline, SceneOutline};
+use star_engine::star_scene::{FieldValue, NodeOutline, SceneOutline, SpriteOutline};
 use star_script_runtime::scene_fields::SceneValue;
 use star_script_runtime::scenes::{
     SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneLight, SceneMesh,
@@ -11,8 +11,7 @@ use star_script_runtime::scenes::{
 };
 
 /// Reads the scene at `path` of the asset `folder`. Parts of a scene that
-/// scripts have no field for yet (a sprite's anchor, the divisions of a
-/// sphere) are left out.
+/// scripts have no field for yet (the divisions of a sphere) are left out.
 ///
 /// # Errors
 ///
@@ -36,26 +35,7 @@ fn scene_node(node: NodeOutline) -> SceneNode {
             scale_x: place.scale.x,
             scale_y: place.scale.y,
         }),
-        sprite: node.sprite.map(|image| SceneSprite {
-            texture: image.texture.as_str().to_owned(),
-            width: image.size.x,
-            height: image.size.y,
-            layer: image.layer,
-            pixelated: image.filter == TextureFilter::Pixelated,
-            color: [image.color.r, image.color.g, image.color.b, image.color.a],
-            columns: i32::from(image.sheet.columns()),
-            rows: i32::from(image.sheet.rows()),
-            frame: i32::try_from(image.sheet.frame()).unwrap_or(0),
-            frames: image
-                .frames
-                .map(|path| path.as_str().to_owned())
-                .unwrap_or_default(),
-            animation: image.animation.unwrap_or_default(),
-            region: image.region.map_or([0; 4], |region| {
-                [region.x, region.y, region.width, region.height]
-                    .map(|pixels| i32::try_from(pixels).unwrap_or(i32::MAX))
-            }),
-        }),
+        sprite: node.sprite.map(scene_sprite),
         body: match (node.transform_3d.is_some(), node.body_3d, node.body) {
             (true, Some(settings), _) => Some(scene_body(&ScriptBody::from_settings_3d(&settings))),
             (_, _, Some(settings)) => Some(scene_body(&ScriptBody::from_settings(&settings))),
@@ -126,6 +106,31 @@ fn scene_node(node: NodeOutline) -> SceneNode {
         class: node.class,
         tags: node.tags,
         parent: node.parent,
+    }
+}
+
+/// The image of a scene node, with the words of StarScript's `Sprite`.
+fn scene_sprite(image: SpriteOutline) -> SceneSprite {
+    SceneSprite {
+        texture: image.texture.as_str().to_owned(),
+        width: image.size.x,
+        height: image.size.y,
+        layer: image.layer,
+        pixelated: image.filter == TextureFilter::Pixelated,
+        color: [image.color.r, image.color.g, image.color.b, image.color.a],
+        columns: i32::from(image.sheet.columns()),
+        rows: i32::from(image.sheet.rows()),
+        frame: i32::try_from(image.sheet.frame()).unwrap_or(0),
+        frames: image
+            .frames
+            .map(|path| path.as_str().to_owned())
+            .unwrap_or_default(),
+        animation: image.animation.unwrap_or_default(),
+        region: image.region.map_or([0; 4], |region| {
+            [region.x, region.y, region.width, region.height]
+                .map(|pixels| i32::try_from(pixels).unwrap_or(i32::MAX))
+        }),
+        anchor: [image.anchor.x, image.anchor.y],
     }
 }
 
@@ -211,6 +216,7 @@ position = [1.0, 2.0]
 texture = "sprites/ball.png"
 size = [0.5, 0.5]
 region = [16, 8, 32, 24]
+anchor = [0.5, 0.0]
 
 [node.body]
 kind = "dynamic"
@@ -245,6 +251,7 @@ speed = 3.5
         let sprite = ball.sprite.as_ref().expect("sprite");
         assert_eq!(sprite.texture, "sprites/ball.png");
         assert_eq!(sprite.region, [16, 8, 32, 24]);
+        assert_eq!(sprite.anchor, [0.5, 0.0]);
         let body = ball.body.as_ref().expect("body");
         assert_eq!(
             (body.kind.as_str(), body.shape.as_str()),

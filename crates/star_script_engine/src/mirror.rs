@@ -108,6 +108,7 @@ fn with_sprite<H: Host>(node: &H::Node, then: impl FnOnce(Option<ScriptSprite<'_
                         look.region_width.get(),
                         look.region_height.get(),
                     ),
+                    anchor: anchor(look.anchor_x.get(), look.anchor_y.get()),
                 }));
             }
         });
@@ -138,6 +139,13 @@ fn region(x: i32, y: i32, width: i32, height: i32) -> Option<PixelRegion> {
     let pixels = |count: i32| u32::try_from(count).unwrap_or(0);
     (width > 0 && height > 0)
         .then(|| PixelRegion::new(pixels(x), pixels(y), pixels(width), pixels(height)))
+}
+
+/// The anchor of a `Sprite`'s `anchor_x` and `anchor_y`, whatever the
+/// script set them to: a coordinate that is not a number is the middle.
+fn anchor(x: f32, y: f32) -> Vec2 {
+    let coordinate = |value: f32| if value.is_finite() { value } else { 0.5 };
+    Vec2::new(coordinate(x), coordinate(y))
 }
 
 /// Runs `then` with the body of the node of `fields`, if it has one, and
@@ -389,6 +397,13 @@ mod tests {
         assert_eq!(region(16, 8, 0, 24), None);
         assert_eq!(region(16, 8, 32, 0), None);
         assert_eq!(region(0, 0, -5, -5), None);
+    }
+
+    #[test]
+    fn script_anchors_are_numbers() {
+        assert_eq!(anchor(0.5, 0.0), Vec2::new(0.5, 0.0));
+        assert_eq!(anchor(f32::NAN, 2.0), Vec2::new(0.5, 2.0));
+        assert_eq!(anchor(0.0, f32::INFINITY), Vec2::new(0.0, 0.5));
     }
 
     #[test]

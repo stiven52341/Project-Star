@@ -262,6 +262,9 @@ fn show<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
             look.region_y.set(y);
             look.region_width.set(width);
             look.region_height.set(height);
+            let [anchor_x, anchor_y] = image.anchor;
+            look.anchor_x.set(anchor_x);
+            look.anchor_y.set(anchor_y);
         })
         .ok_or_else(|| not_a("shows an image", "Sprite"))?;
         if !image.animation.is_empty() {

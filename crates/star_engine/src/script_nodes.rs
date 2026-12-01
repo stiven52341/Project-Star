@@ -25,7 +25,7 @@ use star_core::EngineResult;
 use star_ecs::{Entity, World};
 use star_math::{Mat4, Vec2, Vec3};
 use star_physics::{BodySettings, ContactPhase};
-use star_render::{Camera, Color, PixelRegion, Sprite, SpriteSheet, TextureFilter};
+use star_render::{Camera, Color, PixelRegion, SpriteSheet, TextureFilter};
 use star_scene::{
     Body2D, Body3D, ClipAt, GlobalTransform2D, GlobalTransform3D, Hidden, Hierarchy, Light2dNode,
     LightNode, ModelNode, ModelPose, Name, NodeBody, NodeContact, PhysicsNodes, PhysicsNodes3d,
@@ -101,6 +101,9 @@ pub struct ScriptSprite<'a> {
     pub sheet: SpriteSheet,
     /// The part of the image shown, in pixels; `None` for all of it.
     pub region: Option<PixelRegion>,
+    /// The point of the sprite placed at its node, from `(0, 0)` (its
+    /// bottom-left corner) to `(1, 1)` (its top-right one).
+    pub anchor: Vec2,
 }
 
 /// A StarScript `Camera2D`, as the generated game describes it.
@@ -430,14 +433,13 @@ impl ScriptNodes {
             })
         } else {
             script_body.to_settings().and_then(|settings| {
-                // Script sprites are drawn around their node.
                 let settings = match node.sprite {
                     Some(sprite) => shaped_by_sprite(
                         settings,
                         SpriteLook {
                             texture: sprite.texture,
                             size: sprite.size,
-                            anchor: Sprite::CENTER,
+                            anchor: sprite.anchor,
                         },
                     ),
                     None => settings,
@@ -639,6 +641,7 @@ impl ScriptNodes {
                 file.color = sprite.color;
                 file.sheet = sprite.sheet;
                 file.region = sprite.region;
+                file.anchor = sprite.anchor;
             }
             same_image
         });
@@ -653,6 +656,7 @@ impl ScriptNodes {
                     .with_color(sprite.color)
                     .with_sheet(sprite.sheet);
                 file.region = sprite.region;
+                file.anchor = sprite.anchor;
                 world.insert(entity, file)?;
             }
             Err(error) => {
@@ -772,7 +776,7 @@ fn replace<T: 'static>(world: &mut World, entity: Entity, value: T) -> EngineRes
 mod tests {
     use star_math::Quat;
     use star_physics::{BodyKind, BodySettings, Physics2d, Physics3d, Shape2d, Shape3d};
-    use star_render::{DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, Projection};
+    use star_render::{DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, Projection, Sprite};
     use star_scene::{TransformPropagation, step_node_physics, step_node_physics_3d};
 
     use super::*;
@@ -807,6 +811,7 @@ mod tests {
             color: Color::rgb(1.0, 0.5, 0.0),
             sheet: SpriteSheet::new(4, 1, 2),
             region: None,
+            anchor: Sprite::CENTER,
         }
     }
 
@@ -1334,5 +1339,29 @@ mod tests {
         coin.sprite = Some(image);
         frame(&mut mirror, &mut world, &[coin]);
         assert_eq!(world.get::<SpriteFile>(entity).unwrap().region, None);
+    }
+
+    #[test]
+    fn sprites_follow_their_anchor() {
+        let mut world = World::new();
+        let mut mirror = ScriptNodes::new();
+        let mut tree = node(1, None, "Tree");
+        let mut image = sprite("sprites/tree.png");
+        image.anchor = Vec2::new(0.5, 0.0);
+        tree.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[tree]);
+        let entity = mirror.entity(1).unwrap();
+        assert_eq!(
+            world.get::<SpriteFile>(entity).unwrap().anchor,
+            image.anchor
+        );
+
+        image.anchor = Vec2::new(0.0, 1.0);
+        tree.sprite = Some(image);
+        frame(&mut mirror, &mut world, &[tree]);
+        assert_eq!(
+            world.get::<SpriteFile>(entity).unwrap().anchor,
+            image.anchor
+        );
     }
 }

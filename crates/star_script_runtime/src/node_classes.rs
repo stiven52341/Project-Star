@@ -9,6 +9,9 @@ use crate::Field;
 use crate::machines::MachineRun;
 use crate::nodes::Host;
 
+/// A sprite's anchor until it is given another: its middle.
+const CENTER: f32 = 0.5;
+
 /// The fields of a `Sprite`: the image it shows and how.
 pub struct SpriteFields<H: Host> {
     /// `texture`: the asset path of the image.
@@ -42,6 +45,12 @@ pub struct SpriteFields<H: Host> {
     /// `region_height`: height in pixels of the part shown; 0 shows the
     /// whole image.
     pub region_height: Field<i32>,
+    /// `anchor_x`: the point of the sprite placed at its node, across, from
+    /// 0 (its left side) to 1 (its right side).
+    pub anchor_x: Field<f32>,
+    /// `anchor_y`: the point of the sprite placed at its node, up, from 0
+    /// (its bottom) to 1 (its top).
+    pub anchor_y: Field<f32>,
     /// The clip playing, or the last one played; empty before any.
     pub(crate) animation: Field<String>,
     /// Whether `animation` is playing.
@@ -69,6 +78,8 @@ impl<H: Host> SpriteFields<H> {
             region_y: Field::new(0),
             region_width: Field::new(0),
             region_height: Field::new(0),
+            anchor_x: Field::new(CENTER),
+            anchor_y: Field::new(CENTER),
             animation: Field::new(String::new()),
             playing: Cell::new(false),
             clip_time: Cell::new(0.0),
