@@ -1,10 +1,12 @@
 //! The slices tab of an image (decision 88, part B2): its named rectangles,
-//! kept in the settings file beside it, cut by dragging on the image and
-//! listed in the inspector, where they are renamed, moved by their numbers
-//! and deleted. Saved like the other tabs, with “Save”; sprites that name
+//! kept in the settings file beside it, cut, moved and resized by dragging
+//! on the image (snapped to pixels or to cells) and listed in the
+//! inspector, where they are renamed, edited by their numbers and
+//! deleted. Saved like the other tabs, with “Save”; sprites that name
 //! a slice follow it once it is saved.
 
 mod canvas;
+mod handles;
 
 use std::path::{Path, PathBuf};
 
@@ -13,8 +15,8 @@ use star_engine::prelude::{AssetFolder, AssetPath};
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{ImageSettings, ImageSlice, validate_slices};
 
-use self::canvas::{SliceDrawing, clicked_point, paint_slices, slice_at};
-use crate::image_canvas::{ImageCanvas, image_size, pixel_under_pointer_label};
+use self::canvas::{Dragged, SliceDragging, clicked_point, paint_slices, slice_at};
+use crate::image_canvas::{ImageCanvas, Snapping, image_size, pixel_under_pointer_label};
 use crate::image_settings_file::update_image_settings;
 use crate::image_texture::load_image_texture;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
@@ -22,6 +24,8 @@ use crate::texts;
 
 /// Names new slices get: `slice1`, `slice2`…
 const NEW_SLICE_PREFIX: &str = "slice";
+/// The cells snapping starts with: a common size of pixel-art tiles.
+const DEFAULT_CELL: [u32; 2] = [16, 16];
 /// The shortest the image's canvas gets, in points, however small the tab.
 const MIN_CANVAS_HEIGHT: f32 = 120.0;
 
@@ -35,7 +39,8 @@ pub(crate) struct SlicesTab {
     slices: Result<Vec<ImageSlice>, String>,
     image: TabImage,
     canvas: ImageCanvas,
-    drawing: SliceDrawing,
+    dragging: SliceDragging,
+    snapping: Snapping,
     /// The slice selected, to edit in the inspector.
     selected: Option<usize>,
     /// Whether they changed since they were opened or saved.
@@ -57,7 +62,8 @@ impl SlicesTab {
             slices,
             image: TabImage::NotLoaded,
             canvas: ImageCanvas::default(),
-            drawing: SliceDrawing::default(),
+            dragging: SliceDragging::default(),
+            snapping: Snapping::to_pixels(DEFAULT_CELL),
             selected: None,
             unsaved: false,
             save_error: None,
@@ -137,17 +143,27 @@ impl SlicesTab {
             ui.colored_label(ERROR_COLOR, texts.image_not_loaded());
             return;
         };
+        self.snapping.show_row(ui, image_size(&image));
         let height = canvas_height(ui);
         let frame = self.canvas.show(ui, &image, height);
         if let Some(point) = clicked_point(&frame) {
             self.selected = slice_at(slices, point);
         }
-        if let Some(region) = self.drawing.follow(&frame) {
-            slices.push(ImageSlice::new(new_slice_name(slices), region));
-            self.selected = Some(slices.len() - 1);
-            self.unsaved = true;
+        let step = self.snapping.step();
+        match self.dragging.follow(&frame, slices, self.selected, step) {
+            Dragged::Nothing => {}
+            Dragged::Changed => self.unsaved = true,
+            Dragged::Cut(region) => {
+                slices.push(ImageSlice::new(new_slice_name(slices), region));
+                self.selected = Some(slices.len() - 1);
+                self.unsaved = true;
+            }
         }
-        paint_slices(ui, &frame, slices, self.selected, self.drawing.current());
+        let selected = self.selected.and_then(|index| slices.get(index));
+        self.dragging
+            .show_cursor(ui, &frame, selected.map(|slice| slice.region));
+        self.snapping.paint_cells(&frame, &frame.painter(ui));
+        paint_slices(ui, &frame, slices, self.selected, self.dragging.cutting());
         pixel_under_pointer_label(ui, &frame);
         if delete_pressed(ui) {
             self.unsaved |= delete_selected(slices, &mut self.selected);

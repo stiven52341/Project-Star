@@ -23,6 +23,68 @@ const IMAGE_BORDER: Stroke = Stroke {
     color: Color32::from_gray(120),
 };
 const PIXEL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 24);
+const CELL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(120, 180, 255, 110);
+/// Whole pixels: the step of snapping to them.
+const PIXEL_STEP: [u32; 2] = [1, 1];
+
+/// What rectangles dragged on the image snap to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Snap {
+    /// The edges of whole pixels.
+    Pixels,
+    /// The edges of the cells of a grid.
+    Cells,
+}
+
+/// How rectangles dragged on the image snap, chosen under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Snapping {
+    pub(crate) snap: Snap,
+    /// Width and height of the grid's cells, in pixels.
+    pub(crate) cell: [u32; 2],
+}
+
+impl Snapping {
+    /// Snapping to pixels, with cells of `cell` pixels to switch to.
+    pub(crate) const fn to_pixels(cell: [u32; 2]) -> Self {
+        Self {
+            snap: Snap::Pixels,
+            cell,
+        }
+    }
+
+    /// How many pixels apart, across and down, the points snapped to are.
+    pub(crate) const fn step(self) -> [u32; 2] {
+        match self.snap {
+            Snap::Pixels => PIXEL_STEP,
+            Snap::Cells => self.cell,
+        }
+    }
+
+    /// “Snap to: Pixels / Cells”, and the cells' size while snapping to
+    /// them, no bigger than an image of `image` pixels.
+    pub(crate) fn show_row(&mut self, ui: &mut egui::Ui, image: [u32; 2]) {
+        let texts = texts::current();
+        ui.horizontal(|ui| {
+            ui.label(texts.snap_to());
+            ui.radio_value(&mut self.snap, Snap::Pixels, texts.snap_pixels());
+            ui.radio_value(&mut self.snap, Snap::Cells, texts.snap_cells());
+            if self.snap == Snap::Cells {
+                ui.label(texts.cell_size());
+                for (side, limit) in self.cell.iter_mut().zip(image) {
+                    ui.add(egui::DragValue::new(side).range(1..=limit.max(1)));
+                }
+            }
+        });
+    }
+
+    /// The cells' grid over the image of `frame`, while snapping to them.
+    pub(crate) fn paint_cells(self, frame: &CanvasFrame, painter: &egui::Painter) {
+        if self.snap == Snap::Cells {
+            frame.paint_grid(painter, self.cell, CELL_GRID_COLOR);
+        }
+    }
+}
 
 /// How the image is shown, kept between frames.
 #[derive(Clone)]
@@ -155,7 +217,7 @@ impl CanvasFrame {
         let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
         painter.image(image.id(), image_rect, whole, Color32::WHITE);
         if self.view.zoom() >= PIXEL_GRID_MIN_ZOOM {
-            self.paint_grid(&painter, [1, 1], PIXEL_GRID_COLOR);
+            self.paint_grid(&painter, PIXEL_STEP, PIXEL_GRID_COLOR);
         }
         painter.rect_stroke(image_rect, 0.0, IMAGE_BORDER, egui::StrokeKind::Outside);
     }
@@ -287,6 +349,15 @@ mod tests {
     fn regions_without_pixels_are_not_made() {
         assert_eq!(region_between([16, 8], [16, 24]), None);
         assert_eq!(region_between([16, 8], [48, 8]), None);
+    }
+
+    #[test]
+    fn snapping_steps_by_pixels_or_by_cells() {
+        let mut snapping = Snapping::to_pixels([16, 8]);
+        assert_eq!(snapping.step(), [1, 1]);
+
+        snapping.snap = Snap::Cells;
+        assert_eq!(snapping.step(), [16, 8]);
     }
 
     #[test]

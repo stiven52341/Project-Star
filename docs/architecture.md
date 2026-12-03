@@ -996,8 +996,13 @@ own (`slices_editor/`), opened by double-clicking the image in the assets
 panel or with “Edit slices…” in its settings. The image is on the same
 canvas as the region window's; the slices are drawn over it with their
 names, a click selects one (the last listed, drawn on top, wins), and
-dragging with the primary button cuts a new one snapped to whole pixels,
-named `slice1`, `slice2`… The inspector lists them; the one selected is
+dragging with the primary button resizes the one selected by one of its
+eight handles (`slices_editor/handles.rs`: corners and the middles of its
+sides), moves it when it begins inside it (as far as the pointer went,
+kept on the image), and anywhere else cuts a new one, named `slice1`,
+`slice2`… Points snap to whole pixels or to cells of a grid, chosen under
+the image as in the region window (`Snapping` of `image_canvas.rs`), and
+the pointer shows what a drag would do. The inspector lists them; the one selected is
 renamed, moved and resized by its numbers (kept on the image) and deleted
 (also with Delete). Names that are empty or repeated are shown as an error
 and keep the tab from saving. The tab saves like the others (Save, Save

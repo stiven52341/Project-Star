@@ -14,7 +14,7 @@ use star_engine::star_scene::SpriteOutline;
 
 use super::properties::region_rows;
 use crate::image_canvas::{
-    CanvasFrame, ImageCanvas, image_size, pixel_under_pointer_label, region_between,
+    CanvasFrame, ImageCanvas, Snapping, image_size, pixel_under_pointer_label, region_between,
 };
 use crate::image_texture::load_image_texture;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
@@ -24,21 +24,11 @@ use crate::texts;
 const WINDOW_WIDTH: f32 = 720.0;
 /// The height of the image's canvas, in points.
 const CANVAS_HEIGHT: f32 = 440.0;
-const CELL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(120, 180, 255, 110);
 const OUTSIDE_SHADE: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
 const REGION_STROKE: Stroke = Stroke {
     width: 2.0,
     color: Color32::from_rgb(255, 210, 80),
 };
-
-/// How the corners of a dragged region are snapped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Snap {
-    /// To the edges of whole pixels.
-    Pixels,
-    /// To the edges of the cells of a grid.
-    Cells,
-}
 
 /// The window while it is open, kept in egui's memory between frames.
 #[derive(Clone)]
@@ -50,9 +40,7 @@ struct RegionWindow {
     /// The region the sprite had when the window opened, for “Cancel”.
     original: Option<PixelRegion>,
     canvas: ImageCanvas,
-    snap: Snap,
-    /// Width and height of the grid's cells, in pixels.
-    cell: [u32; 2],
+    snapping: Snapping,
     /// The corner where the drag drawing a region began, in pixels.
     drag_from: Option<[u32; 2]>,
 }
@@ -103,8 +91,7 @@ fn open(ctx: &egui::Context, sprite: &SpriteOutline, assets: &Path) {
         image,
         original: sprite.region,
         canvas: ImageCanvas::default(),
-        snap: Snap::Pixels,
-        cell,
+        snapping: Snapping::to_pixels(cell),
         drag_from: None,
     };
     ctx.data_mut(|data| data.insert_temp(window_id(), window));
@@ -167,17 +154,7 @@ fn settings(
     image: [u32; 2],
 ) -> bool {
     let texts = texts::current();
-    ui.horizontal(|ui| {
-        ui.label(texts.snap_to());
-        ui.radio_value(&mut window.snap, Snap::Pixels, texts.snap_pixels());
-        ui.radio_value(&mut window.snap, Snap::Cells, texts.snap_cells());
-        if window.snap == Snap::Cells {
-            ui.label(texts.cell_size());
-            for (side, limit) in window.cell.iter_mut().zip(image) {
-                ui.add(egui::DragValue::new(side).range(1..=limit.max(1)));
-            }
-        }
-    });
+    window.snapping.show_row(ui, image);
     let mut changed = egui::Grid::new("sprite_region_numbers")
         .num_columns(2)
         .spacing(PROPERTY_SPACING)
@@ -222,10 +199,7 @@ fn canvas(
 /// Draws the region with the primary button: from where the drag began to
 /// the pointer, both snapped. Returns whether the region changed.
 fn drag_region(window: &mut RegionWindow, sprite: &mut SpriteOutline, frame: &CanvasFrame) -> bool {
-    let step = match window.snap {
-        Snap::Pixels => [1, 1],
-        Snap::Cells => window.cell,
-    };
+    let step = window.snapping.step();
     let response = &frame.response;
     if response.drag_started_by(egui::PointerButton::Primary) {
         window.drag_from = response
@@ -258,9 +232,7 @@ fn paint_region(
     frame: &CanvasFrame,
 ) {
     let painter = frame.painter(ui);
-    if window.snap == Snap::Cells {
-        frame.paint_grid(&painter, window.cell, CELL_GRID_COLOR);
-    }
+    window.snapping.paint_cells(frame, &painter);
     let image_rect = frame.image_on_screen();
     let shown = region.map_or(image_rect, |region| frame.region_on_screen(region));
     paint_outside(&painter, image_rect, shown);

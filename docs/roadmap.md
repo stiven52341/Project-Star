@@ -1603,8 +1603,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 numbers and deletes the one selected. The image's
                 inspector and the tab each write only their own part of
                 the `.image` file.
-          - [ ] B2b. Moving and resizing the slice selected by handles on
-                the canvas, snapped to pixels or to cells.
+          - [x] B2b. Moving and resizing the slice selected by handles on
+                the canvas, snapped to pixels or to cells (the region
+                window's snapping, now shared); new slices snap the same
+                way.
           - [ ] B2c. “Grid…” (cell size or columns and rows, margin,
                 spacing, names' prefix) and “Automatic” (by
                 transparency).

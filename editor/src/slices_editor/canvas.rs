@@ -1,14 +1,14 @@
 //! The image of the slices tab: the slices drawn over it, a click selects
-//! one, and dragging where there is none cuts a new one.
+//! one, dragging the one selected (or its handles) moves (or resizes) it,
+//! and dragging anywhere else cuts a new one.
 
 use eframe::egui::{self, Color32, Pos2, Stroke};
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::ImageSlice;
 
+use super::handles::{Handle, handle_at, handle_positions, moved};
 use crate::image_canvas::{CanvasFrame, region_between, region_contains};
 
-/// New slices snap to whole pixels.
-const PIXEL_STEP: [u32; 2] = [1, 1];
 const SLICE_STROKE: Stroke = Stroke {
     width: 1.0,
     color: Color32::from_rgb(120, 200, 255),
@@ -24,42 +24,151 @@ const NAME_BACKGROUND: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 160);
 const NAME_SIZE: f32 = 11.0;
 /// Room around a name, in points.
 const NAME_PADDING: f32 = 2.0;
+/// The side of a handle's square, in points.
+const HANDLE_SIDE: f32 = 7.0;
+const HANDLE_FILL: Color32 = Color32::from_rgb(255, 210, 80);
+const HANDLE_STROKE: Stroke = Stroke {
+    width: 1.0,
+    color: Color32::BLACK,
+};
 
-/// A slice being cut by dragging, kept between frames.
-#[derive(Debug, Default)]
-pub(super) struct SliceDrawing {
-    /// The corner where the drag began, in pixels.
-    from: Option<[u32; 2]>,
-    /// The rectangle from there to the pointer, once it has pixels.
-    current: Option<PixelRegion>,
+/// What a drag with the primary button is doing.
+#[derive(Debug, Clone, Copy)]
+enum Gesture {
+    /// Cutting a new slice from this corner, in pixels.
+    Cut { from: [u32; 2] },
+    /// Moving the slice selected, which was at `original` when the drag
+    /// began at the point `from`.
+    Move {
+        from: [u32; 2],
+        original: PixelRegion,
+    },
+    /// Resizing the slice selected, which was at `original`, by a handle.
+    Resize {
+        handle: Handle,
+        original: PixelRegion,
+    },
 }
 
-impl SliceDrawing {
-    /// Follows the primary button on the canvas. Returns the rectangle cut
-    /// when the drag ends with one.
-    pub(super) fn follow(&mut self, frame: &CanvasFrame) -> Option<PixelRegion> {
+/// What a drag did this frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Dragged {
+    Nothing,
+    /// The slice selected moved or changed size.
+    Changed,
+    /// A new slice was cut there, and the drag ended.
+    Cut(PixelRegion),
+}
+
+/// The drag with the primary button on the canvas, kept between frames:
+/// on a handle of the slice selected it resizes it, inside it it moves it,
+/// and anywhere else it cuts a new slice.
+#[derive(Debug, Default)]
+pub(super) struct SliceDragging {
+    gesture: Option<Gesture>,
+    /// The slice being cut, once it has pixels.
+    cutting: Option<PixelRegion>,
+}
+
+impl SliceDragging {
+    /// Follows the primary button on the canvas, changing the slice
+    /// `selected` of `slices` when it is moved or resized, with points
+    /// snapped `step` pixels apart.
+    pub(super) fn follow(
+        &mut self,
+        frame: &CanvasFrame,
+        slices: &mut [ImageSlice],
+        selected: Option<usize>,
+        step: [u32; 2],
+    ) -> Dragged {
         let response = &frame.response;
-        if response.drag_started_by(egui::PointerButton::Primary) {
-            self.from = response
-                .interact_pointer_pos()
-                .map(|point| frame.snapped(point, PIXEL_STEP));
-            self.current = None;
-        }
-        if response.dragged_by(egui::PointerButton::Primary)
-            && let Some((from, point)) = self.from.zip(response.interact_pointer_pos())
+        let selected = selected.and_then(|index| slices.get_mut(index));
+        if response.drag_started_by(egui::PointerButton::Primary)
+            && let Some(point) = response.interact_pointer_pos()
         {
-            self.current = region_between(from, frame.snapped(point, PIXEL_STEP));
+            let original = selected.as_ref().map(|slice| slice.region);
+            self.gesture = Some(gesture_at(frame, point, original, step));
+            self.cutting = None;
         }
         if response.drag_stopped() {
-            self.from = None;
-            return self.current.take();
+            self.gesture = None;
+            return self.cutting.take().map_or(Dragged::Nothing, Dragged::Cut);
         }
-        None
+        let (Some(gesture), Some(point)) = (self.gesture, response.interact_pointer_pos()) else {
+            return Dragged::Nothing;
+        };
+        if !response.dragged_by(egui::PointerButton::Primary) {
+            return Dragged::Nothing;
+        }
+        let to = frame.snapped(point, step);
+        let changed = match gesture {
+            Gesture::Cut { from } => {
+                self.cutting = region_between(from, to);
+                return Dragged::Nothing;
+            }
+            Gesture::Move { from, original } => Some(moved(original, from, to, frame.size)),
+            Gesture::Resize { handle, original } => handle.resize(original, to),
+        };
+        match (selected, changed) {
+            (Some(slice), Some(region)) if slice.region != region => {
+                slice.region = region;
+                Dragged::Changed
+            }
+            _ => Dragged::Nothing,
+        }
     }
 
-    /// The rectangle being cut, to draw it.
-    pub(super) const fn current(&self) -> Option<PixelRegion> {
-        self.current
+    /// The slice being cut, to draw it.
+    pub(super) const fn cutting(&self) -> Option<PixelRegion> {
+        self.cutting
+    }
+
+    /// Shows with the pointer what dragging does where it is: resizing on
+    /// a handle of the slice selected, at `selected`, and moving inside it.
+    pub(super) fn show_cursor(
+        &self,
+        ui: &egui::Ui,
+        frame: &CanvasFrame,
+        selected: Option<PixelRegion>,
+    ) {
+        let cursor = match self.gesture {
+            Some(Gesture::Resize { handle, .. }) => Some(handle.cursor()),
+            Some(Gesture::Move { .. }) => Some(egui::CursorIcon::Grabbing),
+            Some(Gesture::Cut { .. }) => None,
+            None => frame.response.hover_pos().and_then(|point| {
+                let region = selected?;
+                let rect = frame.region_on_screen(region);
+                handle_at(rect, point).map(Handle::cursor).or_else(|| {
+                    region_contains(region, frame.to_pixels(point))
+                        .then_some(egui::CursorIcon::Grab)
+                })
+            }),
+        };
+        if let Some(cursor) = cursor {
+            ui.ctx().set_cursor_icon(cursor);
+        }
+    }
+}
+
+/// What a drag beginning at `point` does: resize the slice selected, at
+/// `selected`, by its handle there, move it if it is inside it, or else
+/// cut a new slice.
+fn gesture_at(
+    frame: &CanvasFrame,
+    point: Pos2,
+    selected: Option<PixelRegion>,
+    step: [u32; 2],
+) -> Gesture {
+    let from = frame.snapped(point, step);
+    let Some(original) = selected else {
+        return Gesture::Cut { from };
+    };
+    if let Some(handle) = handle_at(frame.region_on_screen(original), point) {
+        Gesture::Resize { handle, original }
+    } else if region_contains(original, frame.to_pixels(point)) {
+        Gesture::Move { from, original }
+    } else {
+        Gesture::Cut { from }
     }
 }
 
@@ -102,9 +211,21 @@ pub(super) fn paint_slices(
         }
         paint_name(&painter.with_clip_rect(rect), rect.min, &slice.name);
     }
+    if let Some(slice) = selected.and_then(|index| slices.get(index)) {
+        paint_handles(&painter, frame.region_on_screen(slice.region));
+    }
     if let Some(region) = cutting {
         let rect = frame.region_on_screen(region);
         painter.rect_stroke(rect, 0.0, SELECTED_STROKE, egui::StrokeKind::Outside);
+    }
+}
+
+/// The handles of the slice selected, drawn at `rect`.
+fn paint_handles(painter: &egui::Painter, rect: egui::Rect) {
+    for position in handle_positions(rect) {
+        let square = egui::Rect::from_center_size(position, egui::Vec2::splat(HANDLE_SIDE));
+        painter.rect_filled(square, 0.0, HANDLE_FILL);
+        painter.rect_stroke(square, 0.0, HANDLE_STROKE, egui::StrokeKind::Inside);
     }
 }
 

@@ -16,8 +16,8 @@ impl Texts {
 
     pub(crate) const fn slices_hint(&self) -> &'static str {
         self.pick(
-            "Drag on the image to cut a slice; click one to select it. The wheel or a pinch zooms; drag with the middle or right button to move the image. Delete removes the slice selected.",
-            "Arrastra sobre la imagen para cortar un trozo; haz clic en uno para seleccionarlo. La rueda o pellizcar acerca; arrastra con el botón central o el derecho para mover la imagen. Supr borra el corte seleccionado.",
+            "Drag on the image to cut a slice; click one to select it, drag it to move it and drag its handles to resize it. The wheel or a pinch zooms; drag with the middle or right button to move the image. Delete removes the slice selected.",
+            "Arrastra sobre la imagen para cortar un trozo; haz clic en uno para seleccionarlo, arrástralo para moverlo y arrastra sus asas para cambiar su tamaño. La rueda o pellizcar acerca; arrastra con el botón central o el derecho para mover la imagen. Supr borra el corte seleccionado.",
         )
     }
 
