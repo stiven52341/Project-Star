@@ -2,10 +2,12 @@
 //! kept in the settings file beside it, cut, moved and resized by dragging
 //! on the image (snapped to pixels or to cells) and listed in the
 //! inspector, where they are renamed, edited by their numbers and
-//! deleted. Saved like the other tabs, with “Save”; sprites that name
-//! a slice follow it once it is saved.
+//! deleted. “Grid…” and “Automatic…” cut the whole image at once. Saved
+//! like the other tabs, with “Save”; sprites that name a slice follow it
+//! once it is saved.
 
 mod canvas;
+mod generator;
 mod handles;
 
 use std::path::{Path, PathBuf};
@@ -15,7 +17,8 @@ use star_engine::prelude::{AssetFolder, AssetPath};
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{ImageSettings, ImageSlice, validate_slices};
 
-use self::canvas::{Dragged, SliceDragging, clicked_point, paint_slices, slice_at};
+use self::canvas::{Dragged, SliceDragging, clicked_point, paint_preview, paint_slices, slice_at};
+use self::generator::{Choice, Generator};
 use crate::image_canvas::{ImageCanvas, Snapping, image_size, pixel_under_pointer_label};
 use crate::image_settings_file::update_image_settings;
 use crate::image_texture::load_image_texture;
@@ -41,6 +44,8 @@ pub(crate) struct SlicesTab {
     canvas: ImageCanvas,
     dragging: SliceDragging,
     snapping: Snapping,
+    /// “Grid…” or “Automatic…”, while its window is open.
+    generator: Option<Generator>,
     /// The slice selected, to edit in the inspector.
     selected: Option<usize>,
     /// Whether they changed since they were opened or saved.
@@ -64,6 +69,7 @@ impl SlicesTab {
             canvas: ImageCanvas::default(),
             dragging: SliceDragging::default(),
             snapping: Snapping::to_pixels(DEFAULT_CELL),
+            generator: None,
             selected: None,
             unsaved: false,
             save_error: None,
@@ -143,9 +149,28 @@ impl SlicesTab {
             ui.colored_label(ERROR_COLOR, texts.image_not_loaded());
             return;
         };
+        if self.generator.is_none() {
+            self.generator = generator_buttons(ui, &self.assets, &self.path, self.snapping.cell);
+        }
         self.snapping.show_row(ui, image_size(&image));
         let height = canvas_height(ui);
         let frame = self.canvas.show(ui, &image, height);
+        if let Some(generator) = &mut self.generator {
+            paint_slices(ui, &frame, slices, None, None);
+            paint_preview(ui, &frame, generator.preview());
+            pixel_under_pointer_label(ui, &frame);
+            match generator.show(ui.ctx()) {
+                Choice::Stay => return,
+                Choice::Apply => {
+                    *slices = generator.apply(slices);
+                    self.selected = None;
+                    self.unsaved = true;
+                }
+                Choice::Cancel => {}
+            }
+            self.generator = None;
+            return;
+        }
         if let Some(point) = clicked_point(&frame) {
             self.selected = slice_at(slices, point);
         }
@@ -232,6 +257,51 @@ impl TabImage {
             Self::NotLoaded | Self::Failed => None,
         }
     }
+}
+
+/// “Grid…” and “Automatic…”, which open their window for the image at
+/// `path` of the `assets` folder, its grid starting with cells `cell`
+/// pixels big.
+fn generator_buttons(
+    ui: &mut egui::Ui,
+    assets: &Path,
+    path: &str,
+    cell: [u32; 2],
+) -> Option<Generator> {
+    let texts = texts::current();
+    let (grid, automatic) = ui
+        .horizontal(|ui| {
+            let grid = ui
+                .button(texts.grid_button())
+                .on_hover_text(texts.grid_button_hint())
+                .clicked();
+            let automatic = ui
+                .button(texts.automatic_button())
+                .on_hover_text(texts.automatic_button_hint())
+                .clicked();
+            (grid, automatic)
+        })
+        .inner;
+    if !(grid || automatic) {
+        return None;
+    }
+    let image = AssetPath::new(path)
+        .and_then(|image| AssetFolder::new(assets).load_image(&image))
+        .inspect_err(|error| log::warn!("{error}"))
+        .ok()?;
+    let prefix = name_stem(path).to_owned();
+    Some(if grid {
+        Generator::grid(image, prefix, cell)
+    } else {
+        Generator::automatic(image, prefix)
+    })
+}
+
+/// The name of the file at `path` without its folders and extension:
+/// `coins` for `sprites/coins.png`.
+fn name_stem(path: &str) -> &str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.split('.').next().unwrap_or(name)
 }
 
 /// The canvas takes the rest of the tab but the line under it.
@@ -328,6 +398,12 @@ mod tests {
 
     fn slice(name: &str) -> ImageSlice {
         ImageSlice::new(name, PixelRegion::new(0, 0, 4, 4))
+    }
+
+    #[test]
+    fn generated_names_start_with_the_images_name() {
+        assert_eq!(name_stem("sprites/coins.png"), "coins");
+        assert_eq!(name_stem("hero.sheet.png"), "hero");
     }
 
     #[test]

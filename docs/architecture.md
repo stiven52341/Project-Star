@@ -1002,7 +1002,16 @@ sides), moves it when it begins inside it (as far as the pointer went,
 kept on the image), and anywhere else cuts a new one, named `slice1`,
 `slice2`… Points snap to whole pixels or to cells of a grid, chosen under
 the image as in the region window (`Snapping` of `image_canvas.rs`), and
-the pointer shows what a drag would do. The inspector lists them; the one selected is
+the pointer shows what a drag would do. “Grid…” and “Automatic…”
+(`slices_editor/generator.rs`) open a window that cuts the whole image:
+by a `SliceGrid` (cell size, or columns and rows, with margin and
+spacing), leaving out cells without a pixel seen unless asked
+(`star_scene::is_transparent`), or around each part that is seen
+(`transparent_slices`, found once when the window opens) leaving out
+those smaller than a size. While it is open the canvas draws the slices
+it would make and is not edited; “Apply” replaces the slices, or adds the
+new ones after them if “Keep the current slices” is on, named after the
+image (`coins_0`, `coins_1`…) and skipping the names taken. The inspector lists them; the one selected is
 renamed, moved and resized by its numbers (kept on the image) and deleted
 (also with Delete). Names that are empty or repeated are shown as an error
 and keep the tab from saving. The tab saves like the others (Save, Save

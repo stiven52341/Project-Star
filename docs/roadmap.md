@@ -1607,9 +1607,13 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 the canvas, snapped to pixels or to cells (the region
                 window's snapping, now shared); new slices snap the same
                 way.
-          - [ ] B2c. “Grid…” (cell size or columns and rows, margin,
+          - [x] B2c. “Grid…” (cell size or columns and rows, margin,
                 spacing, names' prefix) and “Automatic” (by
-                transparency).
+                transparency). The owner chose (2026-12-03): a window with
+                a live preview on the image; “Keep the current slices”
+                (off: they are replaced; on: new names skip those taken);
+                “Skip empty cells” on at first (`is_transparent`);
+                “Automatic” leaves out parts smaller than a size.
           - [ ] B2d. Choosing a slice in “Edit region…”.
         - [x] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
               in the inspector (and in the region window), StarScript's

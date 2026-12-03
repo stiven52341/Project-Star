@@ -59,6 +59,109 @@ impl Texts {
         self.pick("(no name)", "(sin nombre)")
     }
 
+    pub(crate) const fn grid_button(&self) -> &'static str {
+        self.pick("Grid…", "Rejilla…")
+    }
+
+    pub(crate) const fn grid_button_hint(&self) -> &'static str {
+        self.pick(
+            "Cut the whole image into equal cells, as sprite sheets are drawn.",
+            "Corta la imagen entera en celdas iguales, como se dibujan las hojas de sprites.",
+        )
+    }
+
+    pub(crate) const fn automatic_button(&self) -> &'static str {
+        self.pick("Automatic…", "Automático…")
+    }
+
+    pub(crate) const fn automatic_button_hint(&self) -> &'static str {
+        self.pick(
+            "Cut a slice around each part of the image that is seen, with transparent pixels between them.",
+            "Corta un trozo alrededor de cada parte de la imagen que se ve, con píxeles transparentes entre ellas.",
+        )
+    }
+
+    pub(crate) const fn cut_by_grid(&self) -> &'static str {
+        self.pick("Cut by a grid", "Cortar por rejilla")
+    }
+
+    pub(crate) const fn cut_automatically(&self) -> &'static str {
+        self.pick("Cut automatically", "Cortar automáticamente")
+    }
+
+    pub(crate) const fn cut_grid_by(&self) -> &'static str {
+        self.pick("Cells by", "Celdas por")
+    }
+
+    pub(crate) const fn columns_and_rows(&self) -> &'static str {
+        self.pick("Columns and rows", "Columnas y filas")
+    }
+
+    pub(crate) const fn grid_margin(&self) -> &'static str {
+        self.pick("Margin (px)", "Margen (px)")
+    }
+
+    pub(crate) const fn grid_spacing(&self) -> &'static str {
+        self.pick("Spacing (px)", "Separación (px)")
+    }
+
+    pub(crate) const fn skip_empty_cells(&self) -> &'static str {
+        self.pick("Skip empty cells", "Saltar celdas vacías")
+    }
+
+    pub(crate) const fn skip_empty_cells_hint(&self) -> &'static str {
+        self.pick(
+            "Cells without a pixel seen get no slice.",
+            "Las celdas sin ningún píxel visible no reciben corte.",
+        )
+    }
+
+    pub(crate) const fn smallest_part(&self) -> &'static str {
+        self.pick("Smallest size (px)", "Tamaño mínimo (px)")
+    }
+
+    pub(crate) const fn smallest_part_hint(&self) -> &'static str {
+        self.pick(
+            "Parts narrower or shorter than this get no slice, so loose specks are left out.",
+            "Las partes más estrechas o más bajas que esto no reciben corte, así se dejan fuera las motas sueltas.",
+        )
+    }
+
+    pub(crate) const fn names_prefix(&self) -> &'static str {
+        self.pick("Names", "Nombres")
+    }
+
+    pub(crate) const fn names_prefix_hint(&self) -> &'static str {
+        self.pick(
+            "The new slices are called this and a number: coin_0, coin_1…",
+            "Los cortes nuevos se llaman así y un número: coin_0, coin_1…",
+        )
+    }
+
+    pub(crate) const fn keep_current_slices(&self) -> &'static str {
+        self.pick("Keep the current slices", "Conservar los cortes actuales")
+    }
+
+    pub(crate) const fn keep_current_slices_hint(&self) -> &'static str {
+        self.pick(
+            "Off, the new slices replace those the image has. Nothing is written until the tab is saved.",
+            "Desactivado, los cortes nuevos sustituyen a los que tiene la imagen. No se escribe nada hasta guardar la pestaña.",
+        )
+    }
+
+    pub(crate) const fn apply(&self) -> &'static str {
+        self.pick("Apply", "Aplicar")
+    }
+
+    pub(crate) fn slices_made(&self, count: usize) -> String {
+        match (self.language, count) {
+            (Language::English, 1) => "1 slice".to_owned(),
+            (Language::English, _) => format!("{count} slices"),
+            (Language::Spanish, 1) => "1 corte".to_owned(),
+            (Language::Spanish, _) => format!("{count} cortes"),
+        }
+    }
+
     /// The title of the tab of the slices of the image called `image`.
     pub(crate) fn slices_tab_title(&self, image: &str) -> String {
         match self.language {

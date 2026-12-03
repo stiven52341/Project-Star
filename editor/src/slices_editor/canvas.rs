@@ -26,6 +26,11 @@ const NAME_SIZE: f32 = 11.0;
 const NAME_PADDING: f32 = 2.0;
 /// The side of a handle's square, in points.
 const HANDLE_SIDE: f32 = 7.0;
+/// The slices “Grid…” or “Automatic…” would cut.
+const PREVIEW_STROKE: Stroke = Stroke {
+    width: 1.5,
+    color: Color32::from_rgb(120, 255, 140),
+};
 const HANDLE_FILL: Color32 = Color32::from_rgb(255, 210, 80);
 const HANDLE_STROKE: Stroke = Stroke {
     width: 1.0,
@@ -217,6 +222,15 @@ pub(super) fn paint_slices(
     if let Some(region) = cutting {
         let rect = frame.region_on_screen(region);
         painter.rect_stroke(rect, 0.0, SELECTED_STROKE, egui::StrokeKind::Outside);
+    }
+}
+
+/// The rectangles “Grid…” or “Automatic…” would cut, over the slices.
+pub(super) fn paint_preview(ui: &egui::Ui, frame: &CanvasFrame, regions: &[PixelRegion]) {
+    let painter = frame.painter(ui);
+    for region in regions {
+        let rect = frame.region_on_screen(*region);
+        painter.rect_stroke(rect, 0.0, PREVIEW_STROKE, egui::StrokeKind::Inside);
     }
 }
 

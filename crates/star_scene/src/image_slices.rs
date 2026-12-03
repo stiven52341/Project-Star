@@ -116,6 +116,30 @@ pub fn transparent_slices(image: &Image, prefix: &str) -> Vec<ImageSlice> {
     named(parts, prefix)
 }
 
+/// Whether every pixel of `region` of `image` is fully transparent, as
+/// the empty cells of a sheet are. The part of `region` outside the image
+/// counts as transparent.
+#[must_use]
+pub fn is_transparent(image: &Image, region: PixelRegion) -> bool {
+    let to_index = |value: u32| usize::try_from(value).unwrap_or(usize::MAX);
+    let width = to_index(image.width());
+    let height = to_index(image.height());
+    let left = to_index(region.x).min(width);
+    let right = to_index(region.x.saturating_add(region.width)).min(width);
+    let top = to_index(region.y).min(height);
+    let bottom = to_index(region.y.saturating_add(region.height)).min(height);
+    let row_bytes = width * BYTES_PER_PIXEL;
+    (top..bottom).all(|row| {
+        let start = row * row_bytes;
+        let bytes = start + left * BYTES_PER_PIXEL..start + right * BYTES_PER_PIXEL;
+        image.pixels().get(bytes).is_none_or(|pixels| {
+            pixels
+                .chunks_exact(BYTES_PER_PIXEL)
+                .all(|pixel| pixel[ALPHA_BYTE] == 0)
+        })
+    })
+}
+
 fn named(regions: Vec<PixelRegion>, prefix: &str) -> Vec<ImageSlice> {
     regions
         .into_iter()
@@ -289,6 +313,30 @@ mod tests {
         assert_eq!(SliceGrid::of_counts([4, 4], [8, 1], [0, 0], [0, 0]), None);
         assert_eq!(SliceGrid::of_counts([4, 4], [0, 1], [0, 0], [0, 0]), None);
         assert_eq!(SliceGrid::of_counts([4, 4], [1, 1], [3, 0], [0, 0]), None);
+    }
+
+    #[test]
+    fn regions_without_a_pixel_seen_are_transparent() {
+        let image = drawn(&[
+            "##..", //
+            "##..", //
+            "....", //
+            "...#", //
+        ]);
+
+        assert!(is_transparent(&image, PixelRegion::new(2, 0, 2, 2)));
+        assert!(is_transparent(&image, PixelRegion::new(0, 2, 2, 2)));
+        assert!(!is_transparent(&image, PixelRegion::new(0, 0, 2, 2)));
+        assert!(!is_transparent(&image, PixelRegion::new(2, 2, 2, 2)));
+    }
+
+    #[test]
+    fn regions_outside_the_image_are_transparent() {
+        let image = drawn(&["#."]);
+
+        assert!(is_transparent(&image, PixelRegion::new(1, 0, 8, 8)));
+        assert!(is_transparent(&image, PixelRegion::new(5, 5, 2, 2)));
+        assert!(!is_transparent(&image, PixelRegion::new(0, 0, 9, 9)));
     }
 
     #[test]
