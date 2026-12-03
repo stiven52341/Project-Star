@@ -140,18 +140,7 @@ impl ImageSettings {
     ///
     /// Returns [`EngineError::Asset`] naming the first value that is not.
     pub fn validate(&self) -> EngineResult<()> {
-        for (index, slice) in self.slices.iter().enumerate() {
-            validate_slice(slice)?;
-            if self.slices[..index]
-                .iter()
-                .any(|other| other.name == slice.name)
-            {
-                return Err(invalid(&format!(
-                    "two slices are called \"{}\"",
-                    slice.name
-                )));
-            }
-        }
+        validate_slices(&self.slices)?;
         if self
             .pixels_per_unit
             .is_some_and(|pixels| !(pixels.is_finite() && pixels > 0.0))
@@ -197,6 +186,25 @@ impl ImageSettings {
             sprite.size = size;
         }
     }
+}
+
+/// Checks that every slice of `slices` has a name of its own and some
+/// pixels, as the settings of an image need.
+///
+/// # Errors
+///
+/// Returns [`EngineError::Asset`] naming the first slice that does not.
+pub fn validate_slices(slices: &[ImageSlice]) -> EngineResult<()> {
+    for (index, slice) in slices.iter().enumerate() {
+        validate_slice(slice)?;
+        if slices[..index].iter().any(|other| other.name == slice.name) {
+            return Err(invalid(&format!(
+                "two slices are called \"{}\"",
+                slice.name
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn validate_slice(slice: &ImageSlice) -> EngineResult<()> {
@@ -353,9 +361,20 @@ mod tests {
                 slices,
                 ..ImageSettings::default()
             };
+            assert!(validate_slices(&settings.slices).is_err());
             assert!(settings.validate().is_err(), "{settings:?}");
             assert!(settings.to_text().is_err());
         }
+    }
+
+    #[test]
+    fn slices_with_names_of_their_own_and_pixels_are_valid() {
+        let slices = [
+            ImageSlice::new("coin", PixelRegion::new(0, 0, 4, 4)),
+            ImageSlice::new("gem", PixelRegion::new(4, 0, 4, 4)),
+        ];
+
+        assert!(validate_slices(&slices).is_ok());
     }
 
     #[test]

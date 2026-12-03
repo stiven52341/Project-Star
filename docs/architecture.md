@@ -961,8 +961,9 @@ list of its clips is open.
 A sprite's region (decision 88) is edited in pixels in its inspector, or
 on its image: “Edit region…” opens a modal window
 (`scene_editor/region_window.rs`) with the image on a canvas that zooms and
-moves like the graphs' (`CanvasView`, with its own zoom limits, up to 64
-times, outlining every pixel from 8 times on). Dragging with the primary
+moves like the graphs' (`image_canvas.rs`, shared with the slices tab: a
+`CanvasView` with its own zoom limits, up to 64 times, outlining every
+pixel from 8 times on). Dragging with the primary
 button draws the region between two corners snapped to whole pixels or to
 the cells of a grid (sized at first as the sprite's sheet cuts the whole
 image, and editable); the sprite follows it while it is dragged, so the
@@ -976,7 +977,9 @@ An image's settings (decision 88, part D) are edited in the inspector when
 the image is clicked in the assets panel (`workspace/image_inspector.rs`):
 filter, “Size from pixels” with its pixels per unit (and the size the whole
 image would have), and anchor, each change saved at once in the file
-beside the image. The inspector shows them until a node is clicked in the
+beside the image. The inspector and the slices tab each write only their
+own part over what the file has then (`image_settings_file.rs`), so
+neither puts back what the other changed. The inspector shows them until a node is clicked in the
 tree or the view, or the image is moved or deleted. The panel does not
 list settings files, and renames and deletes them with their image
 (`asset_files.rs`). Sprites take them (`scene_editor/image_settings.rs`)
@@ -987,6 +990,19 @@ leave the sprite as it was, with a warning in the console. The sprite's
 “Slice” row chooses one of the image's slices by name (read only while the
 list is open), and the view draws it through the same `SliceLibrary`,
 which notices when the settings change.
+
+An image's **slices** (decision 88, part B2) are edited in a tab of their
+own (`slices_editor/`), opened by double-clicking the image in the assets
+panel or with “Edit slices…” in its settings. The image is on the same
+canvas as the region window's; the slices are drawn over it with their
+names, a click selects one (the last listed, drawn on top, wins), and
+dragging with the primary button cuts a new one snapped to whole pixels,
+named `slice1`, `slice2`… The inspector lists them; the one selected is
+renamed, moved and resized by its numbers (kept on the image) and deleted
+(also with Delete). Names that are empty or repeated are shown as an error
+and keep the tab from saving. The tab saves like the others (Save, Save
+all, closing with unsaved changes), and the scene's sprites that name a
+slice follow it once it is saved.
 
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.

@@ -34,6 +34,8 @@ pub(crate) enum OpenedAsset {
     Frames(String),
     States(String),
     Sound(String),
+    /// An image, whose slices open.
+    Slices(String),
 }
 
 impl OpenedAsset {
@@ -51,6 +53,8 @@ impl OpenedAsset {
             Some(Self::States(path))
         } else if AssetPath::new(&path).is_ok_and(|asset| SoundFormat::of(&asset).is_ok()) {
             Some(Self::Sound(path))
+        } else if AssetPath::new(&path).is_ok_and(|asset| ImageFormat::of(&asset).is_ok()) {
+            Some(Self::Slices(path))
         } else {
             None
         }
@@ -856,6 +860,15 @@ mod tests {
             Some("worlds/a.scene")
         );
         assert_eq!(renamed_path("levels2/a.scene", "levels", "worlds"), None);
+    }
+
+    #[test]
+    fn images_open_as_their_slices() {
+        assert!(matches!(
+            OpenedAsset::of("sprites/coins.png".to_owned()),
+            Some(OpenedAsset::Slices(path)) if path == "sprites/coins.png"
+        ));
+        assert!(OpenedAsset::of("notes.txt".to_owned()).is_none());
     }
 
     fn file(name: &str) -> FileNode {

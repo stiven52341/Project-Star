@@ -7,36 +7,23 @@
 
 use std::path::Path;
 
-use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Rect, Stroke};
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::{PixelRegion, SpriteSheet};
 use star_engine::star_scene::SpriteOutline;
 
 use super::properties::region_rows;
-use crate::canvas_view::{CanvasView, scroll_view};
+use crate::image_canvas::{
+    CanvasFrame, ImageCanvas, image_size, pixel_under_pointer_label, region_between,
+};
 use crate::image_texture::load_image_texture;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
 
-/// The farthest the image gets: a big sheet still fits the window.
-const MIN_ZOOM: f32 = 0.1;
-/// The closest the image gets: a pixel as big as a thumb.
-const MAX_ZOOM: f32 = 64.0;
-/// From this zoom on, every pixel is outlined, so snapping can be seen.
-const PIXEL_GRID_MIN_ZOOM: f32 = 8.0;
-/// Grid lines closer than this, in points, are not drawn: they would
-/// cover the image.
-const MIN_GRID_SPACING: f32 = 4.0;
 /// The width of the window's contents, in points.
 const WINDOW_WIDTH: f32 = 720.0;
 /// The height of the image's canvas, in points.
 const CANVAS_HEIGHT: f32 = 440.0;
-const CANVAS_BACKGROUND: Color32 = Color32::from_gray(30);
-const IMAGE_BORDER: Stroke = Stroke {
-    width: 1.0,
-    color: Color32::from_gray(120),
-};
-const PIXEL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 24);
 const CELL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(120, 180, 255, 110);
 const OUTSIDE_SHADE: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
 const REGION_STROKE: Stroke = Stroke {
@@ -62,9 +49,7 @@ struct RegionWindow {
     image: Option<egui::TextureHandle>,
     /// The region the sprite had when the window opened, for “Cancel”.
     original: Option<PixelRegion>,
-    view: CanvasView,
-    /// Whether the view was fit to the image yet: it needs the canvas.
-    fitted: bool,
+    canvas: ImageCanvas,
     snap: Snap,
     /// Width and height of the grid's cells, in pixels.
     cell: [u32; 2],
@@ -117,8 +102,7 @@ fn open(ctx: &egui::Context, sprite: &SpriteOutline, assets: &Path) {
         texture: sprite.texture.clone(),
         image,
         original: sprite.region,
-        view: CanvasView::with_zoom_limits(MIN_ZOOM, MAX_ZOOM),
-        fitted: false,
+        canvas: ImageCanvas::default(),
         snap: Snap::Pixels,
         cell,
         drag_from: None,
@@ -228,52 +212,25 @@ fn canvas(
     sprite: &mut SpriteOutline,
     image: &egui::TextureHandle,
 ) -> bool {
-    let size = image_size(image);
-    let (space, response) = ui.allocate_exact_size(
-        vec2(ui.available_width(), CANVAS_HEIGHT),
-        egui::Sense::click_and_drag(),
-    );
-    let origin = space.min;
-    let image_rect = Rect::from_min_size(Pos2::ZERO, pixels_vec(size));
-    if !window.fitted {
-        window.view.show_all(image_rect, space.size());
-        window.fitted = true;
-    }
-    scroll_view(ui, &mut window.view, &response, origin);
-    if response.dragged_by(egui::PointerButton::Middle)
-        || response.dragged_by(egui::PointerButton::Secondary)
-    {
-        window.view.pan_by(response.drag_delta());
-    }
-    let changed = drag_region(window, sprite, &response, origin, size);
-    paint(ui, window, sprite.region, space, image, size);
-    if let Some(pixel) = response
-        .hover_pos()
-        .and_then(|point| pixel_at(window.view.to_graph(origin, point), size))
-    {
-        ui.label(texts::current().pixel_under_pointer(pixel[0], pixel[1]));
-    } else {
-        ui.label("");
-    }
+    let frame = window.canvas.show(ui, image, CANVAS_HEIGHT);
+    let changed = drag_region(window, sprite, &frame);
+    paint_region(ui, window, sprite.region, &frame);
+    pixel_under_pointer_label(ui, &frame);
     changed
 }
 
 /// Draws the region with the primary button: from where the drag began to
 /// the pointer, both snapped. Returns whether the region changed.
-fn drag_region(
-    window: &mut RegionWindow,
-    sprite: &mut SpriteOutline,
-    response: &egui::Response,
-    origin: Pos2,
-    image: [u32; 2],
-) -> bool {
+fn drag_region(window: &mut RegionWindow, sprite: &mut SpriteOutline, frame: &CanvasFrame) -> bool {
     let step = match window.snap {
         Snap::Pixels => [1, 1],
         Snap::Cells => window.cell,
     };
-    let snapped = |point: Pos2| snap_point(window.view.to_graph(origin, point), step, image);
+    let response = &frame.response;
     if response.drag_started_by(egui::PointerButton::Primary) {
-        window.drag_from = response.interact_pointer_pos().map(snapped);
+        window.drag_from = response
+            .interact_pointer_pos()
+            .map(|point| frame.snapped(point, step));
     }
     if response.drag_stopped() {
         window.drag_from = None;
@@ -282,7 +239,7 @@ fn drag_region(
         .dragged_by(egui::PointerButton::Primary)
         .then(|| window.drag_from.zip(response.interact_pointer_pos()))
         .flatten()
-        .and_then(|(from, point)| region_between(from, snapped(point)));
+        .and_then(|(from, point)| region_between(from, frame.snapped(point, step)));
     match dragged {
         Some(region) if sprite.region != Some(region) => {
             sprite.region = Some(region);
@@ -292,72 +249,22 @@ fn drag_region(
     }
 }
 
-/// The background, the image, its grids, and the region over it, with
-/// the rest of the image shaded.
-fn paint(
+/// The cells' grid when snapping to them, and the region over the image,
+/// with the rest of the image shaded.
+fn paint_region(
     ui: &egui::Ui,
     window: &RegionWindow,
     region: Option<PixelRegion>,
-    space: Rect,
-    image: &egui::TextureHandle,
-    size: [u32; 2],
+    frame: &CanvasFrame,
 ) {
-    let painter = ui.painter_at(space);
-    let view = window.view;
-    let on_screen = |rect: Rect| view.rect_to_screen(space.min, rect);
-    let image_rect = on_screen(Rect::from_min_size(Pos2::ZERO, pixels_vec(size)));
-    painter.rect_filled(space, 0.0, CANVAS_BACKGROUND);
-    let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
-    painter.image(image.id(), image_rect, whole, Color32::WHITE);
-    if view.zoom() >= PIXEL_GRID_MIN_ZOOM {
-        paint_grid(&painter, image_rect, view.zoom(), [1, 1], PIXEL_GRID_COLOR);
-    }
+    let painter = frame.painter(ui);
     if window.snap == Snap::Cells {
-        paint_grid(
-            &painter,
-            image_rect,
-            view.zoom(),
-            window.cell,
-            CELL_GRID_COLOR,
-        );
+        frame.paint_grid(&painter, window.cell, CELL_GRID_COLOR);
     }
-    painter.rect_stroke(image_rect, 0.0, IMAGE_BORDER, egui::StrokeKind::Outside);
-    let shown = region.map_or(image_rect, |region| on_screen(region_rect(region)));
+    let image_rect = frame.image_on_screen();
+    let shown = region.map_or(image_rect, |region| frame.region_on_screen(region));
     paint_outside(&painter, image_rect, shown);
     painter.rect_stroke(shown, 0.0, REGION_STROKE, egui::StrokeKind::Outside);
-}
-
-/// Lines between cells `step` pixels big over `image_rect`, drawn only
-/// where they are far enough apart to leave the image visible.
-fn paint_grid(
-    painter: &egui::Painter,
-    image_rect: Rect,
-    zoom: f32,
-    step: [u32; 2],
-    color: Color32,
-) {
-    let stroke = Stroke::new(1.0, color);
-    let clip = painter.clip_rect().intersect(image_rect);
-    let spacing = |pixels: u32| pixels_f32(pixels) * zoom;
-    let (across, down) = (spacing(step[0]), spacing(step[1]));
-    if across >= MIN_GRID_SPACING {
-        for x in grid_lines(image_rect.left(), across, clip.x_range()) {
-            painter.vline(x, clip.y_range(), stroke);
-        }
-    }
-    if down >= MIN_GRID_SPACING {
-        for y in grid_lines(image_rect.top(), down, clip.y_range()) {
-            painter.hline(clip.x_range(), y, stroke);
-        }
-    }
-}
-
-/// The lines `spacing` apart from `start` that fall inside `visible`.
-fn grid_lines(start: f32, spacing: f32, visible: egui::Rangef) -> impl Iterator<Item = f32> {
-    let first = ((visible.min - start) / spacing).ceil().max(1.0);
-    (0..)
-        .map(move |line: u16| start + (first + f32::from(line)) * spacing)
-        .take_while(move |x| *x < visible.max)
 }
 
 /// Shades the parts of `image` outside `shown`.
@@ -384,143 +291,16 @@ fn sheet_cell(image: [u32; 2], sheet: SpriteSheet) -> [u32; 2] {
     ]
 }
 
-/// The nearest corner of a cell `step` pixels big to `point` (in pixels
-/// of the image), inside an image of `image` pixels.
-fn snap_point(point: Pos2, step: [u32; 2], image: [u32; 2]) -> [u32; 2] {
-    let snap = |at: f32, step: u32, side: u32| {
-        let step = pixels_f32(step.max(1));
-        let snapped = ((at / step).round() * step).clamp(0.0, pixels_f32(side));
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "rounded and clamped between 0 and the image's side, a u32"
-        )]
-        let snapped = snapped as u32;
-        snapped
-    };
-    [
-        snap(point.x, step[0], image[0]),
-        snap(point.y, step[1], image[1]),
-    ]
-}
-
-/// The region between two corners, in any order; `None` if it has no
-/// pixels.
-fn region_between(from: [u32; 2], to: [u32; 2]) -> Option<PixelRegion> {
-    let [x, y] = [from[0].min(to[0]), from[1].min(to[1])];
-    let [width, height] = [from[0].abs_diff(to[0]), from[1].abs_diff(to[1])];
-    (width > 0 && height > 0).then(|| PixelRegion::new(x, y, width, height))
-}
-
-/// The pixel of an image of `image` pixels at `point`, if it is on it.
-fn pixel_at(point: Pos2, image: [u32; 2]) -> Option<[u32; 2]> {
-    let inside = |at: f32, side: u32| (0.0..pixels_f32(side)).contains(&at);
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "checked to be between 0 and the image's side, a u32"
-    )]
-    let pixel = (inside(point.x, image[0]) && inside(point.y, image[1]))
-        .then(|| [point.x.floor() as u32, point.y.floor() as u32]);
-    pixel
-}
-
-/// Where `region` is, in pixels of the image.
-fn region_rect(region: PixelRegion) -> Rect {
-    Rect::from_min_size(
-        pos2(pixels_f32(region.x), pixels_f32(region.y)),
-        vec2(pixels_f32(region.width), pixels_f32(region.height)),
-    )
-}
-
-fn image_size(image: &egui::TextureHandle) -> [u32; 2] {
-    image
-        .size()
-        .map(|side| u32::try_from(side).unwrap_or(u32::MAX))
-}
-
-fn pixels_vec(size: [u32; 2]) -> Vec2 {
-    vec2(pixels_f32(size[0]), pixels_f32(size[1]))
-}
-
-fn pixels_f32(pixels: u32) -> f32 {
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "image sides fit the GPU's limits, far below 2^24, exact in f32"
-    )]
-    let pixels = pixels as f32;
-    pixels
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const IMAGE: [u32; 2] = [64, 32];
-
-    #[test]
-    fn points_snap_to_the_nearest_pixel_edge() {
-        assert_eq!(snap_point(pos2(3.4, 7.6), [1, 1], IMAGE), [3, 8]);
-    }
-
-    #[test]
-    fn points_snap_to_the_nearest_cell_corner() {
-        assert_eq!(snap_point(pos2(23.0, 9.0), [16, 16], IMAGE), [16, 16]);
-        assert_eq!(snap_point(pos2(25.0, 7.0), [16, 16], IMAGE), [32, 0]);
-    }
-
-    #[test]
-    fn snapped_points_stay_on_the_image() {
-        assert_eq!(snap_point(pos2(-10.0, 500.0), [1, 1], IMAGE), [0, 32]);
-    }
-
-    #[test]
-    fn regions_go_between_two_corners_in_any_order() {
-        let region = PixelRegion::new(16, 8, 32, 16);
-
-        assert_eq!(region_between([16, 8], [48, 24]), Some(region));
-        assert_eq!(region_between([48, 24], [16, 8]), Some(region));
-        assert_eq!(region_between([48, 8], [16, 24]), Some(region));
-    }
-
-    #[test]
-    fn regions_without_pixels_are_not_made() {
-        assert_eq!(region_between([16, 8], [16, 24]), None);
-        assert_eq!(region_between([16, 8], [48, 8]), None);
-    }
-
     #[test]
     fn the_cells_start_as_the_sheets() {
-        assert_eq!(sheet_cell(IMAGE, SpriteSheet::new(4, 2, 0)), [16, 16]);
-        assert_eq!(sheet_cell(IMAGE, SpriteSheet::SINGLE), IMAGE);
+        let image = [64, 32];
+
+        assert_eq!(sheet_cell(image, SpriteSheet::new(4, 2, 0)), [16, 16]);
+        assert_eq!(sheet_cell(image, SpriteSheet::SINGLE), image);
         assert_eq!(sheet_cell([2, 2], SpriteSheet::new(8, 8, 0)), [1, 1]);
-    }
-
-    #[test]
-    fn the_pixel_under_a_point_is_found_only_on_the_image() {
-        assert_eq!(pixel_at(pos2(10.5, 3.9), IMAGE), Some([10, 3]));
-        assert_eq!(pixel_at(pos2(64.0, 3.0), IMAGE), None);
-        assert_eq!(pixel_at(pos2(-0.5, 3.0), IMAGE), None);
-    }
-
-    #[test]
-    fn grid_lines_fall_inside_what_is_visible() {
-        let lines: Vec<f32> = grid_lines(0.0, 10.0, egui::Rangef::new(15.0, 45.0)).collect();
-
-        assert_eq!(lines, [20.0, 30.0, 40.0]);
-    }
-
-    #[test]
-    fn grid_lines_skip_the_image_edge() {
-        let lines: Vec<f32> = grid_lines(0.0, 10.0, egui::Rangef::new(0.0, 25.0)).collect();
-
-        assert_eq!(lines, [10.0, 20.0]);
-    }
-
-    #[test]
-    fn region_rects_are_in_pixels_of_the_image() {
-        let rect = region_rect(PixelRegion::new(16, 8, 32, 16));
-
-        assert_eq!(rect, Rect::from_min_max(pos2(16.0, 8.0), pos2(48.0, 24.0)));
     }
 }

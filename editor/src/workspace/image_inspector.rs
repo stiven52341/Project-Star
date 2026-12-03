@@ -1,15 +1,16 @@
 //! The settings of an image of the assets folder in the inspector
 //! (decision 88, part D), shown when the image is clicked in the assets
 //! panel: its filter, pixels per unit and anchor, which new sprites of it
-//! take. Every change is saved at once in the file beside the image.
+//! take. Every change is saved at once in the file beside the image, over
+//! what the file has then, so the slices cut in its tab stay.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use star_engine::prelude::{AssetFolder, AssetPath, TextureFilter};
 use star_engine::star_scene::ImageSettings;
 
+use crate::image_settings_file::update_image_settings;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
 
@@ -27,8 +28,8 @@ const ANCHOR_STEP: f64 = 0.01;
 pub(super) struct ImageInspector {
     /// Where the image is inside the assets folder.
     path: String,
-    /// The settings' file on disk.
-    file: PathBuf,
+    /// The assets folder, where the image and its settings are.
+    assets: PathBuf,
     /// Its settings, or why they could not be read.
     settings: Result<ImageSettings, String>,
     /// The image's width and height, if it could be read.
@@ -43,7 +44,6 @@ impl ImageInspector {
     pub(super) fn open(assets: &Path, path: String) -> Option<Self> {
         let image = AssetPath::new(&path).ok()?;
         let folder = AssetFolder::new(assets);
-        let file = folder.file_of(&ImageSettings::path_of(&image).ok()?)?;
         let settings = ImageSettings::read(&folder, &image).map_err(|error| error.to_string());
         let pixels = folder
             .load_image(&image)
@@ -51,7 +51,7 @@ impl ImageInspector {
             .map(|image| [image.width(), image.height()]);
         Some(Self {
             path,
-            file,
+            assets: assets.to_path_buf(),
             settings,
             pixels,
             save_error: None,
@@ -68,17 +68,27 @@ impl ImageInspector {
                 .is_some_and(|rest| rest.starts_with('/'))
     }
 
-    /// The settings to edit, saved as soon as they change.
-    pub(super) fn show(&mut self, ui: &mut egui::Ui) {
+    /// Where the image is inside the assets folder.
+    pub(super) fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The settings to edit, saved as soon as they change, and “Edit
+    /// slices…”. Returns whether that was clicked.
+    pub(super) fn show(&mut self, ui: &mut egui::Ui) -> bool {
         let texts = texts::current();
         ui.strong(&self.path);
         ui.weak(texts.image_settings_hint());
+        let edit_slices = ui
+            .button(texts.edit_slices())
+            .on_hover_text(texts.edit_slices_hint())
+            .clicked();
         ui.separator();
         let settings = match &mut self.settings {
             Ok(settings) => settings,
             Err(error) => {
                 ui.colored_label(ERROR_COLOR, error.as_str());
-                return;
+                return edit_slices;
             }
         };
         let changed = egui::Grid::new("image_settings")
@@ -90,15 +100,19 @@ impl ImageInspector {
             ui.weak(texts.whole_image_units(size.x, size.y));
         }
         if changed {
-            let saved = settings
-                .to_text()
-                .map_err(|error| error.to_string())
-                .and_then(|text| fs::write(&self.file, text).map_err(|error| error.to_string()));
+            let (filter, pixels_per_unit, anchor) =
+                (settings.filter, settings.pixels_per_unit, settings.anchor);
+            let saved = update_image_settings(&self.assets, &self.path, |on_disk| {
+                on_disk.filter = filter;
+                on_disk.pixels_per_unit = pixels_per_unit;
+                on_disk.anchor = anchor;
+            });
             self.save_error = saved.err();
         }
         if let Some(error) = &self.save_error {
             ui.colored_label(ERROR_COLOR, texts.image_settings_unsaved(error));
         }
+        edit_slices
     }
 }
 
@@ -159,6 +173,8 @@ fn pixels_per_unit_rows(ui: &mut egui::Ui, pixels_per_unit: &mut Option<f32>) ->
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::project::TestDirectory;
 
@@ -174,7 +190,6 @@ mod tests {
 
         let inspector = ImageInspector::open(assets.path(), "hero.png".to_owned()).unwrap();
 
-        assert_eq!(inspector.file, assets.path().join("hero.png.image"));
         let settings = inspector.settings.unwrap();
         assert_eq!(settings.filter, TextureFilter::Pixelated);
         assert_eq!(inspector.pixels, None);

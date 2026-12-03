@@ -59,7 +59,7 @@ pub use camera_node::{Camera2dNode, Camera3dNode};
 pub use collision_mesh::CollisionMesh;
 pub use field_value::FieldValue;
 pub use hierarchy::{Children, Hierarchy, Name, Parent, Tags};
-pub use image_settings::{IMAGE_SETTINGS_EXTENSION, ImageSettings};
+pub use image_settings::{IMAGE_SETTINGS_EXTENSION, ImageSettings, validate_slices};
 pub use image_slices::{ImageSlice, SliceGrid, grid_slices, transparent_slices};
 pub use light_2d_node::Light2dNode;
 pub use model_node::ModelNode;

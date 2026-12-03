@@ -1,7 +1,7 @@
 //! The tabs of the central area: the scene, always there (with the scene
 //! file open in it, if any), and the blueprints, scripts and animations
-//! (`.frames` files) and state machines (`.states` files) the user
-//! opened.
+//! (`.frames` files), state machines (`.states` files), sounds and images'
+//! slices the user opened.
 
 use std::path::Path;
 
@@ -14,6 +14,7 @@ use crate::project::ProjectDimension;
 use crate::project_check::OpenTexts;
 use crate::scene_editor::SceneDocument;
 use crate::script_editor::ScriptTab;
+use crate::slices_editor::SlicesTab;
 use crate::sound_editor::SoundTab;
 use crate::states_editor::StatesTab;
 use crate::texts;
@@ -35,6 +36,7 @@ enum Tab {
     States(StatesTab),
     Sound(SoundTab),
     Mixer(MixerTab),
+    Slices(SlicesTab),
 }
 
 impl Tab {
@@ -46,6 +48,7 @@ impl Tab {
             Self::States(tab) => tab.path(),
             Self::Sound(tab) => tab.path(),
             Self::Mixer(tab) => tab.path(),
+            Self::Slices(tab) => tab.path(),
         }
     }
 
@@ -57,6 +60,7 @@ impl Tab {
             Self::States(tab) => tab.title(),
             Self::Sound(tab) => tab.title(),
             Self::Mixer(tab) => tab.title(),
+            Self::Slices(tab) => tab.title(),
         }
     }
 
@@ -68,6 +72,7 @@ impl Tab {
             Self::States(tab) => tab.is_unsaved(),
             Self::Sound(_) => false,
             Self::Mixer(tab) => tab.is_unsaved(),
+            Self::Slices(tab) => tab.is_unsaved(),
         }
     }
 
@@ -79,6 +84,7 @@ impl Tab {
             Self::States(tab) => tab.save(),
             Self::Sound(_) => true,
             Self::Mixer(tab) => tab.save(),
+            Self::Slices(tab) => tab.save(),
         }
     }
 }
@@ -92,6 +98,7 @@ pub(crate) enum ActiveDocument<'documents> {
     States(&'documents mut StatesTab),
     Sound(&'documents mut SoundTab),
     Mixer(&'documents mut MixerTab),
+    Slices(&'documents mut SlicesTab),
 }
 
 impl Documents {
@@ -143,6 +150,12 @@ impl Documents {
         self.show_or_open(path, |path| Tab::Sound(SoundTab::open(assets, path)));
     }
 
+    /// Shows the slices of the image at `path` of the `assets` folder,
+    /// opening them if they are not open yet.
+    pub(crate) fn open_slices(&mut self, assets: &Path, path: String) {
+        self.show_or_open(path, |path| Tab::Slices(SlicesTab::open(assets, path)));
+    }
+
     /// The texts of the open scripts, by their path inside the assets
     /// folder, saved or not.
     pub(crate) fn open_texts(&self) -> OpenTexts {
@@ -156,7 +169,8 @@ impl Documents {
                 | Tab::Frames(_)
                 | Tab::States(_)
                 | Tab::Sound(_)
-                | Tab::Mixer(_) => None,
+                | Tab::Mixer(_)
+                | Tab::Slices(_) => None,
             })
             .collect()
     }
@@ -254,6 +268,7 @@ impl Documents {
                 Tab::Frames(_) => Tab::Frames(FramesTab::open(assets, path)),
                 Tab::States(_) => Tab::States(StatesTab::open(assets, path)),
                 Tab::Sound(_) => Tab::Sound(SoundTab::open(assets, path)),
+                Tab::Slices(_) => Tab::Slices(SlicesTab::open(assets, path)),
                 // Not a file of the assets: it never changes there.
                 Tab::Mixer(_) => continue,
             };
@@ -329,6 +344,7 @@ impl Documents {
             Some(Tab::States(tab)) => ActiveDocument::States(tab),
             Some(Tab::Sound(tab)) => ActiveDocument::Sound(tab),
             Some(Tab::Mixer(tab)) => ActiveDocument::Mixer(tab),
+            Some(Tab::Slices(tab)) => ActiveDocument::Slices(tab),
             None => ActiveDocument::Scene,
         }
     }
@@ -383,6 +399,7 @@ mod tests {
             ActiveDocument::States(tab) => Some(tab.path().to_owned()),
             ActiveDocument::Sound(tab) => Some(tab.path().to_owned()),
             ActiveDocument::Mixer(tab) => Some(tab.path().to_owned()),
+            ActiveDocument::Slices(tab) => Some(tab.path().to_owned()),
         }
     }
 
@@ -399,6 +416,24 @@ mod tests {
         );
         assert!(!documents.tabs[0].is_unsaved());
         assert!(documents.tabs[0].save());
+    }
+
+    #[test]
+    fn images_open_their_slices_in_a_tab_of_the_image() {
+        let assets = TestDirectory::new("documents_slices");
+        let mut documents = Documents::new();
+
+        documents.open_slices(assets.path(), "sprites/coins.png".to_owned());
+        documents.open_slices(assets.path(), "sprites/coins.png".to_owned());
+
+        assert_eq!(documents.tabs.len(), 1);
+        assert_eq!(
+            active_path(&mut documents).as_deref(),
+            Some("sprites/coins.png")
+        );
+        assert!(!documents.any_unsaved());
+        documents.forget("sprites");
+        assert!(documents.tabs.is_empty());
     }
 
     fn documents_with(paths: &[&str]) -> (TestDirectory, Documents) {

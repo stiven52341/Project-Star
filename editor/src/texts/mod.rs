@@ -13,6 +13,7 @@ mod messages;
 mod region_messages;
 mod scene_messages;
 mod script_messages;
+mod slices_messages;
 mod sound_messages;
 mod spanish;
 mod states_messages;

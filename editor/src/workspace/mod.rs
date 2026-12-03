@@ -265,9 +265,15 @@ impl EditorWindow {
         if let Some(image) = &mut self.image_inspector {
             ui.strong(texts::current().image_settings());
             ui.separator();
-            egui::ScrollArea::vertical()
+            let edit_slices = egui::ScrollArea::vertical()
                 .auto_shrink(false)
-                .show(ui, |ui| image.show(ui));
+                .show(ui, |ui| image.show(ui))
+                .inner;
+            if edit_slices {
+                let path = image.path().to_owned();
+                self.image_inspector = None;
+                self.documents.open_slices(self.assets.directory(), path);
+            }
             return;
         }
         match self.documents.active() {
@@ -314,6 +320,13 @@ impl EditorWindow {
                     .show(ui, |ui| tab.show_inspector(ui));
             }
             ActiveDocument::States(tab) => {
+                ui.strong(texts::current().inspector);
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| tab.show_inspector(ui));
+            }
+            ActiveDocument::Slices(tab) => {
                 ui.strong(texts::current().inspector);
                 ui.separator();
                 egui::ScrollArea::vertical()
@@ -391,7 +404,8 @@ impl EditorWindow {
             | ActiveDocument::Frames(_)
             | ActiveDocument::States(_)
             | ActiveDocument::Sound(_)
-            | ActiveDocument::Mixer(_) => None,
+            | ActiveDocument::Mixer(_)
+            | ActiveDocument::Slices(_) => None,
         }
     }
 
@@ -559,6 +573,7 @@ impl EditorWindow {
             ActiveDocument::States(tab) => tab.show(ui, self.assets.keyframes()),
             ActiveDocument::Sound(tab) => tab.show(ui, &mut self.audio),
             ActiveDocument::Mixer(tab) => tab.show(ui),
+            ActiveDocument::Slices(tab) => tab.show(ui),
             ActiveDocument::Script(tab) => {
                 let edited = tab.show(ui, self.live_check.problems(), self.live_check.outline());
                 if edited.changed {
@@ -620,6 +635,9 @@ impl EditorWindow {
                 }
                 Some(AssetEvent::Opened(OpenedAsset::Sound(path))) => {
                     self.documents.open_sound(self.assets.directory(), path);
+                }
+                Some(AssetEvent::Opened(OpenedAsset::Slices(path))) => {
+                    self.documents.open_slices(self.assets.directory(), path);
                 }
                 Some(AssetEvent::Listen(path)) => {
                     self.audio.listen(self.assets.directory(), &path);

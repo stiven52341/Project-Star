@@ -1593,7 +1593,22 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               region window's: slices drawn, moved, resized, renamed and
               deleted by hand, “Grid…” and “Automatic”; and choosing a
               slice in the region window (“Edit region…”), left over
-              from B3.
+              from B3. Split with the owner (2026-12-03), one part at a
+              time; the tab saves with Save, like the other tabs:
+          - [x] B2a. The tab: opened by double-clicking an image or with
+                “Edit slices…” in its settings; the image on the region
+                window's canvas (now shared, `image_canvas.rs`); slices
+                drawn with their names, selected by a click, cut by
+                dragging; the inspector lists them and renames, edits in
+                numbers and deletes the one selected. The image's
+                inspector and the tab each write only their own part of
+                the `.image` file.
+          - [ ] B2b. Moving and resizing the slice selected by handles on
+                the canvas, snapped to pixels or to cells.
+          - [ ] B2c. “Grid…” (cell size or columns and rows, margin,
+                spacing, names' prefix) and “Automatic” (by
+                transparency).
+          - [ ] B2d. Choosing a slice in “Edit region…”.
         - [x] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
               in the inspector (and in the region window), StarScript's
               `slice` of `Sprite`, compiled and interpreted; the engine
