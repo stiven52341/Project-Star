@@ -968,8 +968,12 @@ button draws the region between two corners snapped to whole pixels or to
 the cells of a grid (sized at first as the sprite's sheet cuts the whole
 image, and editable); the sprite follows it while it is dragged, so the
 scene view shows the result, and each drag is one step of the scene's
-history. “Whole image” clears it, “Cancel” puts back the region the sprite
-had when the window opened, and “Done” (or closing the window) keeps it.
+history. The image's slices are drawn over it with their names: clicking
+one, or choosing it in the window's “Slice” list, has the sprite follow
+it, and a region chosen by hand (dragged, in numbers or “Whole image”)
+leaves the slice, since a slice wins over the region. “Whole image” clears
+the region, “Cancel” puts back the region and slice the sprite had when
+the window opened, and “Done” (or closing the window) keeps them.
 The image is loaded by `image_texture.rs`, shared with the frames editor.
 Images of the engine (`@square`, `@circle`) have no pixels to choose from.
 

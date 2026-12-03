@@ -17,9 +17,9 @@ use star_engine::prelude::{AssetFolder, AssetPath};
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{ImageSettings, ImageSlice, validate_slices};
 
-use self::canvas::{Dragged, SliceDragging, clicked_point, paint_preview, paint_slices, slice_at};
+use self::canvas::{Dragged, SliceDragging, paint_preview, paint_slices};
 use self::generator::{Choice, Generator};
-use crate::image_canvas::{ImageCanvas, Snapping, image_size, pixel_under_pointer_label};
+use crate::image_canvas::{ImageCanvas, Snapping, image_size, pixel_under_pointer_label, slice_at};
 use crate::image_settings_file::update_image_settings;
 use crate::image_texture::load_image_texture;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
@@ -171,7 +171,7 @@ impl SlicesTab {
             self.generator = None;
             return;
         }
-        if let Some(point) = clicked_point(&frame) {
+        if let Some(point) = frame.clicked_point() {
             self.selected = slice_at(slices, point);
         }
         let step = self.snapping.step();

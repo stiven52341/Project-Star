@@ -4,6 +4,7 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use star_engine::star_render::PixelRegion;
+use star_engine::star_scene::ImageSlice;
 
 use crate::canvas_view::{CanvasView, scroll_view};
 use crate::texts;
@@ -24,6 +25,12 @@ const IMAGE_BORDER: Stroke = Stroke {
 };
 const PIXEL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 24);
 const CELL_GRID_COLOR: Color32 = Color32::from_rgba_premultiplied(120, 180, 255, 110);
+const NAME_COLOR: Color32 = Color32::WHITE;
+const NAME_BACKGROUND: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 160);
+/// The size of the slices' names, in points.
+const NAME_SIZE: f32 = 11.0;
+/// Room around a name, in points.
+const NAME_PADDING: f32 = 2.0;
 /// Whole pixels: the step of snapping to them.
 const PIXEL_STEP: [u32; 2] = [1, 1];
 
@@ -181,6 +188,33 @@ impl CanvasFrame {
         snap_point(self.to_pixels(screen_point), step, self.size)
     }
 
+    /// Where the primary button clicked the canvas this frame, in pixels
+    /// of the image.
+    pub(crate) fn clicked_point(&self) -> Option<Pos2> {
+        let response = &self.response;
+        response
+            .clicked_by(egui::PointerButton::Primary)
+            .then(|| response.interact_pointer_pos())
+            .flatten()
+            .map(|point| self.to_pixels(point))
+    }
+
+    /// `name` at the top-left corner of `region`, on a dark band so it
+    /// reads over any image, cut to the region.
+    pub(crate) fn paint_name(&self, painter: &egui::Painter, region: PixelRegion, name: &str) {
+        let rect = self.region_on_screen(region);
+        let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
+        let galley = painter.layout_no_wrap(
+            name.to_owned(),
+            egui::FontId::proportional(NAME_SIZE),
+            NAME_COLOR,
+        );
+        let padding = Vec2::splat(NAME_PADDING);
+        let band = Rect::from_min_size(rect.min, galley.size() + padding * 2.0);
+        painter.rect_filled(band, 0.0, NAME_BACKGROUND);
+        painter.galley(rect.min + padding, galley, NAME_COLOR);
+    }
+
     /// The pixel under the pointer, if it is on the image.
     pub(crate) fn hovered_pixel(&self) -> Option<[u32; 2]> {
         self.response
@@ -221,6 +255,14 @@ impl CanvasFrame {
         }
         painter.rect_stroke(image_rect, 0.0, IMAGE_BORDER, egui::StrokeKind::Outside);
     }
+}
+
+/// The slice of `slices` at `point`, in pixels of the image: the last one
+/// listed, as it is drawn over the others.
+pub(crate) fn slice_at(slices: &[ImageSlice], point: Pos2) -> Option<usize> {
+    slices
+        .iter()
+        .rposition(|slice| region_contains(slice.region, point))
 }
 
 /// The line under a canvas saying which pixel is under the pointer, empty
@@ -368,6 +410,25 @@ mod tests {
         assert!(region_contains(region, pos2(47.5, 23.5)));
         assert!(!region_contains(region, pos2(15.9, 10.0)));
         assert!(!region_contains(region, pos2(20.0, 24.5)));
+    }
+
+    fn sky_and_sun() -> Vec<ImageSlice> {
+        vec![
+            ImageSlice::new("sky", PixelRegion::new(0, 0, 32, 32)),
+            ImageSlice::new("sun", PixelRegion::new(8, 8, 8, 8)),
+        ]
+    }
+
+    #[test]
+    fn the_slice_drawn_on_top_is_found_first() {
+        assert_eq!(slice_at(&sky_and_sun(), pos2(10.0, 10.0)), Some(1));
+        assert_eq!(slice_at(&sky_and_sun(), pos2(2.0, 30.0)), Some(0));
+    }
+
+    #[test]
+    fn no_slice_is_found_where_there_is_none() {
+        assert_eq!(slice_at(&sky_and_sun(), pos2(40.0, 10.0)), None);
+        assert_eq!(slice_at(&[], pos2(1.0, 1.0)), None);
     }
 
     #[test]

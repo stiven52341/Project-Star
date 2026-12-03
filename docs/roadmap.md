@@ -1588,7 +1588,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               of columns and rows, with margin and spacing) and
               `transparent_slices` (a slice around each part of the image
               that is seen).
-        - [ ] B2. The editor: a slices tab of the image (double click on
+        - [x] B2. The editor: a slices tab of the image (double click on
               it, or a button of its settings), on a canvas like the
               region window's: slices drawn, moved, resized, renamed and
               deleted by hand, “Grid…” and “Automatic”; and choosing a
@@ -1614,7 +1614,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 (off: they are replaced; on: new names skip those taken);
                 “Skip empty cells” on at first (`is_transparent`);
                 “Automatic” leaves out parts smaller than a size.
-          - [ ] B2d. Choosing a slice in “Edit region…”.
+          - [x] B2d. Choosing a slice in “Edit region…”: the image's
+                slices drawn with their names, a click (or the window's
+                “Slice” list) chooses one; a region chosen by hand (drag,
+                numbers, “Whole image”) leaves the slice; “Cancel” puts
+                back both.
         - [x] B3. Sprites name a slice: `slice = "coin"` in scenes, chosen
               in the inspector (and in the region window), StarScript's
               `slice` of `Sprite`, compiled and interpreted; the engine

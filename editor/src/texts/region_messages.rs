@@ -16,8 +16,8 @@ impl Texts {
 
     pub(crate) const fn region_window_hint(&self) -> &'static str {
         self.pick(
-            "Drag on the image to choose the part shown. The wheel or a pinch zooms; drag with the middle or right button to move the image.",
-            "Arrastra sobre la imagen para elegir la parte que se muestra. La rueda o pellizcar acerca; arrastra con el botón central o el derecho para mover la imagen.",
+            "Drag on the image to choose the part shown, or click one of its slices for the sprite to follow it. The wheel or a pinch zooms; drag with the middle or right button to move the image.",
+            "Arrastra sobre la imagen para elegir la parte que se muestra, o haz clic en uno de sus cortes para que el sprite lo siga. La rueda o pellizcar acerca; arrastra con el botón central o el derecho para mover la imagen.",
         )
     }
 
