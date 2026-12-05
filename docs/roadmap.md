@@ -1635,14 +1635,20 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 or `slices = ["swing_1", ...]` (names of the image's
                 slices), never both (`star_scene::ClipFrames`). The names
                 are not checked against the image's settings, which may
-                change while the file stays. Until B4b, games leave clips
-                of slices out (playing one warns that the file has no such
-                clip); until B4c, the frames tab lists their slices and
-                removes them, but clicks on cells do not add to them.
-          - [ ] B4b. The runtime, compiled and interpreted: a clip of
-                slices gives the sprite each frame's `slice` (so it follows
-                edits of the slices); a clip of cells leaves `slice`
-                empty; a conformance program and a game.
+                change while the file stays. Until B4c, the frames tab
+                lists their slices and removes them, but clicks on cells do
+                not add to them.
+          - [x] B4b. The runtime, compiled and interpreted (one
+                implementation, `star_script_runtime::animations`): a clip
+                of slices gives the sprite each frame's `slice`, shown
+                whole (one cell), so it follows edits of the slices; a
+                clip of cells empties `slice`. The owner chose (2026-12-05)
+                that the size follows each slice: its pixels divided by the
+                image's pixels per unit, or, without them, scaled from the
+                slice before, so the first keeps the sprite's size. The
+                reader of `.frames` reads the image's settings only for
+                files with clips of slices. Game `slice_clip_game`, played
+                compiled (`engine_game`) and interpreted (`window`).
           - [ ] B4c. The editor: each clip of the frames tab chooses
                 “Cells” or “Slices”; with slices, the image's slices drawn
                 with their names and added by a click, and the preview

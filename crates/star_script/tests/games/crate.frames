@@ -1,0 +1,14 @@
+format = 1
+texture = "levels/crate.png"
+columns = 2
+rows = 1
+
+[[clip]]
+name = "open"
+slices = ["lid", "side"]
+speed = 1000.0
+looping = false
+
+[[clip]]
+name = "shut"
+frames = [1]

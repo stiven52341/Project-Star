@@ -2,7 +2,8 @@
 //!
 //! A `Sprite` names a `.frames` file in its `frames` field. Every frame,
 //! after the sprite's `update`, [`advance`] gives it the file's image and
-//! cells, and the cell its clip is on. The files are read through the
+//! cells, and the cell or the slice its clip is on (decision 88, part B4:
+//! a slice of another size gives the sprite another size too). The files are read through the
 //! engine, which sets the loader when the game starts ([`set_loader`]);
 //! each file is read once. The game runs on one thread, so all of it is per
 //! thread.
@@ -25,6 +26,11 @@ pub struct SheetClips {
     pub columns: i32,
     /// How many cells tall the image is.
     pub rows: i32,
+    /// The pixels per unit of the image's settings, if they give them:
+    /// a slice shown is then as big as its pixels divided by them.
+    pub pixels_per_unit: Option<f32>,
+    /// The width and height in pixels of each slice of the image, by name.
+    pub slice_sizes: HashMap<String, [f32; 2]>,
     /// The animations, each with a different name.
     pub clips: Vec<SheetClip>,
 }
@@ -34,17 +40,48 @@ pub struct SheetClips {
 pub struct SheetClip {
     /// What scripts play it by.
     pub name: String,
-    /// The cells shown, in order; never empty.
-    pub frames: Vec<i32>,
+    /// The cells or slices shown, in order; never empty.
+    pub frames: SheetFrames,
     /// Frames shown per second; above zero.
     pub speed: f32,
     /// Whether it starts over after its last frame, or stays on it.
     pub looping: bool,
 }
 
+/// The parts of the image a [`SheetClip`] shows.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SheetFrames {
+    /// Cells of the sheet, counted from the top-left one, row by row.
+    Cells(Vec<i32>),
+    /// Names of slices of the image.
+    Slices(Vec<String>),
+}
+
+impl SheetFrames {
+    fn len(&self) -> usize {
+        match self {
+            Self::Cells(cells) => cells.len(),
+            Self::Slices(slices) => slices.len(),
+        }
+    }
+}
+
 impl SheetClips {
     fn clip(&self, name: &str) -> Option<&SheetClip> {
         self.clips.iter().find(|clip| clip.name == name)
+    }
+
+    /// The slices clips show that the image does not have.
+    fn unknown_slices(&self) -> impl Iterator<Item = &str> {
+        self.clips
+            .iter()
+            .filter_map(|clip| match &clip.frames {
+                SheetFrames::Slices(slices) => Some(slices),
+                SheetFrames::Cells(_) => None,
+            })
+            .flatten()
+            .filter(|slice| !self.slice_sizes.contains_key(slice.as_str()))
+            .map(String::as_str)
     }
 }
 
@@ -107,8 +144,8 @@ pub fn animation<H: Host>(node: &H::Node) -> String {
 }
 
 /// Moves the clip of `node`, if it is a sprite with `frames`, `delta`
-/// seconds on: it shows the file's image and cells, and the cell its clip
-/// is on. Called after the node's `update`, so a clip played there shows
+/// seconds on: it shows the file's image and cells, and the cell or slice
+/// its clip is on. Called after the node's `update`, so a clip played there shows
 /// its first frame in the same frame. When a clip that does not loop ends,
 /// the node's `animation_finished` runs with its name.
 pub fn advance<H: Host>(node: &H::Node, delta: f32) {
@@ -124,7 +161,15 @@ fn advance_sprite<H: Host>(sprite: &SpriteFields<H>, delta: f32) -> Option<Strin
     let sheet = sprite
         .frames
         .read(|path| if path.is_empty() { None } else { load(path) })?;
-    show_sheet(sprite, &sheet);
+    show_image(sprite, &sheet);
+    let finished = play_clip(sprite, &sheet, delta);
+    show_cells(sprite, &sheet);
+    finished
+}
+
+/// Moves the clip `sprite` plays `delta` seconds on, showing the frame it
+/// is on; the name of the clip that ended, if one did.
+fn play_clip<H: Host>(sprite: &SpriteFields<H>, sheet: &SheetClips, delta: f32) -> Option<String> {
     if !sprite.playing.get() {
         return None;
     }
@@ -141,9 +186,7 @@ fn advance_sprite<H: Host>(sprite: &SpriteFields<H>, delta: f32) -> Option<Strin
     };
     let (index, time) = clip_position(clip, sprite.clip_time.get());
     let last = clip.frames.len().saturating_sub(1);
-    if let Some(&frame) = clip.frames.get(index.min(last)) {
-        sprite.frame.set(frame);
-    }
+    show_frame(sprite, sheet, &clip.frames, index.min(last));
     sprite.clip_time.set(time + delta);
     let ended = !clip.looping && index >= clip.frames.len();
     ended.then(|| {
@@ -181,14 +224,92 @@ fn clip_position(clip: &SheetClip, time: f32) -> (usize, f32) {
     (index, time)
 }
 
-/// Gives `sprite` the image and cells of `sheet`, changing only what
-/// differs, so nothing is copied while it stays the same.
-fn show_sheet<H: Host>(sprite: &SpriteFields<H>, sheet: &SheetClips) {
+/// Shows the frame at `index` of `frames`: a cell leaves the slice the
+/// sprite showed, a slice is shown whole.
+fn show_frame<H: Host>(
+    sprite: &SpriteFields<H>,
+    sheet: &SheetClips,
+    frames: &SheetFrames,
+    index: usize,
+) {
+    match frames {
+        SheetFrames::Cells(cells) => {
+            if let Some(&cell) = cells.get(index) {
+                if sprite.slice.read(|slice| !slice.is_empty()) {
+                    sprite.slice.set(String::new());
+                }
+                sprite.frame.set(cell);
+            }
+        }
+        SheetFrames::Slices(slices) => {
+            if let Some(slice) = slices.get(index) {
+                show_slice(sprite, sheet, slice);
+            }
+        }
+    }
+}
+
+/// Shows the slice `name`, sized as [`slice_size`] says. Only a change of
+/// slice touches the sprite, so a script may resize it between changes
+/// and nothing is copied while it stays the same.
+fn show_slice<H: Host>(sprite: &SpriteFields<H>, sheet: &SheetClips, name: &str) {
+    if sprite.slice.read(|current| current == name) {
+        return;
+    }
+    let shown = [sprite.width.get(), sprite.height.get()];
+    let previous = sprite
+        .slice
+        .read(|current| sheet.slice_sizes.get(current).copied());
+    if let Some([width, height]) = slice_size(sheet, shown, previous, name) {
+        sprite.width.set(width);
+        sprite.height.set(height);
+    }
+    sprite.slice.set(name.to_owned());
+    sprite.frame.set(0);
+}
+
+/// How big the slice `name` is shown, as the owner chose (2026-12-05): its
+/// pixels divided by the image's pixels per unit; without them, the size
+/// `shown` of the `previous` slice (its pixels) scaled to this one's, so
+/// the first slice keeps the sprite's size and the others keep its scale.
+/// `None` keeps the size: the slice or the previous one is not known.
+fn slice_size(
+    sheet: &SheetClips,
+    shown: [f32; 2],
+    previous: Option<[f32; 2]>,
+    name: &str,
+) -> Option<[f32; 2]> {
+    let [width, height] = *sheet.slice_sizes.get(name)?;
+    if let Some(per_unit) = sheet.pixels_per_unit {
+        return Some([width / per_unit, height / per_unit]);
+    }
+    let [before_width, before_height] = previous?;
+    (before_width > 0.0 && before_height > 0.0).then(|| {
+        [
+            shown[0] * width / before_width,
+            shown[1] * height / before_height,
+        ]
+    })
+}
+
+/// Gives `sprite` the image of `sheet`, changing only what differs, so
+/// nothing is copied while it stays the same.
+fn show_image<H: Host>(sprite: &SpriteFields<H>, sheet: &SheetClips) {
     if sprite.texture.read(|texture| *texture != sheet.texture) {
         sprite.texture.set(sheet.texture.clone());
     }
-    sprite.columns.set(sheet.columns);
-    sprite.rows.set(sheet.rows);
+}
+
+/// Gives `sprite` the cells of `sheet`, or one cell while it shows a
+/// slice: a slice is a frame whole, not cut again.
+fn show_cells<H: Host>(sprite: &SpriteFields<H>, sheet: &SheetClips) {
+    let (columns, rows) = if sprite.slice.read(String::is_empty) {
+        (sheet.columns, sheet.rows)
+    } else {
+        (1, 1)
+    };
+    sprite.columns.set(columns);
+    sprite.rows.set(rows);
 }
 
 /// The `.frames` file at `path`, read the first time it is needed. `None`
@@ -202,7 +323,10 @@ fn load(path: &str) -> Loaded {
         None => Err("animations can only be loaded while a game runs".to_owned()),
     });
     let loaded = match result {
-        Ok(sheet) => Some(Rc::new(sheet)),
+        Ok(sheet) => {
+            warn_unknown_slices(path, &sheet);
+            Some(Rc::new(sheet))
+        }
         Err(reason) => {
             warn(&format!("cannot load the frames \"{path}\": {reason}"));
             None
@@ -212,6 +336,17 @@ fn load(path: &str) -> Loaded {
         cache.borrow_mut().insert(path.to_owned(), loaded.clone());
     });
     loaded
+}
+
+/// Writes once, when the file is read, each slice its clips show that its
+/// image does not have: the sprite shows its region on those frames.
+fn warn_unknown_slices(path: &str, sheet: &SheetClips) {
+    for slice in sheet.unknown_slices() {
+        warn(&format!(
+            "the frames \"{path}\" show the slice \"{slice}\", which the image \"{}\" does not have",
+            sheet.texture
+        ));
+    }
 }
 
 fn warn_missing_clip(path: &str, name: &str) {
@@ -235,7 +370,7 @@ mod tests {
     fn hero_sheet() -> SheetClips {
         let clip = |name: &str, frames: &[i32], looping| SheetClip {
             name: name.to_owned(),
-            frames: frames.to_vec(),
+            frames: SheetFrames::Cells(frames.to_vec()),
             speed: 1.0 / FRAME_TIME,
             looping,
         };
@@ -243,11 +378,70 @@ mod tests {
             texture: "sprites/hero.png".to_owned(),
             columns: 4,
             rows: 2,
+            pixels_per_unit: None,
+            slice_sizes: HashMap::new(),
             clips: vec![
                 clip("run", &[4, 5, 6], true),
                 clip("attack", &[1, 2], false),
             ],
         }
+    }
+
+    /// A sheet with a clip of cells and one of slices of different sizes,
+    /// at `pixels_per_unit`.
+    fn knight_sheet(pixels_per_unit: Option<f32>) -> SheetClips {
+        let slices = ["stand", "swing", "lunge"].map(str::to_owned);
+        SheetClips {
+            texture: "sprites/knight.png".to_owned(),
+            columns: 2,
+            rows: 1,
+            pixels_per_unit,
+            slice_sizes: HashMap::from([
+                ("stand".to_owned(), [16.0, 32.0]),
+                ("swing".to_owned(), [32.0, 32.0]),
+                ("lunge".to_owned(), [48.0, 16.0]),
+            ]),
+            clips: vec![
+                SheetClip {
+                    name: "idle".to_owned(),
+                    frames: SheetFrames::Cells(vec![1]),
+                    speed: 1.0 / FRAME_TIME,
+                    looping: true,
+                },
+                SheetClip {
+                    name: "attack".to_owned(),
+                    frames: SheetFrames::Slices(slices.to_vec()),
+                    speed: 1.0 / FRAME_TIME,
+                    looping: false,
+                },
+            ],
+        }
+    }
+
+    fn knight(pixels_per_unit: Option<f32>) -> Rc<TestNode> {
+        set_loader(move |_| Ok(knight_sheet(pixels_per_unit)));
+        let sprite = SpriteFields::new("sprites/knight.png".to_owned());
+        sprite.frames.set("knight.frames".to_owned());
+        Rc::new(TestNode {
+            sprite: Some(sprite),
+            ..TestNode::new("Knight")
+        })
+    }
+
+    /// The slice, size and cells shown after each of `frames` frames.
+    fn slices_shown(node: &Rc<TestNode>, frames: usize) -> Vec<(String, [f32; 2], [i32; 3])> {
+        (0..frames)
+            .map(|_| {
+                advance::<TestHost>(node, FRAME_TIME);
+                let look = sprite(node);
+                let cells = [look.columns.get(), look.rows.get(), look.frame.get()];
+                (
+                    look.slice.get(),
+                    [look.width.get(), look.height.get()],
+                    cells,
+                )
+            })
+            .collect()
     }
 
     fn hero() -> Rc<TestNode> {
@@ -370,6 +564,72 @@ mod tests {
         play::<TestHost>(&hero, "run");
         advance::<TestHost>(&hero, FRAME_TIME);
         assert_eq!(sprite(&hero).frame.get(), 0);
+    }
+
+    #[test]
+    fn clips_of_slices_size_each_frame_by_the_pixels_per_unit() {
+        let knight = knight(Some(16.0));
+
+        play::<TestHost>(&knight, "attack");
+
+        let shown = slices_shown(&knight, 3);
+        assert_eq!(shown[0], ("stand".to_owned(), [1.0, 2.0], [1, 1, 0]));
+        assert_eq!(shown[1], ("swing".to_owned(), [2.0, 2.0], [1, 1, 0]));
+        assert_eq!(shown[2], ("lunge".to_owned(), [3.0, 1.0], [1, 1, 0]));
+    }
+
+    #[test]
+    fn without_pixels_per_unit_slices_keep_the_scale_of_the_first() {
+        let knight = knight(None);
+        let look = sprite(&knight);
+        look.width.set(0.5);
+        look.height.set(1.0);
+
+        play::<TestHost>(&knight, "attack");
+
+        let sizes: Vec<[f32; 2]> = slices_shown(&knight, 3)
+            .into_iter()
+            .map(|(_, size, _)| size)
+            .collect();
+        assert_eq!(sizes, [[0.5, 1.0], [1.0, 1.0], [1.5, 0.5]]);
+    }
+
+    #[test]
+    fn scripts_resize_a_slice_until_the_next_one() {
+        let knight = knight(Some(16.0));
+        play::<TestHost>(&knight, "attack");
+        slices_shown(&knight, 1);
+
+        sprite(&knight).width.set(5.0);
+        stop::<TestHost>(&knight);
+        let (_, kept, _) = slices_shown(&knight, 1).remove(0);
+
+        assert_eq!(kept, [5.0, 2.0]);
+    }
+
+    #[test]
+    fn clips_of_cells_leave_the_slice_and_cut_the_sheet_again() {
+        let knight = knight(Some(16.0));
+        play::<TestHost>(&knight, "attack");
+        slices_shown(&knight, 1);
+
+        play::<TestHost>(&knight, "idle");
+        let (slice, _, cells) = slices_shown(&knight, 1).remove(0);
+
+        assert_eq!((slice.as_str(), cells), ("", [2, 1, 1]));
+    }
+
+    #[test]
+    fn slices_the_image_lacks_are_shown_by_name_keeping_the_size() {
+        let mut sheet = knight_sheet(Some(16.0));
+        sheet.slice_sizes.remove("swing");
+        assert_eq!(sheet.unknown_slices().collect::<Vec<_>>(), ["swing"]);
+
+        assert_eq!(slice_size(&sheet, [1.0, 2.0], None, "swing"), None);
+        assert_eq!(
+            slice_size(&sheet, [1.0, 2.0], None, "lunge"),
+            Some([3.0, 1.0])
+        );
     }
 
     #[test]

@@ -1,0 +1,3 @@
+open "lid" 2.0 0.25 1x1 0
+finished open "side" 1.0 1.0 1x1 0
+shut "" 1.0 1.0 2x1 1

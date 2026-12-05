@@ -671,6 +671,22 @@ class Space extends Game {
   or a clip it does not have, is a warning on the error output, and the
   sprite stays as it is. A program without a game keeps the fields, but no
   clip moves.
+- A clip may show **slices** of its image (the named rectangles of the
+  image's settings, kept beside it in `<image>.image`) instead of cells,
+  for sheets whose frames are of different sizes: `slices = ["lid",
+  "side"]` in place of `frames` (a clip has one or the other; a file may
+  have clips of both kinds). On each frame of such a clip the sprite's
+  `slice` becomes the frame's slice, shown whole (`columns` and `rows`
+  are 1, `frame` is 0), so it follows the slices as they are cut. Its
+  size changes with the slice: with pixels per unit in the image's
+  settings, it is the slice's pixels divided by them (a 32 x 4 slice at
+  16 per unit is 2 x 0.25); without them, the first slice keeps the size
+  the sprite had and each other one is scaled from the slice before it,
+  so the frames keep one scale. The size is set only when the slice
+  changes, so a script may resize the sprite until the next one. A clip of
+  cells empties `slice` again. A slice the image does not have is a
+  warning when the file is read; on its frames the sprite keeps its size
+  and shows its region. The slices' sizes are read with the file, once.
 - An `Animator` plays keyframe animations on its **parent** and the nodes
   under it: those of the `.anim` file of the assets named in its
   `animations` field. Each animation has a length in seconds, whether it

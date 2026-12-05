@@ -2,3 +2,11 @@ format = 1
 filter = "pixelated"
 pixels_per_unit = 16.0
 anchor = [0.5, 0.0]
+
+[[slice]]
+name = "lid"
+region = [0, 0, 32, 4]
+
+[[slice]]
+name = "side"
+region = [16, 0, 16, 16]
