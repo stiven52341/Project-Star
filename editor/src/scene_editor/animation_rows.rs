@@ -10,7 +10,7 @@ use std::path::Path;
 use eframe::egui;
 use star_engine::prelude::AssetPath;
 use star_engine::star_render::SpriteSheet;
-use star_engine::star_scene::{FrameClip, SpriteFrames, SpriteOutline};
+use star_engine::star_scene::{ClipFrames, FrameClip, SpriteFrames, SpriteOutline};
 
 use crate::texts;
 
@@ -143,10 +143,10 @@ fn starting_clip_row(ui: &mut egui::Ui, sprite: &mut SpriteOutline, files: Asset
 /// of `clip` (the first cell without one).
 fn take_sheet(sprite: &mut SpriteOutline, frames: &SpriteFrames, clip: Option<&FrameClip>) {
     sprite.texture = frames.texture.clone();
-    let first = clip
-        .and_then(|clip| clip.frames.first())
-        .copied()
-        .unwrap_or(0);
+    let first = match clip.map(|clip| &clip.frames) {
+        Some(ClipFrames::Cells(cells)) => cells.first().copied().unwrap_or(0),
+        _ => 0,
+    };
     sprite.sheet = SpriteSheet::new(frames.columns, frames.rows, first);
 }
 

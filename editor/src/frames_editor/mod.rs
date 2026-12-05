@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use star_engine::prelude::AssetPath;
-use star_engine::star_scene::{DEFAULT_CLIP_SPEED, FrameClip, SpriteFrames};
+use star_engine::star_scene::{ClipFrames, DEFAULT_CLIP_SPEED, FrameClip, SpriteFrames};
 
 use crate::image_texture::load_image_texture;
 use crate::style::ERROR_COLOR;
@@ -141,8 +141,7 @@ impl FramesTab {
         if let Some(cell) = sheet::show_sheet(ui, image, frames, clip)
             && let Some(clip) = frames.clips.get_mut(self.selected)
         {
-            clip.frames.push(cell);
-            self.unsaved = true;
+            self.unsaved |= add_cell(&mut clip.frames, cell);
         }
     }
 
@@ -249,7 +248,7 @@ fn edit_clip(ui: &mut egui::Ui, clip: &mut FrameClip) -> ClipEdit {
     ui.label(texts.clip_frames());
     let mut removed = None;
     ui.horizontal_wrapped(|ui| {
-        for (index, frame) in clip.frames.iter().enumerate() {
+        for (index, frame) in frame_labels(&clip.frames).into_iter().enumerate() {
             let button = ui
                 .small_button(format!("{frame} ×"))
                 .on_hover_text(texts.remove_frame());
@@ -276,6 +275,27 @@ fn edit_clip(ui: &mut egui::Ui, clip: &mut FrameClip) -> ClipEdit {
     ClipEdit { changed, delete }
 }
 
+/// Adds the clicked `cell` to a clip of cells. Clips of slices take slices
+/// clicked on the image from step B4c of the sprite editor (decision 88).
+fn add_cell(frames: &mut ClipFrames, cell: u32) -> bool {
+    match frames {
+        ClipFrames::Cells(cells) => {
+            cells.push(cell);
+            true
+        }
+        ClipFrames::Slices(_) => false,
+    }
+}
+
+/// What the list of a clip's frames shows of each: the cell's number or
+/// the slice's name.
+fn frame_labels(frames: &ClipFrames) -> Vec<String> {
+    match frames {
+        ClipFrames::Cells(cells) => cells.iter().map(u32::to_string).collect(),
+        ClipFrames::Slices(slices) => slices.clone(),
+    }
+}
+
 /// A clip with a name no other of `clips` has, looping at the usual speed,
 /// without frames yet: clicks on the sheet add them.
 fn new_clip(clips: &[FrameClip]) -> FrameClip {
@@ -287,7 +307,7 @@ fn new_clip(clips: &[FrameClip]) -> FrameClip {
         .unwrap_or_else(|| NEW_CLIP_PREFIX.to_owned());
     FrameClip {
         name,
-        frames: Vec::new(),
+        frames: ClipFrames::Cells(Vec::new()),
         speed: DEFAULT_CLIP_SPEED,
         looping: true,
     }
@@ -345,7 +365,7 @@ mod tests {
             (first.name.as_str(), second.name.as_str()),
             ("clip1", "clip2")
         );
-        assert_eq!(first.frames, Vec::<u32>::new());
+        assert_eq!(first.frames, ClipFrames::Cells(Vec::new()));
         assert!(first.looping);
     }
 
@@ -356,7 +376,7 @@ mod tests {
         assert_eq!(tab.title(), "hero.frames");
 
         if let Ok(frames) = &mut tab.content {
-            frames.clips[0].frames.push(6);
+            assert!(add_cell(&mut frames.clips[0].frames, 6));
         }
         tab.unsaved = true;
         assert!(tab.title().starts_with("hero.frames "));
@@ -364,7 +384,7 @@ mod tests {
 
         let text = fs::read_to_string(assets.path().join("hero.frames")).expect("saved");
         let saved = SpriteFrames::from_text(&text).expect("valid");
-        assert_eq!(saved.clips[0].frames, [4, 5, 6]);
+        assert_eq!(saved.clips[0].frames, ClipFrames::Cells(vec![4, 5, 6]));
         assert!(!tab.is_unsaved());
     }
 
@@ -386,6 +406,18 @@ mod tests {
         );
         let text = fs::read_to_string(assets.path().join("hero.frames")).expect("kept");
         assert_eq!(text, HERO);
+    }
+
+    #[test]
+    fn clicked_cells_join_clips_of_cells_only() {
+        let mut cells = ClipFrames::Cells(vec![1]);
+        let mut slices = ClipFrames::Slices(vec!["swing".to_owned()]);
+
+        assert!(add_cell(&mut cells, 2));
+        assert!(!add_cell(&mut slices, 2));
+
+        assert_eq!(frame_labels(&cells), ["1", "2"]);
+        assert_eq!(frame_labels(&slices), ["swing"]);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! `.frames` files: the animations of a sprite sheet, as named clips of its
-//! cells, that sprites play (decision 78).
+//! cells or of its image's slices, that sprites play (decisions 78 and 88).
 
 use serde::{Deserialize, Serialize};
 use star_assets::AssetPath;
@@ -28,18 +28,71 @@ pub struct SpriteFrames {
     pub clips: Vec<FrameClip>,
 }
 
-/// One animation of a [`SpriteFrames`]: cells shown one after another.
+/// One animation of a [`SpriteFrames`]: cells or slices shown one after
+/// another.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameClip {
     /// What scripts play it by (`"run"`).
     pub name: String,
-    /// The cells shown, in order, counted from the top-left one, row by
-    /// row. Never empty.
-    pub frames: Vec<u32>,
+    /// The parts of the image shown, in order. Never empty.
+    pub frames: ClipFrames,
     /// Frames shown per second; above zero.
     pub speed: f32,
     /// Whether it starts over after its last frame, or stays on it.
     pub looping: bool,
+}
+
+/// The parts of the image a [`FrameClip`] shows: cells of the sheet, or
+/// slices of the image (for sheets whose frames are of different sizes).
+/// A clip shows one kind only.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClipFrames {
+    /// Cells counted from the top-left one, row by row (`frames = [...]`).
+    Cells(Vec<u32>),
+    /// Names of slices of the image's settings (`slices = [...]`). They
+    /// are not checked against the image here: its settings may change
+    /// while the file stays.
+    Slices(Vec<String>),
+}
+
+impl ClipFrames {
+    /// How many frames the clip shows.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Cells(cells) => cells.len(),
+            Self::Slices(slices) => slices.len(),
+        }
+    }
+
+    /// Whether the clip shows no frame yet.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Takes away the frame at `index`, if there is one.
+    pub fn remove(&mut self, index: usize) {
+        if index >= self.len() {
+            return;
+        }
+        match self {
+            Self::Cells(cells) => {
+                cells.remove(index);
+            }
+            Self::Slices(slices) => {
+                slices.remove(index);
+            }
+        }
+    }
+
+    /// Takes away every frame, keeping the kind.
+    pub fn clear(&mut self) {
+        match self {
+            Self::Cells(cells) => cells.clear(),
+            Self::Slices(slices) => slices.clear(),
+        }
+    }
 }
 
 impl SpriteFrames {
@@ -74,7 +127,11 @@ impl SpriteFrames {
             texture: AssetPath::new(&file.texture)?,
             columns: file.columns,
             rows: file.rows,
-            clips: file.clips.into_iter().map(FrameClip::from).collect(),
+            clips: file
+                .clips
+                .into_iter()
+                .map(FrameClip::try_from)
+                .collect::<EngineResult<_>>()?,
         };
         frames.validate()?;
         Ok(frames)
@@ -113,7 +170,7 @@ impl SpriteFrames {
 
     /// Checks that the sheet has at least one column and row, and that
     /// every clip has a name of its own, at least one frame, only cells of
-    /// the sheet and a speed above zero.
+    /// the sheet or slices with a name, and a speed above zero.
     ///
     /// # Errors
     ///
@@ -142,16 +199,32 @@ impl SpriteFrames {
         if clip.frames.is_empty() {
             return Err(invalid(&format!("the clip \"{name}\" has no frames")));
         }
-        if let Some(frame) = clip.frames.iter().find(|&&frame| frame >= self.cells()) {
-            return Err(invalid(&format!(
-                "the clip \"{name}\" shows the frame {frame}, but the sheet has {} cells",
-                self.cells()
-            )));
-        }
+        self.validate_frames(name, &clip.frames)?;
         if !(clip.speed.is_finite() && clip.speed > 0.0) {
             return Err(invalid(&format!(
                 "the clip \"{name}\" needs a speed above zero"
             )));
+        }
+        Ok(())
+    }
+
+    fn validate_frames(&self, name: &str, frames: &ClipFrames) -> EngineResult<()> {
+        match frames {
+            ClipFrames::Cells(cells) => {
+                if let Some(frame) = cells.iter().find(|&&frame| frame >= self.cells()) {
+                    return Err(invalid(&format!(
+                        "the clip \"{name}\" shows the frame {frame}, but the sheet has {} cells",
+                        self.cells()
+                    )));
+                }
+            }
+            ClipFrames::Slices(slices) => {
+                if slices.iter().any(|slice| slice.trim().is_empty()) {
+                    return Err(invalid(&format!(
+                        "the clip \"{name}\" shows a slice without a name"
+                    )));
+                }
+            }
         }
         Ok(())
     }
@@ -175,12 +248,16 @@ struct FramesFile {
     clips: Vec<ClipData>,
 }
 
-/// One `[[clip]]` table.
+/// One `[[clip]]` table: `frames` for cells or `slices` for slices, never
+/// both.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClipData {
     name: String,
-    frames: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frames: Option<Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slices: Option<Vec<String>>,
     #[serde(default = "default_speed")]
     speed: f32,
     #[serde(default = "yes")]
@@ -199,22 +276,42 @@ const fn yes() -> bool {
     true
 }
 
-impl From<ClipData> for FrameClip {
-    fn from(clip: ClipData) -> Self {
-        Self {
+impl TryFrom<ClipData> for FrameClip {
+    type Error = EngineError;
+
+    /// A clip without `frames` nor `slices` has no frames, which
+    /// [`SpriteFrames::validate`] explains; one with both is refused here,
+    /// as the file can say it but a clip cannot hold it.
+    fn try_from(clip: ClipData) -> EngineResult<Self> {
+        let frames = match (clip.frames, clip.slices) {
+            (Some(_), Some(_)) => {
+                return Err(invalid(&format!(
+                    "the clip \"{}\" has both frames and slices, but shows only one kind",
+                    clip.name
+                )));
+            }
+            (None, Some(slices)) => ClipFrames::Slices(slices),
+            (cells, None) => ClipFrames::Cells(cells.unwrap_or_default()),
+        };
+        Ok(Self {
             name: clip.name,
-            frames: clip.frames,
+            frames,
             speed: clip.speed,
             looping: clip.looping,
-        }
+        })
     }
 }
 
 impl From<&FrameClip> for ClipData {
     fn from(clip: &FrameClip) -> Self {
+        let (frames, slices) = match &clip.frames {
+            ClipFrames::Cells(cells) => (Some(cells.clone()), None),
+            ClipFrames::Slices(slices) => (None, Some(slices.clone())),
+        };
         Self {
             name: clip.name.clone(),
-            frames: clip.frames.clone(),
+            frames,
+            slices,
             speed: clip.speed,
             looping: clip.looping,
         }
@@ -254,7 +351,7 @@ mod tests {
         assert_eq!(frames.texture.as_str(), "sprites/hero.png");
         assert_eq!((frames.columns, frames.rows, frames.cells()), (8, 4, 32));
         let run = frames.clip("run").unwrap();
-        assert_eq!(run.frames, [8, 9, 10, 11, 12, 13]);
+        assert_eq!(run.frames, ClipFrames::Cells(vec![8, 9, 10, 11, 12, 13]));
         assert!(run.looping);
         let attack = frames.clip("attack").unwrap();
         assert_eq!(attack.speed, DEFAULT_CLIP_SPEED);
@@ -264,11 +361,85 @@ mod tests {
 
     #[test]
     fn written_files_read_back_the_same() {
-        let frames = SpriteFrames::from_text(HERO).unwrap();
+        for text in [HERO, KNIGHT] {
+            let frames = SpriteFrames::from_text(text).unwrap();
+
+            let written = frames.to_text().unwrap();
+
+            assert_eq!(SpriteFrames::from_text(&written).unwrap(), frames);
+        }
+    }
+
+    const KNIGHT: &str = r#"
+        format = 1
+        texture = "sprites/knight.png"
+
+        [[clip]]
+        name = "idle"
+        frames = [0]
+
+        [[clip]]
+        name = "attack"
+        slices = ["swing_1", "swing_2", "swing_3"]
+        speed = 8.0
+    "#;
+
+    #[test]
+    fn clips_may_show_slices_instead_of_cells() {
+        let frames = SpriteFrames::from_text(KNIGHT).unwrap();
+
+        let idle = frames.clip("idle").unwrap();
+        assert_eq!(idle.frames, ClipFrames::Cells(vec![0]));
+        let attack = frames.clip("attack").unwrap();
+        let swings = ["swing_1", "swing_2", "swing_3"].map(str::to_owned);
+        assert_eq!(attack.frames, ClipFrames::Slices(swings.to_vec()));
+        assert_eq!(attack.frames.len(), 3);
+    }
+
+    #[test]
+    fn slice_clips_are_written_with_their_names_only() {
+        let frames = SpriteFrames::from_text(KNIGHT).unwrap();
 
         let written = frames.to_text().unwrap();
 
-        assert_eq!(SpriteFrames::from_text(&written).unwrap(), frames);
+        assert!(
+            written.contains("name = \"attack\"\nslices = [\"swing_1\", \"swing_2\", \"swing_3\"]"),
+            "{written}"
+        );
+        assert_eq!(written.matches("frames = ").count(), 1, "{written}");
+    }
+
+    #[test]
+    fn clips_show_one_kind_and_slices_with_names() {
+        let clip = |table: &str| {
+            format!("format = 1\ntexture = \"a.png\"\n[[clip]]\nname = \"run\"\n{table}\n")
+        };
+
+        let both = error_of(&clip("frames = [0]\nslices = [\"a\"]"));
+        let unnamed = error_of(&clip("slices = [\"a\", \" \"]"));
+        let neither = error_of(&clip(""));
+        let empty = error_of(&clip("slices = []"));
+
+        assert!(both.contains("both frames and slices"), "{both}");
+        assert!(unnamed.contains("a slice without a name"), "{unnamed}");
+        assert!(neither.contains("has no frames"), "{neither}");
+        assert!(empty.contains("has no frames"), "{empty}");
+    }
+
+    #[test]
+    fn frames_are_removed_and_cleared_of_either_kind() {
+        let mut cells = ClipFrames::Cells(vec![1, 2, 3]);
+        let mut slices = ClipFrames::Slices(vec!["a".to_owned(), "b".to_owned()]);
+
+        cells.remove(1);
+        cells.remove(7);
+        slices.remove(0);
+
+        assert_eq!(cells, ClipFrames::Cells(vec![1, 3]));
+        assert_eq!(slices, ClipFrames::Slices(vec!["b".to_owned()]));
+        slices.clear();
+        assert!(slices.is_empty());
+        assert_eq!(slices, ClipFrames::Slices(Vec::new()));
     }
 
     #[test]

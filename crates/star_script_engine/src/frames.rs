@@ -2,10 +2,13 @@
 //! play their clips.
 
 use star_engine::star_assets::{AssetFolder, AssetPath};
-use star_engine::star_scene::{FrameClip, SpriteFrames};
+use star_engine::star_scene::{ClipFrames, FrameClip, SpriteFrames};
 use star_script_runtime::animations::{SheetClip, SheetClips};
 
-/// Reads the `.frames` file at `path` of the asset `folder`.
+/// Reads the `.frames` file at `path` of the asset `folder`. Clips of
+/// slices are left out: sprites learn to play them in step B4b of the
+/// sprite editor (decision 88), and until then a sprite that plays one
+/// warns that its file has no such clip.
 ///
 /// # Errors
 ///
@@ -19,24 +22,27 @@ pub fn read_frames(folder: &AssetFolder, path: &str) -> Result<SheetClips, Strin
         texture: frames.texture.as_str().to_owned(),
         columns: i32::from(frames.columns),
         rows: i32::from(frames.rows),
-        clips: frames.clips.iter().map(sheet_clip).collect(),
+        clips: frames.clips.iter().filter_map(sheet_clip).collect(),
     })
 }
 
-/// A clip with the words and values of StarScript's `Sprite`.
-fn sheet_clip(clip: &FrameClip) -> SheetClip {
-    SheetClip {
+/// A clip of cells with the words and values of StarScript's `Sprite`;
+/// `None` for a clip of slices.
+fn sheet_clip(clip: &FrameClip) -> Option<SheetClip> {
+    let ClipFrames::Cells(cells) = &clip.frames else {
+        return None;
+    };
+    Some(SheetClip {
         name: clip.name.clone(),
         // A valid sheet has at most `u16::MAX` squared cells, past `i32`
         // only in sheets no image could hold.
-        frames: clip
-            .frames
+        frames: cells
             .iter()
             .map(|&frame| i32::try_from(frame).unwrap_or(i32::MAX))
             .collect(),
         speed: clip.speed,
         looping: clip.looping,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -71,6 +77,18 @@ mod tests {
                 looping: false,
             }]
         );
+    }
+
+    #[test]
+    fn clips_of_slices_are_left_out_until_sprites_play_them() {
+        let text = "format = 1\ntexture = \"hero.png\"\n\
+                    [[clip]]\nname = \"idle\"\nframes = [0]\n\
+                    [[clip]]\nname = \"attack\"\nslices = [\"swing\"]\n";
+
+        let sheet = read_frames(&folder("slices", text), "hero.frames").expect("read");
+
+        let names: Vec<&str> = sheet.clips.iter().map(|clip| clip.name.as_str()).collect();
+        assert_eq!(names, ["idle"]);
     }
 
     #[test]

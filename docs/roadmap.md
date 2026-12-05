@@ -1628,7 +1628,26 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               B2.
         - [ ] B4. Clips of `.frames` name slices instead of cells, for
               sheets of cells of different sizes: the file, the frames
-              editor and the runtime.
+              editor and the runtime. Split with the owner (2026-12-05),
+              one part at a time; each clip chooses cells or slices (a
+              file may have both kinds of clips):
+          - [x] B4a. The file: a `[[clip]]` has `frames = [...]` (cells)
+                or `slices = ["swing_1", ...]` (names of the image's
+                slices), never both (`star_scene::ClipFrames`). The names
+                are not checked against the image's settings, which may
+                change while the file stays. Until B4b, games leave clips
+                of slices out (playing one warns that the file has no such
+                clip); until B4c, the frames tab lists their slices and
+                removes them, but clicks on cells do not add to them.
+          - [ ] B4b. The runtime, compiled and interpreted: a clip of
+                slices gives the sprite each frame's `slice` (so it follows
+                edits of the slices); a clip of cells leaves `slice`
+                empty; a conformance program and a game.
+          - [ ] B4c. The editor: each clip of the frames tab chooses
+                “Cells” or “Slices”; with slices, the image's slices drawn
+                with their names and added by a click, and the preview
+                plays them; the inspector shows a sprite the first slice of
+                its clip.
       - [ ] C. Painting pixels: pencil, eraser, fill, picker and color, with
             undo, saved to the same PNG.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

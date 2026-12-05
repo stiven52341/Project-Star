@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use star_engine::star_render::{SpriteSheet, TextureRegion};
-use star_engine::star_scene::{FrameClip, SpriteFrames};
+use star_engine::star_scene::{ClipFrames, FrameClip, SpriteFrames};
 
 use crate::texts;
 
@@ -46,7 +46,7 @@ pub(super) fn show_sheet(
         space
     };
     let (columns, rows) = (frames.columns, frames.rows);
-    for &frame in clip.map(|clip| clip.frames.as_slice()).unwrap_or_default() {
+    for &frame in clip.map_or(&[][..], clip_cells) {
         painter.rect_filled(cell_rect(sheet, columns, rows, frame), 0.0, CLIP_CELL_COLOR);
     }
     paint_grid(&painter, sheet, columns, rows);
@@ -124,9 +124,19 @@ pub(super) fn show_preview(
     ui.ctx().request_repaint();
 }
 
+/// The cells `clip` shows; none if it shows slices, which this tab draws
+/// from step B4c of the sprite editor (decision 88).
+fn clip_cells(clip: &FrameClip) -> &[u32] {
+    match &clip.frames {
+        ClipFrames::Cells(cells) => cells,
+        ClipFrames::Slices(_) => &[],
+    }
+}
+
 /// The cell `clip` shows `seconds` after it started, going round it.
 fn frame_at(clip: &FrameClip, seconds: f64) -> Option<u32> {
-    let count = clip.frames.len();
+    let cells = clip_cells(clip);
+    let count = cells.len();
     if count == 0 {
         return None;
     }
@@ -136,7 +146,7 @@ fn frame_at(clip: &FrameClip, seconds: f64) -> Option<u32> {
         reason = "the editor's clock and the speed are positive, and the frame is rounded down on purpose"
     )]
     let shown = (seconds * f64::from(clip.speed)).floor() as usize;
-    clip.frames.get(shown % count).copied()
+    cells.get(shown % count).copied()
 }
 
 /// `size` scaled to fit `space` keeping its shape, centered in it.
@@ -206,7 +216,7 @@ mod tests {
     fn clip(frames: &[u32]) -> FrameClip {
         FrameClip {
             name: "run".to_owned(),
-            frames: frames.to_vec(),
+            frames: ClipFrames::Cells(frames.to_vec()),
             speed: DEFAULT_CLIP_SPEED,
             looping: true,
         }
@@ -250,5 +260,8 @@ mod tests {
 
         assert_eq!(shown, [Some(4), Some(5), Some(6), Some(4)]);
         assert_eq!(frame_at(&clip(&[]), 1.0), None);
+        let mut slices = clip(&[]);
+        slices.frames = ClipFrames::Slices(vec!["swing".to_owned()]);
+        assert_eq!(frame_at(&slices, 1.0), None);
     }
 }

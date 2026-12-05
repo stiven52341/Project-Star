@@ -73,7 +73,9 @@ pub use scene_outline::{NodeOutline, SceneOutline, SpriteOutline};
 pub use shown_model::{ModelDrawing, ShownModel};
 pub use sound_player_node::{DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PLAYER_VOLUME, SoundPlayerNode};
 pub use sprite_body::{SpriteLook, shaped_by_sprite};
-pub use sprite_frames::{DEFAULT_CLIP_SPEED, FRAMES_EXTENSION, FrameClip, SpriteFrames};
+pub use sprite_frames::{
+    ClipFrames, DEFAULT_CLIP_SPEED, FRAMES_EXTENSION, FrameClip, SpriteFrames,
+};
 pub use sprite_node::{SpriteNode, draw_sprite_nodes};
 pub use track_animations::{
     ANIMATIONS_EXTENSION, Interpolation, Key, MethodCall, PATH_SEPARATOR, PropertyTrack,
