@@ -1682,4 +1682,43 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               the panel's row, with its size (32 x 32 at first, up to 4096
               a side); it never overwrites a file, and its tab opens in the
               painting mode.
+- [ ] **Owner's requests (2026-12-05)**, done one by one, each with a
+      plan agreed with the owner first:
+  - To fix:
+    - [ ] Checking a field with `!= null` is not enough today:
+          `if self.body != null { self.body.apply_impulse() }` reports
+          “this value is Body? and may be null”. Narrowing only covers
+          constants, parameters and `for` variables (see “Null safety” in
+          `starscript.md`), so fields must be copied into a `const` first.
+          The owner wants a checked field (and a checked `var`) to count
+          as not `null` inside the check. To design: when it stays safe
+          (a call or an assignment between the check and the use could
+          set it back to `null`). Compiled and interpreted, with a
+          conformance program.
+  - To add:
+    - [ ] A postfix `!` in StarScript (`self.body!.apply_impulse()`), as in
+          TypeScript, telling the compiler a value is not `null`. It
+          reverses the rule “there is no trust me operator”, so it needs a
+          decision: what happens when it is `null` while playing (a
+          runtime error, the same compiled and interpreted).
+    - [ ] `Vec2` and `Vec3` as StarScript types (fields, operators,
+          methods such as length and normalized), compiled and
+          interpreted.
+    - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
+          which plans cascades and distances on top of them).
+    - [ ] A ready-made 3D movement script with physics (part of 16b's
+          `Player3D`, together with 16a).
+    - [ ] A ready-made 2D movement script with physics (part of 16b's
+          `Player2D`, together with 16a).
+    - [ ] Textures on 3D objects, chosen in the editor, with import
+          options such as compression (study how Unity's texture import
+          settings work first; overlaps 17f). Materials already read a
+          base color texture (9b) and glTF models bring theirs.
+    - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
+          in the editor at a chosen aspect, and how the game adapts to
+          other screens.
+    - [ ] Moving objects in local space in the editor's scene view (the
+          move/rotate handles along the node's own axes), as in Unity.
+    - [ ] 3D camera profiles: isometric, dimetric, trimetric, cavalier,
+          military (planometric) and others, as presets of a `Camera3D`.
 - [ ] **Future — Consoles** (PlayStation, Xbox).
