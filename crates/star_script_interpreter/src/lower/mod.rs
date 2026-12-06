@@ -12,8 +12,8 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{ClassDecl, Expr, MemberKind, MethodDecl, SourceFile, VariableKind};
 use star_script::semantic::{
-    Analysis, ClassId, ClassInfo, ClassOrigin, EQUALS_METHOD, Execution, MemberRef, MethodInfo,
-    TO_STRING_METHOD, Type,
+    Analysis, COPY_METHOD, ClassId, ClassInfo, ClassOrigin, EQUALS_METHOD, Execution, MemberRef,
+    MethodInfo, TO_STRING_METHOD, Type,
 };
 
 use crate::error::{LowerError, LowerErrorKind};
@@ -100,6 +100,8 @@ enum Pending<'a> {
     /// The `to_string()` a class without a base gets unless it writes its
     /// own.
     DefaultText,
+    /// The `copy()` a class without a base gets unless it writes its own.
+    DefaultCopy,
 }
 
 /// A class of the program, before its constructor is lowered.
@@ -138,10 +140,10 @@ pub(crate) fn program(syntax: &SourceFile, analysis: &Analysis) -> Result<Code, 
                 // `equals` and `to_string()` are the methods every class has.
                 overridable.push((index, function));
                 tables.functions.insert(Member::Method(id, index), function);
-                pending.push(if method.name == EQUALS_METHOD {
-                    Pending::DefaultEquals
-                } else {
-                    Pending::DefaultText
+                pending.push(match method.name.as_str() {
+                    EQUALS_METHOD => Pending::DefaultEquals,
+                    COPY_METHOD => Pending::DefaultCopy,
+                    _ => Pending::DefaultText,
                 });
                 continue;
             }
@@ -620,12 +622,19 @@ fn function(
             })
         }
         Pending::DefaultEquals => Ok(default_equals()),
-        Pending::DefaultText => Ok(Function {
-            slots: 1,
-            body: vec![Statement::Return(Some(Expression::DefaultText(Box::new(
-                Expression::Local(0),
-            ))))],
-        }),
+        Pending::DefaultText => Ok(of_receiver(Expression::DefaultText)),
+        Pending::DefaultCopy => Ok(of_receiver(Expression::DefaultCopy)),
+    }
+}
+
+/// A method without parameters that gives `make(self)`: the receiver is
+/// its only local.
+fn of_receiver(make: fn(Box<Expression>) -> Expression) -> Function {
+    Function {
+        slots: 1,
+        body: vec![Statement::Return(Some(make(Box::new(Expression::Local(
+            0,
+        )))))],
     }
 }
 

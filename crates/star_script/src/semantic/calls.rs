@@ -3,6 +3,7 @@
 use super::checker::{Checker, ContextKind, NameTarget};
 use super::expressions::{Receiver, wrap_null_safe};
 use super::natives::{INPUT_CLASS, builtin_method, is_debug_print, is_printable};
+use super::object_methods::copied_class;
 use super::{
     ClassId, ClassOrigin, Execution, MemberRef, MethodInfo, Resolution, SemanticErrorKind, Type,
 };
@@ -54,7 +55,9 @@ impl Checker<'_> {
                 if !method.is_static && !self.require_self(callee.span) {
                     return self.unchecked_call(callee, arguments);
                 }
-                self.method_call(callee, found.class, index, &method, false, arguments, span)
+                let result =
+                    self.method_call(callee, found.class, index, &method, false, arguments, span);
+                self.copy_of_receiver(self.context.class, &method, false, result)
             }
             NameTarget::Class(class) => self.construct(callee, class, arguments, span),
             NameTarget::Local(..) => {
@@ -130,7 +133,7 @@ impl Checker<'_> {
             let kind = SemanticErrorKind::StaticThroughObject(name.text.clone());
             self.error(kind, name.span);
         }
-        self.method_call(
+        let result = self.method_call(
             callee,
             found.class,
             index,
@@ -138,7 +141,23 @@ impl Checker<'_> {
             null_safe,
             arguments,
             span,
-        )
+        );
+        self.copy_of_receiver(class, &method, null_safe, result)
+    }
+
+    /// The type of a call of `method` on an object of `receiver`: that of
+    /// `method`, except `copy()`, which gives an object of the receiver's
+    /// class (decision 92).
+    fn copy_of_receiver(
+        &self,
+        receiver: ClassId,
+        method: &MethodInfo,
+        null_safe: bool,
+        result: Type,
+    ) -> Type {
+        copied_class(&self.analysis.classes, receiver, method).map_or(result, |class| {
+            wrap_null_safe(Type::Class(class), null_safe)
+        })
     }
 
     fn call_static(

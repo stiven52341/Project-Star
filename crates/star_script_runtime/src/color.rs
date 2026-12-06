@@ -16,6 +16,13 @@ pub struct ColorFields {
 }
 
 impl ColorFields {
+    /// `copy()`: a new color with the same channels now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        let [r, g, b, a] = self.channels();
+        Self::new(r, g, b, a)
+    }
+
     /// `to_string()`: `Color(r: 1.0, g: 0.5, b: 0.0, a: 1.0)`.
     #[must_use]
     pub fn to_text(&self) -> String {

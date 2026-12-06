@@ -24,7 +24,7 @@ use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 use star_script_runtime::{Field, List};
 use star_script_runtime::{animations, machines, tracks};
 
-use super::{object_of, vectors};
+use super::object_of;
 use crate::error::RunError;
 use crate::host::{
     BodyObject, CameraRef, ClassParts, GameObject, Interpreted, NodeObject, NodeParts, Tags,
@@ -32,7 +32,7 @@ use crate::host::{
 use crate::play;
 use crate::tree::{
     BodyMethod, BodyShape, ClassRef, EngineClass, EngineField, EngineMethod, FieldRef, NodeMethod,
-    SoundMethod, TweenGoal, VectorMethod,
+    SoundMethod, TweenGoal,
 };
 use crate::value::{Object, Value};
 
@@ -512,7 +512,6 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
         (EngineMethod::Body(method), [Value::Body(body), arguments @ ..]) => {
             body_method(method, &body.engine, arguments)?
         }
-        (EngineMethod::Vector(method), [vector]) => vector_method(method, vector)?,
         (EngineMethod::Equals, [object, other]) => Value::Bool(object.star_eq(other)?),
         (EngineMethod::LoadSound, [path]) => {
             SoundFields::load(text(path)?).map_or(Value::Null, |fields| {
@@ -584,15 +583,6 @@ fn body_method(
         (BodyMethod::JustTouched, []) => contacts(Contact::JustTouched),
         (BodyMethod::JustSeparated, []) => contacts(Contact::JustSeparated),
         _ => return Err(RunError::Internal("method of `Body` with other arguments")),
-    })
-}
-
-/// Runs the method of `Vec2` or `Vec3` `method` on `vector`.
-fn vector_method(method: VectorMethod, vector: &Value) -> Result<Value, RunError> {
-    Ok(match (method, vector) {
-        (VectorMethod::Copy, Value::Vec2(vector)) => vectors::vec2(vector.engine.copy()),
-        (VectorMethod::Copy, Value::Vec3(vector)) => vectors::vec3(vector.engine.copy()),
-        _ => return Err(RunError::Internal("method of vectors on another value")),
     })
 }
 

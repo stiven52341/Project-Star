@@ -1877,3 +1877,36 @@ fn to_string_is_written_as_every_class_has_it() {
         ]
     );
 }
+
+#[test]
+fn copies_are_of_the_receiver_s_class() {
+    let source = "class Item {}\n\
+                  class Weapon extends Item { var damage = 1 }\n\
+                  class Main { static func main() {\n\
+                  const weapon: Weapon = Weapon().copy()\n\
+                  const maybe: Weapon? = null\n\
+                  const other: Weapon? = maybe?.copy()\n\
+                  const red: Color = Color(1.0, 0.0, 0.0, 1.0).copy()\n\
+                  } }";
+
+    assert_valid(source);
+}
+
+#[test]
+fn copy_is_written_as_every_class_has_it_and_games_have_none() {
+    let source = "class A { func copy() -> A { return A() } }\n\
+                  class B { override func copy() -> int { return 1 } }\n\
+                  class G extends Game { func twin() { copy() } }";
+
+    assert_eq!(
+        errors(source),
+        [
+            Kind::ImplicitMethodWithoutOverride("copy".to_owned()),
+            Kind::ImplicitMethodMismatch {
+                name: "copy".to_owned(),
+                form: "func copy() -> B".to_owned(),
+            },
+            Kind::UnknownName("copy".to_owned()),
+        ]
+    );
+}

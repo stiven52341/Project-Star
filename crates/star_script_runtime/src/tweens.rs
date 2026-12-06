@@ -38,6 +38,16 @@ pub struct TweenOptionsFields {
 }
 
 impl TweenOptionsFields {
+    /// `copy()`: new options with the same values now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            delay: Field::new(self.delay.get()),
+            back: Field::new(self.back.get()),
+            repeats: Field::new(self.repeats.get()),
+        }
+    }
+
     /// `to_string()`: `TweenOptions(delay: 0.0, back: false, repeats: 1)`.
     #[must_use]
     pub fn to_text(&self) -> String {

@@ -1,0 +1,9 @@
+sword 3 copy 5
+2 false
+Weapon(name: "copy", tags: ["sharp", "shared"], owner: null, damage: 5)
+Weapon(name: "sword", tags: ["sharp", "shared"], owner: null, damage: 3)
+2 3
+Color(r: 1.0, g: 0.0, b: 0.0, a: 1.0) Color(r: 1.0, g: 0.5, b: 0.0, a: 1.0)
+1.0
+Body(kind: "dynamic", shape: "circle") 0.5 0.25
+true

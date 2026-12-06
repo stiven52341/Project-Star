@@ -1,6 +1,7 @@
 //! Running: walks the interpreter's tree with values.
 
 mod builtins;
+mod copies;
 mod coroutines;
 mod engine;
 mod numbers;
@@ -237,8 +238,12 @@ impl Machine {
         {
             return self.call(function, arguments);
         }
-        if let (EngineMethod::ToText, [object]) = (method, arguments.as_slice()) {
-            return Ok(Value::String(Arc::from(self.default_text(object)?)));
+        match (method, arguments.as_slice()) {
+            (EngineMethod::ToText, [object]) => {
+                return Ok(Value::String(Arc::from(self.default_text(object)?)));
+            }
+            (EngineMethod::Copy, [object]) => return Self::default_copy(object),
+            _ => {}
         }
         engine::call(method, &arguments)
     }
@@ -611,9 +616,9 @@ impl Machine {
             Expression::Negate(value) => numbers::negate(&self.evaluate(value, frame)?)?,
             Expression::Not(value) => Value::Bool(!self.condition(value, frame)?),
             Expression::NotNull(value) => not_null(self.evaluate(value, frame)?)?,
-            Expression::DefaultText(object) => Value::String(Arc::from(
-                self.default_text(&self.evaluate(object, frame)?)?,
-            )),
+            Expression::DefaultCopy(_)
+            | Expression::CopyOfClass { .. }
+            | Expression::DefaultText(_) => self.object_method(expression, frame)?,
             Expression::Rechecked(check) => self.recheck(check, frame)?,
             Expression::Arithmetic {
                 operator,
@@ -773,6 +778,21 @@ impl Machine {
             }
         }
         Ok(false)
+    }
+
+    /// The parts of the methods every class has (decision 92): the
+    /// default `copy()` and `to_string()`, and the check of a copy's class.
+    fn object_method(&self, expression: &Expression, frame: &Frame) -> Result<Value, RunError> {
+        match expression {
+            Expression::DefaultCopy(object) => Self::default_copy(&self.evaluate(object, frame)?),
+            Expression::CopyOfClass { copy, class, name } => {
+                self.copy_of_class(self.evaluate(copy, frame)?, *class, name)
+            }
+            Expression::DefaultText(object) => Ok(Value::String(Arc::from(
+                self.default_text(&self.evaluate(object, frame)?)?,
+            ))),
+            _ => Err(RunError::Internal("not a method every class has")),
+        }
     }
 
     /// `left == right`, or whether they are the same object if

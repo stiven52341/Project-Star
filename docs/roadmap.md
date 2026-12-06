@@ -1730,6 +1730,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               copy is out of the tree, with copies of its children (to add
               with `add_child`); a `Body` copies its shape and settings,
               not its contacts; `Game` has no `copy()`.
+          - [x] E3a. The program's classes, `Color`, `Body`, `Sound`
+                and `TweenOptions` (conformance programs `copies` and
+                `copy_fault`); `x.copy()` is of the class of `x`.
+          - [ ] E3b. Nodes: out of the tree, with copies of their
+                children, and of their body.
       - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
             `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
             `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants

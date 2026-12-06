@@ -52,6 +52,8 @@ fn mark(expression: &mut Expression) -> bool {
         | Expression::Not(value)
         | Expression::NotNull(value)
         | Expression::DefaultText(value)
+        | Expression::DefaultCopy(value)
+        | Expression::CopyOfClass { copy: value, .. }
         | Expression::Print(value)
         | Expression::IsInstance { value, .. }
         | Expression::Downcast { value, .. }

@@ -187,6 +187,19 @@ pub struct SoundFields {
 }
 
 impl SoundFields {
+    /// `copy()`: the same sound with the same settings now, without the
+    /// playings this one started (stopping one does not stop the other's).
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            volume: Field::new(self.volume.get()),
+            looping: Field::new(self.looping.get()),
+            group: Field::new(self.group.get()),
+            sound: self.sound,
+            voices: RefCell::new(Vec::new()),
+        }
+    }
+
     /// `to_string()`: `Sound(volume: 1.0, looping: false, group: "")`.
     #[must_use]
     pub fn to_text(&self) -> String {

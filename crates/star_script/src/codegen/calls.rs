@@ -9,8 +9,8 @@ use super::{Result, internal};
 use crate::Span;
 use crate::ast::{Expr, ExprKind, Literal};
 use crate::semantic::{
-    BuiltinMethod, ClassId, ClassOrigin, INPUT_CLASS, ParameterInfo, Resolution, Type,
-    is_debug_print,
+    BuiltinMethod, ClassId, ClassOrigin, INPUT_CLASS, MethodInfo, ParameterInfo, Resolution, Type,
+    copied_class, is_debug_print,
 };
 
 impl Body<'_> {
@@ -115,7 +115,8 @@ impl Body<'_> {
                 .context
                 .class_path(self.introducing_class(class, &method.name));
             let arguments = with_receiver(receiver.to_owned(), &arguments);
-            Ok(format!("{owner}::Object::{name}({arguments})"))
+            let code = format!("{owner}::Object::{name}({arguments})");
+            Ok(self.copy_of_receiver(code, receiver_type, method))
         };
         match &callee.kind {
             ExprKind::Name(_) => call(&self_reference(), &Type::Class(self.class)),
@@ -148,6 +149,24 @@ impl Body<'_> {
             }
             _ => Err(internal("method called through an expression", callee.span)),
         }
+    }
+
+    /// `code`, a call of `method` on an object of `receiver_type`, as what
+    /// it gives: a `copy()` gives an object of the receiver's class, which a
+    /// `copy()` a class wrote might not (decision 92).
+    fn copy_of_receiver(&self, code: String, receiver_type: &Type, method: &MethodInfo) -> String {
+        let classes = self.context.analysis.classes();
+        let Some(copied) = receiver_type
+            .class()
+            .and_then(|receiver| copied_class(classes, receiver, method))
+        else {
+            return code;
+        };
+        let copy = self.context.downcast(&code, &method.return_type, copied);
+        format!(
+            "{RUNTIME}::copy_of_class({copy}, {:?})",
+            classes.class(copied).name
+        )
     }
 
     /// A `parallel` function called from a coroutine: a task that runs it

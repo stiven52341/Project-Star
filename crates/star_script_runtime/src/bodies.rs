@@ -73,6 +73,30 @@ pub enum Contact {
 }
 
 impl<H: Host> BodyFields<H> {
+    /// `copy()`: a body with the same shape and settings now, at rest from
+    /// impulses and touching nothing: a body's contacts are its own.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        let copy = Self::new(self.kind.get(), &self.shape.get(), 0.0, [0.0; 3]);
+        copy.radius.set(self.radius.get());
+        copy.width.set(self.width.get());
+        copy.height.set(self.height.get());
+        copy.depth.set(self.depth.get());
+        copy.offset_x.set(self.offset_x.get());
+        copy.offset_y.set(self.offset_y.get());
+        copy.offset_z.set(self.offset_z.get());
+        copy.gravity_scale.set(self.gravity_scale.get());
+        copy.friction.set(self.friction.get());
+        copy.bounciness.set(self.bounciness.get());
+        copy.density.set(self.density.get());
+        copy.velocity_x.set(self.velocity_x.get());
+        copy.velocity_y.set(self.velocity_y.get());
+        copy.velocity_z.set(self.velocity_z.get());
+        copy.fixed_rotation.set(self.fixed_rotation.get());
+        copy.sensor.set(self.sensor.get());
+        copy
+    }
+
     /// `to_string()`: what kind of body it is and its shape,
     /// `Body(kind: "dynamic", shape: "circle")`.
     #[must_use]

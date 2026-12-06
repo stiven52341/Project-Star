@@ -485,6 +485,17 @@ class Player extends Node {
   `(1.0, 2.0)`; `Body(kind: "dynamic", shape: "circle")` (what identifies
   it); `Sound` and `TweenOptions` with their fields; a game with the
   public fields its classes of the program declare.
+- **`copy()`**: every class without a base also has `func copy() -> Class`,
+  overridable the same way. By default it gives a new object of the
+  object's own class whose fields have the same values: a **shallow**
+  copy, so objects and lists in its fields are shared (write `copy()` to
+  copy them too). `x.copy()` is of the class of `x`, without `as`:
+  `Weapon("sword").copy()` is a `Weapon`; if a `copy()` a class writes
+  gives an object of another class, a call that promised that class stops
+  the game with a runtime error. Engine objects: `Vec2`, `Vec3`, `Color`
+  and `TweenOptions` copy their values; a `Sound` its sound and settings,
+  not its playings; a `Body` its shape and settings, at rest and touching
+  nothing. Games have no `copy()`; nodes do not have it yet.
 - Integers **wrap around** on overflow (`2147483647 + 1` gives the minimum
   `int`), the same in debug and release builds. `as` between integer types
   keeps the lowest bits: `70000 as short` is `4464`.

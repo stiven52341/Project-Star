@@ -11,11 +11,11 @@ use super::{
 use crate::Span;
 use crate::ast::{ClassDecl, ConstructorDecl, Expr, MemberKind, MethodDecl, VariableKind};
 use crate::semantic::{
-    ANIMATOR_CLASS, BODY_CLASS, BONE_2D_CLASS, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, ClassId,
-    ClassOrigin, EQUALS_METHOD, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS,
-    MethodInfo, NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS, SOUND_PLAYER_CLASS,
-    SPRITE_CLASS, SceneClassError, TO_STRING_METHOD, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS,
-    VEC3_CLASS,
+    ANIMATOR_CLASS, BODY_CLASS, BONE_2D_CLASS, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS,
+    COPY_METHOD, ClassId, ClassOrigin, EQUALS_METHOD, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS,
+    MESH_CLASS, MODEL_CLASS, MethodInfo, NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS,
+    SOUND_PLAYER_CLASS, SPRITE_CLASS, SceneClassError, TO_STRING_METHOD, TWEEN_OPTIONS_CLASS, Type,
+    VEC2_CLASS, VEC3_CLASS,
 };
 
 /// The engine classes of nodes, which `Scene.load` creates itself.
@@ -438,6 +438,17 @@ fn default_to_string(out: &mut Writer) {
     out.close("}");
 }
 
+/// The `copy()` a class gets unless it writes its own: a shallow copy, of
+/// the object's own class.
+fn default_copy(out: &mut Writer) {
+    out.line(&format!(
+        "/// `func {COPY_METHOD}`: a new object of the same class whose fields have the same values."
+    ));
+    out.open(&format!("pub fn {COPY_METHOD}(this_: &Ref) -> Ref {{"));
+    out.line(&format!("Object::duplicate_({RC}::clone(this_))"));
+    out.close("}");
+}
+
 /// Whether objects of subclasses may run another version of `method`.
 const fn is_overridable(method: &MethodInfo) -> bool {
     !method.is_static && !method.is_private
@@ -505,6 +516,10 @@ impl Context<'_> {
                 self.virtual_signature(method, item.span())?
             ));
         }
+        if class.base.is_none() {
+            out.line("/// A shallow copy, of the object's own class: the default `copy()`.");
+            out.line(&format!("fn duplicate_(self: {RC}<Self>) -> Ref;"));
+        }
         out.close("}");
         Ok(())
     }
@@ -562,6 +577,13 @@ impl Context<'_> {
                 out.line("");
             }
             default_to_string(out);
+            first = false;
+        }
+        if self.has_default(item.id, COPY_METHOD) {
+            if !first {
+                out.line("");
+            }
+            default_copy(out);
         }
         out.close("}");
         Ok(())
@@ -804,6 +826,33 @@ impl Context<'_> {
         )
     }
 
+    /// `Instance { … }` with the values the fields of `self` have now.
+    fn duplicated_instance(self, class: ClassId) -> String {
+        let classes = self.analysis.classes();
+        let parts: Vec<String> = self
+            .hierarchy(class)
+            .iter()
+            .map(|ancestor| {
+                let member = self.member_name(*ancestor);
+                let fields: Vec<String> = classes
+                    .class(*ancestor)
+                    .fields
+                    .iter()
+                    .map(|field| {
+                        let field = ident(&field.name);
+                        format!("{field}: {RUNTIME}::Field::new(self.{member}.{field}.get())")
+                    })
+                    .collect();
+                format!(
+                    "{member}: {}::Fields {{ {} }}",
+                    self.class_path(*ancestor),
+                    fields.join(", ")
+                )
+            })
+            .collect();
+        format!("Instance {{ {} }}", parts.join(", "))
+    }
+
     /// `impl Ancestor::Object for Instance`: each method runs the version
     /// of the closest class that defines it.
     fn dispatch(self, out: &mut Writer, item: &ClassItem<'_>, ancestor: ClassId) -> Result<()> {
@@ -835,6 +884,14 @@ impl Context<'_> {
                 self.virtual_signature(method, item.span())?,
                 ident(&method.name),
                 arguments.join(", ")
+            ));
+        }
+        let root = classes.class(ancestor);
+        if root.base.is_none() && root.origin != ClassOrigin::Native {
+            out.line(&format!(
+                "fn duplicate_(self: {RC}<Self>) -> {}::Ref {{ {RC}::new({}) }}",
+                self.class_path(ancestor),
+                self.duplicated_instance(item.id)
             ));
         }
         out.close("}");

@@ -48,7 +48,8 @@ pub mod vectors;
 pub use describe::Describe;
 pub use equality::StarEq;
 pub use fault::{
-    RuntimeError, fault, not_null, proven, still_checked, try_not_null, try_still_checked,
+    RuntimeError, copy_of_class, fault, not_null, proven, still_checked, try_copy_of_class,
+    try_not_null, try_still_checked,
 };
 pub use field::Field;
 pub use list::{List, try_index};

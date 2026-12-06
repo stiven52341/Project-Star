@@ -5,8 +5,8 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
-    BuiltinMethod, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId, Resolution,
-    TO_STRING_METHOD, Type, VEC2_CLASS, VEC3_CLASS, is_debug_print,
+    BuiltinMethod, COPY_METHOD, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId,
+    MethodInfo, Resolution, TO_STRING_METHOD, Type, copied_class, is_debug_print,
 };
 
 use super::Member;
@@ -15,7 +15,7 @@ use crate::error::LowerError;
 use crate::tree::{
     self, Arithmetic, BodyMethod, BodyShape, ClassRef, Comparison, Coroutine, EngineCall,
     EngineMethod, Expression, MethodTarget, NodeMethod, NumberType, Recheck, SoundMethod,
-    TweenGoal, VectorMethod,
+    TweenGoal,
 };
 
 /// The engine class with the game's clock.
@@ -534,11 +534,38 @@ impl Body<'_> {
                 .ok_or_else(|| LowerError::internal("method without a place", callee.span))?;
             MethodTarget::Overridable(place)
         };
-        Ok(Expression::CallMethod {
+        let call = Expression::CallMethod {
             target,
             receiver: Box::new(receiver),
             arguments,
             null_safe,
+        };
+        self.copy_of_receiver(call, callee, method)
+    }
+
+    /// `call`, of `method` through `callee`, as what it gives: a `copy()`
+    /// gives an object of the receiver's class, which a `copy()` a class
+    /// wrote might not (decision 92).
+    fn copy_of_receiver(
+        &self,
+        call: Expression,
+        callee: &Expr,
+        method: &MethodInfo,
+    ) -> Result<Expression, LowerError> {
+        let receiver = match &callee.kind {
+            ExprKind::Name(_) => Some(self.class),
+            ExprKind::Member { object, .. } => self.type_of(object)?.non_null().class(),
+            _ => None,
+        };
+        let classes = self.analysis.classes();
+        let Some(copied) = receiver.and_then(|receiver| copied_class(classes, receiver, method))
+        else {
+            return Ok(call);
+        };
+        Ok(Expression::CopyOfClass {
+            copy: Box::new(call),
+            class: self.class_ref(copied, callee)?,
+            name: classes.class(copied).name.clone(),
         })
     }
 
@@ -715,6 +742,7 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
     Some(match (class, name) {
         (_, EQUALS_METHOD) => EngineMethod::Equals,
         (_, TO_STRING_METHOD) => EngineMethod::ToText,
+        (_, COPY_METHOD) => EngineMethod::Copy,
         (GAME_CLASS, "quit") => EngineMethod::Quit,
         (GAME_CLASS, "add_child") => EngineMethod::AddChild,
         (GAME_CLASS | NODE_CLASS, "start") => EngineMethod::Start,
@@ -731,7 +759,6 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
         (SOUND_CLASS, "play") => EngineMethod::Sound(SoundMethod::Play),
         (SOUND_CLASS, "stop") => EngineMethod::Sound(SoundMethod::Stop),
         (SOUND_CLASS, "is_playing") => EngineMethod::Sound(SoundMethod::IsPlaying),
-        (VEC2_CLASS | VEC3_CLASS, "copy") => EngineMethod::Vector(VectorMethod::Copy),
         _ => return None,
     })
 }

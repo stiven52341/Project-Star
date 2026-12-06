@@ -100,8 +100,19 @@ const ENGINE_ROOT_CLASSES: [&str; 8] = [
     VEC3_CLASS,
 ];
 
+/// The engine classes without a base whose objects can be copied (games
+/// cannot; nodes not yet).
+const COPIED_ENGINE_CLASSES: [&str; 6] = [
+    COLOR_CLASS,
+    BODY_CLASS,
+    SOUND_CLASS,
+    TWEEN_OPTIONS_CLASS,
+    VEC2_CLASS,
+    VEC3_CLASS,
+];
+
 /// The method of vectors that makes an independent one.
-pub(super) const COPY_METHOD: &str = "copy";
+pub const COPY_METHOD: &str = "copy";
 
 /// The method of vectors that writes their components.
 pub const TO_STRING_METHOD: &str = "to_string";
@@ -296,7 +307,19 @@ fn add_object_methods_to_engine_roots(classes: &mut ClassTable) {
         if !methods.iter().any(|method| method.name == TO_STRING_METHOD) {
             methods.push(to_string_method());
         }
+        if COPIED_ENGINE_CLASSES.contains(&name)
+            && !methods.iter().any(|method| method.name == COPY_METHOD)
+        {
+            methods.push(copy_method(id));
+        }
     }
+}
+
+/// `func copy() -> Root` of the root class `root`: a copy of the object,
+/// of its own class (decision 92).
+#[must_use]
+pub(super) fn copy_method(root: ClassId) -> MethodInfo {
+    native_method(COPY_METHOD, &[], Type::Class(root), false)
 }
 
 /// `func to_string() -> string`: how every object is written.

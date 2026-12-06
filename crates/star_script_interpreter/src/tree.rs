@@ -448,13 +448,13 @@ pub(crate) enum EngineMethod {
     LoadSound,
     /// A method of `Sound`, with the sound first.
     Sound(SoundMethod),
-    /// A method of `Vec2` or `Vec3`, with the vector first.
-    Vector(VectorMethod),
     /// `equals(other)` of an engine class, with the object first: the
     /// same components for vectors and colors, else the same object.
     Equals,
     /// `to_string()` of an engine class, with the object first.
     ToText,
+    /// `copy()` of an engine class, with the object first.
+    Copy,
     /// `Audio.volume()`.
     Volume,
     /// `Audio.set_volume(volume)`.
@@ -485,12 +485,6 @@ pub(crate) enum BodyMethod {
     Touching,
     JustTouched,
     JustSeparated,
-}
-
-/// A method of `Vec2` and `Vec3` that the runtime's fields of vectors run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VectorMethod {
-    Copy,
 }
 
 /// A method of `Sound` that the runtime's fields of sounds run.
@@ -770,6 +764,16 @@ pub(crate) enum Expression {
     /// An object's class and public fields: the `to_string()` a class gets
     /// unless it writes its own.
     DefaultText(Box<Expression>),
+    /// A new object of the class of an object, with the same values in its
+    /// fields: the `copy()` a class gets unless it writes its own.
+    DefaultCopy(Box<Expression>),
+    /// What a call of `copy()` through a subclass gave, which must be of
+    /// that class (named `name`): a runtime error if not.
+    CopyOfClass {
+        copy: Box<Expression>,
+        class: ClassRef,
+        name: String,
+    },
     /// `left && right`: the right side only runs if the left one holds.
     And(Box<Expression>, Box<Expression>),
     /// `left || right`: the right side only runs if the left one fails.

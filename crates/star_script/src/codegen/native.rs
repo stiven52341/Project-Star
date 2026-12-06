@@ -162,6 +162,7 @@ pub mod Color {
     /// What a color can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
     }
 
@@ -172,6 +173,11 @@ pub mod Color {
         /// `func equals`: whether `other` is the same channels.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             HasFields::fields(&**this_).channels() == HasFields::fields(&*other).channels()
+        }
+
+        /// `func copy`: an independent object with the same values now.
+        pub fn copy(this_: &Ref) -> Ref {
+            ::std::rc::Rc::new(Instance { Color: HasFields::fields(&**this_).copy() })
         }
 
         /// `func to_string`: how the object is written.
@@ -196,6 +202,7 @@ pub mod Color {
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
@@ -452,6 +459,7 @@ pub mod Body {
     /// What a body can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn apply_impulse(self: ::std::rc::Rc<Self>, x: f32, y: f32);
         fn apply_impulse_3d(self: ::std::rc::Rc<Self>, x: f32, y: f32, z: f32);
@@ -468,6 +476,11 @@ pub mod Body {
         /// `func equals`: whether `other` is the same body.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func copy`: an independent object with the same values now.
+        pub fn copy(this_: &Ref) -> Ref {
+            ::std::rc::Rc::new(Instance { Body: HasFields::fields(&**this_).copy() })
         }
 
         /// `func to_string`: how the object is written.
@@ -517,6 +530,7 @@ pub mod Body {
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn apply_impulse(self: ::std::rc::Rc<Self>, x: f32, y: f32) { Methods::apply_impulse(&(self as Ref), x, y) }
         fn apply_impulse_3d(self: ::std::rc::Rc<Self>, x: f32, y: f32, z: f32) { Methods::apply_impulse_3d(&(self as Ref), x, y, z) }
@@ -1070,6 +1084,7 @@ pub mod Sound {
     /// What a sound can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn play(self: ::std::rc::Rc<Self>);
         fn stop(self: ::std::rc::Rc<Self>);
@@ -1084,6 +1099,11 @@ pub mod Sound {
         /// `func equals`: whether `other` is the same sound.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func copy`: an independent object with the same values now.
+        pub fn copy(this_: &Ref) -> Ref {
+            ::std::rc::Rc::new(Instance { Sound: HasFields::fields(&**this_).copy() })
         }
 
         /// `func to_string`: how the object is written.
@@ -1123,6 +1143,7 @@ pub mod Sound {
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn play(self: ::std::rc::Rc<Self>) { Methods::play(&(self as Ref)) }
         fn stop(self: ::std::rc::Rc<Self>) { Methods::stop(&(self as Ref)) }
@@ -1164,6 +1185,7 @@ pub mod TweenOptions {
     /// What tween options can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
     }
 
@@ -1174,6 +1196,11 @@ pub mod TweenOptions {
         /// `func equals`: whether `other` is the same options.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func copy`: an independent object with the same values now.
+        pub fn copy(this_: &Ref) -> Ref {
+            ::std::rc::Rc::new(Instance { TweenOptions: HasFields::fields(&**this_).copy() })
         }
 
         /// `func to_string`: how the object is written.
@@ -1198,6 +1225,7 @@ pub mod TweenOptions {
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 

@@ -135,9 +135,36 @@ pub fn try_still_checked<T>(value: Option<T>, name: &str) -> Result<T, RuntimeEr
     })
 }
 
+/// What `copy()` of an object of `class` gave, seen as `class` (`Some` if
+/// it is one): a class may write its own `copy()`, which may give an object
+/// of another class.
+#[track_caller]
+pub fn copy_of_class<T>(copy: Option<T>, class: &str) -> T {
+    try_copy_of_class(copy, class).unwrap_or_else(|error| error.stop())
+}
+
+/// [`copy_of_class`] that returns its error instead of stopping the game.
+///
+/// # Errors
+///
+/// When the copy is not of `class` (`None`).
+pub fn try_copy_of_class<T>(copy: Option<T>, class: &str) -> Result<T, RuntimeError> {
+    copy.ok_or_else(|| {
+        RuntimeError::new(format!(
+            "`copy()` of a `{class}` gave an object that is not a `{class}`"
+        ))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[should_panic(expected = "`copy()` of a `Boss` gave an object that is not a `Boss`")]
+    fn copies_of_another_class_are_a_fault() {
+        copy_of_class::<i32>(None, "Boss");
+    }
 
     #[test]
     fn runtime_errors_read_as_faults() {
