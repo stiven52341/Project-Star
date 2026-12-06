@@ -1,6 +1,6 @@
 //! Expressions: each becomes a Rust expression that yields an owned value.
 
-use super::conversions::{NONE, RC, RUNTIME, SOME, number_type, read_variable};
+use super::conversions::{NONE, Proof, RC, RUNTIME, SOME, number_type, read_variable};
 use super::names::ident;
 use super::statements::Body;
 use super::{Result, internal};
@@ -104,26 +104,55 @@ impl Body<'_> {
         let span = expression.span;
         match self.context.resolution(expression)? {
             Resolution::Local(id) => self.local(id, name, self.context.type_of(expression)?, span),
-            Resolution::Field { class, index } => Ok(format!(
-                "{}.{}.get()",
-                self.own_fields(class),
-                self.field_name(class, index, span)?
-            )),
+            Resolution::Field { class, index } => {
+                let code = format!(
+                    "{}.{}.get()",
+                    self.own_fields(class),
+                    self.field_name(class, index, span)?
+                );
+                self.narrowed_field(code, expression, class, index)
+            }
             Resolution::Constant { class, index } => self.constant(class, index, span),
             _ => Err(internal("name that is not a value", span)),
         }
     }
 
+    /// Reads a field, narrowed to what analysis proved about it here.
+    fn narrowed_field(
+        &self,
+        code: String,
+        expression: &Expr,
+        class: ClassId,
+        index: usize,
+    ) -> Result<String> {
+        let span = expression.span;
+        let field = self
+            .context
+            .analysis
+            .classes()
+            .class(class)
+            .fields
+            .get(index)
+            .ok_or_else(|| internal("unknown field", span))?;
+        let known = self.context.type_of(expression)?;
+        let proof = Proof::Rechecked(&field.name);
+        self.context.narrow(code, &field.ty, known, proof, span)
+    }
+
     /// Reads a local, narrowed to what analysis proved about it here.
     fn local(&self, id: LocalId, name: &str, known: &Type, span: Span) -> Result<String> {
-        let declared = &self
+        let local = self
             .context
             .analysis
             .local(id)
-            .ok_or_else(|| internal("unknown local", span))?
-            .ty;
-        let code = read_variable(&ident(name), declared);
-        self.context.narrow(code, declared, known, span)
+            .ok_or_else(|| internal("unknown local", span))?;
+        let code = read_variable(&ident(name), &local.ty);
+        let proof = if local.is_mutable {
+            Proof::Rechecked(name)
+        } else {
+            Proof::Unchangeable
+        };
+        self.context.narrow(code, &local.ty, known, proof, span)
     }
 
     fn member(
@@ -149,10 +178,8 @@ impl Body<'_> {
         let field = self.field_name(class, index, span)?;
         let object_code = self.expression(object)?;
         if !null_safe {
-            return Ok(format!(
-                "{}.{field}.get()",
-                self.fields_of(class, &object_code)
-            ));
+            let code = format!("{}.{field}.get()", self.fields_of(class, &object_code));
+            return self.narrowed_field(code, expression, class, index);
         }
         let read = format!("{}.{field}.get()", self.fields_of(class, "value_"));
         let field_type = &self.context.analysis.classes().class(class).fields[index].ty;

@@ -287,16 +287,9 @@ compiler prevents it, unless the program says with `!` that a value is not
   - Checking it first; inside the `if`, the compiler knows it is not `null`:
 
     ```
-    const enemy = target
-    if enemy == null { return }
-    enemy.hit()          // valid: here enemy is an Enemy
+    if target == null { return }
+    target.hit()         // valid: here target is an Enemy
     ```
-- Narrowing works with `!= null`, `== null` followed by
-  `return`/`break`/`continue`, `&&`, `||`, `!` and `is`. It only applies to
-  what **cannot change**: local constants (`const`), parameters and `for`
-  variables. A `var` or a field could become `null` again between the check
-  and the use, so they are first copied into a `const`. The error message
-  explains it.
   - `target!.hit()`: `!` after a value says it is not `null` there, so
     `target!` is an `Enemy`. The compiler trusts it; if it is `null` while
     playing, the game stops with a runtime error (“a value marked with
@@ -305,6 +298,34 @@ compiler prevents it, unless the program says with `!` that a value is not
     where they fit. `!` binds like `.`: `a.b!.c()` is `(a.b)!.c()`, and
     `!a!` is `!(a!)`. On a value that is never `null` it is an error, as
     `?.` and `??` are (decision 89).
+- Narrowing works with `!= null`, `== null` followed by
+  `return`/`break`/`continue`, `&&`, `||`, `!` and `is`. It applies to
+  locals (`const`, `var`, parameters and `for` variables) and to fields of
+  `self` (`self.body` or `body`), not to fields of other objects
+  (`enemy.target`: copy it into a `const` and check that). Decision 90.
+- A check of a `var` or a field holds until something may change it:
+  - assigning it (`body = null`), even in a nested block; a loop forgets
+    the checks of what it assigns anywhere in its body, since its body
+    runs again after the assignment;
+  - for a field, an `await`, since other code runs while it waits.
+
+  Assigning a value does not narrow by itself: after `target = Enemy()`,
+  `target` is still an `Enemy?` until it is checked.
+- Calls do **not** undo a check, as in TypeScript:
+
+  ```
+  if self.body != null {
+      self.push()
+      self.body.apply_impulse(0.0, 10.0)   // valid
+  }
+  ```
+
+  If the call did set the field back to `null`, the read after it stops
+  the game with a runtime error (“`body` changed after it was checked, so
+  the check no longer holds”), compiled or interpreted: every read that
+  relies on a check of a `var` or a field checks it again.
+- After a check, `?.`, `??`, `== null` and `!` on what was checked are not
+  mistakes: they read it as declared.
 - Using `?.`, `??` or `== null` on something that is never `null` is an
   error: that code is unnecessary and usually hides a confusion.
 
@@ -441,7 +462,8 @@ class Player extends Node {
 - `float.to_string()` and `double.to_string()` always show a decimal:
   `2.0`, not `2`.
 - **Runtime errors**: reading outside a list (`list[5]` with two elements),
-  dividing an integer by zero, a `null` marked with `!`, or nesting more than 1000 calls (a function
+  dividing an integer by zero, a `null` marked with `!`, a checked field
+  changed by a call before it is read, or nesting more than 1000 calls (a function
   that calls itself without end; `async` methods and constructors are not
   counted) **stops the game** with a clear message (`StarScript runtime
   error: index 5 is out of range for a list of length 2`). They cannot be

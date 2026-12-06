@@ -78,14 +78,15 @@ impl Context<'_> {
         }
     }
 
-    /// A local of type `declared` read where analysis proved it has the
-    /// narrower type `known`: not `null` after `x != null`, or of a
+    /// A local or field of type `declared` read where analysis proved it
+    /// has the narrower type `known`: not `null` after `x != null`, or of a
     /// subclass after `x is Player`.
     pub(super) fn narrow(
         self,
         code: String,
         declared: &Type,
         known: &Type,
+        proof: Proof<'_>,
         span: Span,
     ) -> Result<String> {
         if declared == known {
@@ -94,7 +95,7 @@ impl Context<'_> {
         let mut code = code;
         let mut current = declared.clone();
         if current.is_nullable() && !known.is_nullable() {
-            code = format!("{RUNTIME}::proven({code})");
+            code = proof.unwrap(&code);
             current = current.non_null();
         }
         match (current.class(), known.class()) {
@@ -102,8 +103,7 @@ impl Context<'_> {
                 if self.analysis.classes().is_subclass(from, to) {
                     self.coerce(code, &current, known, span)
                 } else {
-                    let cast = self.downcast(&code, &current, to);
-                    Ok(format!("{RUNTIME}::proven({cast})"))
+                    Ok(proof.unwrap(&self.downcast(&code, &current, to)))
                 }
             }
             _ => Ok(code),
@@ -118,6 +118,28 @@ impl Context<'_> {
             format!("({code}).and_then(|value_| {cast}(value_))")
         } else {
             format!("{cast}({code})")
+        }
+    }
+}
+
+/// Why a narrowed read can trust its check, which decides what happens if
+/// the value is not what the check proved.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Proof<'name> {
+    /// A constant, parameter or loop variable: it cannot change, so only a
+    /// bug of the compiler could make it differ.
+    Unchangeable,
+    /// A `var` or a field, by name: a call may have changed it since its
+    /// check, which stops the game with a runtime error.
+    Rechecked(&'name str),
+}
+
+impl Proof<'_> {
+    /// `code`, an `Option`, as the value inside it.
+    fn unwrap(self, code: &str) -> String {
+        match self {
+            Self::Unchangeable => format!("{RUNTIME}::proven({code})"),
+            Self::Rechecked(name) => format!("{RUNTIME}::still_checked({code}, {name:?})"),
         }
     }
 }

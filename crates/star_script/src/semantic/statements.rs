@@ -1,7 +1,9 @@
 //! Statements inside methods and constructors.
 
+use super::changes::Changes;
 use super::checker::{Checker, ContextKind, FreeCall, NameTarget};
-use super::{FoundMember, LocalId, MemberRef, Resolution, SemanticErrorKind, Type, flow};
+use super::narrowing::Fact;
+use super::{FoundMember, MemberRef, Resolution, SemanticErrorKind, Type, flow};
 use crate::Span;
 use crate::ast::{
     AssignOperator, BinaryOperator, Block, ElseBranch, Expr, ExprKind, IfStatement, Name,
@@ -10,7 +12,7 @@ use crate::ast::{
 
 impl Checker<'_> {
     /// Checks a block in a new scope that starts with `narrowed` knowledge.
-    pub(super) fn block(&mut self, block: &Block, narrowed: Vec<(LocalId, Type)>) {
+    pub(super) fn block(&mut self, block: &Block, narrowed: Vec<Fact>) {
         self.push_scope(narrowed);
         for statement in &block.statements {
             self.statement(statement);
@@ -39,8 +41,9 @@ impl Checker<'_> {
             }
             StatementKind::If(if_statement) => self.if_statement(if_statement),
             StatementKind::While { condition, body } => {
+                self.forget_changes(&Changes::of_loop(Some(condition), body));
                 self.condition(condition);
-                let narrowed = self.facts(condition, true);
+                let narrowed = self.condition_facts(condition, true);
                 self.loop_body(body, narrowed);
             }
             StatementKind::For {
@@ -89,8 +92,8 @@ impl Checker<'_> {
     /// always leaves: after `if x == null { return }`, `x` is not `null`.
     fn if_statement(&mut self, if_statement: &IfStatement) {
         self.condition(&if_statement.condition);
-        let when_true = self.facts(&if_statement.condition, true);
-        let when_false = self.facts(&if_statement.condition, false);
+        let when_true = self.condition_facts(&if_statement.condition, true);
+        let when_false = self.condition_facts(&if_statement.condition, false);
         self.block(&if_statement.then_block, when_true.clone());
         match &if_statement.else_branch {
             Some(ElseBranch::Block(block)) => self.block(block, when_false.clone()),
@@ -104,11 +107,15 @@ impl Checker<'_> {
             .else_branch
             .as_ref()
             .is_some_and(flow::branch_exits);
-        if then_exits && !else_exits {
-            self.narrow(when_false);
+        let after = if then_exits && !else_exits {
+            when_false
         } else if else_exits && !then_exits {
-            self.narrow(when_true);
-        }
+            when_true
+        } else {
+            return;
+        };
+        let after = self.settled(after, &Changes::of_if(if_statement));
+        self.narrow(after);
     }
 
     fn condition(&mut self, condition: &Expr) {
@@ -116,7 +123,14 @@ impl Checker<'_> {
         self.require_assignable(&found, &Type::Bool, condition.span);
     }
 
-    fn loop_body(&mut self, body: &Block, narrowed: Vec<(LocalId, Type)>) {
+    /// What `condition` proves when it is `when`, unless it waits after
+    /// checking a field (`self.body != null && await ready()`).
+    fn condition_facts(&self, condition: &Expr, when: bool) -> Vec<Fact> {
+        let facts = self.facts(condition, when);
+        self.settled(facts, &Changes::of_expression(condition))
+    }
+
+    fn loop_body(&mut self, body: &Block, narrowed: Vec<Fact>) {
         self.context.loop_depth += 1;
         self.block(body, narrowed);
         self.context.loop_depth -= 1;
@@ -124,6 +138,7 @@ impl Checker<'_> {
 
     fn for_statement(&mut self, variable: &Name, iterable: &Expr, body: &Block) {
         let element = self.iterable_element(iterable);
+        self.forget_changes(&Changes::of_loop(None, body));
         self.push_scope(Vec::new());
         self.declare_local(variable, element, false);
         self.loop_body(body, Vec::new());
@@ -212,6 +227,7 @@ impl Checker<'_> {
             return;
         };
         let found = self.expression(value, Some(&target_type));
+        self.reassigned(target);
         if operator == AssignOperator::Assign {
             self.require_assignable(&found, &target_type, value.span);
             return;
@@ -230,6 +246,13 @@ impl Checker<'_> {
                 right: self.type_name(&found),
             };
             self.error(kind, span);
+        }
+    }
+
+    /// After assigning `target`, its checks no longer hold.
+    fn reassigned(&mut self, target: &Expr) {
+        if let Some(place) = self.place_of(target) {
+            self.forget(|known| *known != place);
         }
     }
 

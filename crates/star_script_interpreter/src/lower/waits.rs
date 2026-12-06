@@ -55,6 +55,7 @@ fn mark(expression: &mut Expression) -> bool {
         | Expression::IsInstance { value, .. }
         | Expression::Downcast { value, .. }
         | Expression::Field { object: value, .. } => mark(value),
+        Expression::Rechecked(check) => mark(&mut check.value),
         Expression::Arithmetic { left, right, .. }
         | Expression::Compare { left, right, .. }
         | Expression::Equal(left, right)

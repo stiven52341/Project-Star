@@ -43,7 +43,9 @@ pub mod tracks;
 pub mod tweens;
 
 pub use equality::StarEq;
-pub use fault::{RuntimeError, fault, not_null, proven, try_not_null};
+pub use fault::{
+    RuntimeError, fault, not_null, proven, still_checked, try_not_null, try_still_checked,
+};
 pub use field::Field;
 pub use list::{List, try_index};
 pub use operations::{

@@ -456,6 +456,9 @@ impl Machine {
                 Expression::Negate(value) => numbers::negate(&self.value(value, frame).await?)?,
                 Expression::Not(value) => Value::Bool(!self.condition_waiting(value, frame).await?),
                 Expression::NotNull(value) => not_null(self.value(value, frame).await?)?,
+                Expression::Rechecked(check) => {
+                    self.still_holds(check, self.value(&check.value, frame).await?)?
+                }
                 Expression::Arithmetic {
                     operator,
                     left,

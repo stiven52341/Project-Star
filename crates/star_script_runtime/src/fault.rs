@@ -114,6 +114,27 @@ pub fn try_not_null<T>(value: Option<T>) -> Result<T, RuntimeError> {
     value.ok_or_else(|| RuntimeError::new("a value marked with `!` is `null`"))
 }
 
+/// A field or `var` read where a check (`!= null`, `is`) proved what it
+/// is: the value, if it still is that (`Some`). A call between the check and
+/// the read may have changed it; the game cannot go on as if it had not.
+#[track_caller]
+pub fn still_checked<T>(value: Option<T>, name: &str) -> T {
+    try_still_checked(value, name).unwrap_or_else(|error| error.stop())
+}
+
+/// [`still_checked`] that returns its error instead of stopping the game.
+///
+/// # Errors
+///
+/// When `value` is no longer what the check proved (`None`).
+pub fn try_still_checked<T>(value: Option<T>, name: &str) -> Result<T, RuntimeError> {
+    value.ok_or_else(|| {
+        RuntimeError::new(format!(
+            "`{name}` changed after it was checked, so the check no longer holds"
+        ))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,6 +173,17 @@ mod tests {
     #[should_panic(expected = "StarScript runtime error: a value marked with `!` is `null`")]
     fn not_null_of_null_is_a_fault() {
         not_null::<i32>(None);
+    }
+
+    #[test]
+    fn checked_values_that_did_not_change_are_returned() {
+        assert_eq!(still_checked(Some(4), "lives"), 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "`body` changed after it was checked, so the check no longer holds")]
+    fn checked_values_that_changed_are_a_fault() {
+        still_checked::<i32>(None, "body");
     }
 
     #[test]

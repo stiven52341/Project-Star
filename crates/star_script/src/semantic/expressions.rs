@@ -1,7 +1,7 @@
 //! Expressions: their types, and what names and members refer to.
 
 use super::checker::{Checker, ContextKind, FreeCall, NameTarget};
-use super::narrowing::is_null;
+use super::narrowing::{Place, is_null};
 use super::natives::builtin_method;
 use super::{ClassId, FoundMember, MemberRef, MethodInfo, Resolution, SemanticErrorKind, Type};
 use crate::Span;
@@ -88,6 +88,8 @@ impl Checker<'_> {
             awaited: true,
         });
         let ty = self.expression(value, None);
+        // Other code runs while this waits, and it may change any field.
+        self.forget_fields();
         if !self.is_awaitable_call(value) {
             self.error(SemanticErrorKind::AwaitWithoutAsyncCall, value.span);
             return Type::Error;
@@ -136,7 +138,7 @@ impl Checker<'_> {
                         if !self.require_self(span) {
                             return (Type::Error, None);
                         }
-                        self.field_value(found.class, index)
+                        self.field_of_self(found.class, index)
                     }
                     MemberRef::Constant(index) => self.constant_value(found.class, index, span),
                     MemberRef::Method(_) => {
@@ -169,6 +171,12 @@ impl Checker<'_> {
                     return (Type::Error, None);
                 };
                 let (ty, resolution) = self.instance_member(&receiver, name);
+                if !null_safe
+                    && matches!(object.kind, ExprKind::SelfValue)
+                    && let Some(Resolution::Field { class, index }) = resolution
+                {
+                    return self.field_of_self(class, index);
+                }
                 (wrap_null_safe(ty, null_safe), resolution)
             }
         }
@@ -246,6 +254,13 @@ impl Checker<'_> {
         (ty, Some(Resolution::Field { class, index }))
     }
 
+    /// A field read on `self`, narrowed to what a check proved about it.
+    fn field_of_self(&self, class: ClassId, index: usize) -> Checked {
+        let (declared, resolution) = self.field_value(class, index);
+        let known = self.narrowed_type(Place::Field { class, index });
+        (known.unwrap_or(declared), resolution)
+    }
+
     fn constant_value(&mut self, class: ClassId, index: usize, span: Span) -> Checked {
         let resolution = Some(Resolution::Constant { class, index });
         let Some(constant) = self.analysis.classes.class(class).constants.get(index) else {
@@ -304,6 +319,13 @@ impl Checker<'_> {
         if receiver.is_error() {
             return None;
         }
+        let declared;
+        let receiver = if null_safe {
+            declared = self.as_declared(object, receiver.clone());
+            &declared
+        } else {
+            receiver
+        };
         let name = self.type_name(receiver);
         match (receiver.is_nullable(), null_safe) {
             (true, false) => {
@@ -374,6 +396,7 @@ impl Checker<'_> {
     fn not_null(&mut self, value: &Expr, expected: Option<&Type>) -> Type {
         let expected = expected.cloned().map(Type::nullable);
         let found = self.expression(value, expected.as_ref());
+        let found = self.as_declared(value, found);
         match found {
             Type::Error => Type::Error,
             Type::Null => {
@@ -526,6 +549,7 @@ impl Checker<'_> {
     /// `value ?? fallback`: the type without `?`, unless the fallback may be `null` too.
     fn coalesce(&mut self, left: &Expr, right: &Expr) -> Type {
         let left_type = self.expression(left, None);
+        let left_type = self.as_declared(left, left_type);
         if left_type.is_error() {
             self.expression(right, None);
             return Type::Error;
@@ -558,6 +582,11 @@ impl Checker<'_> {
         if left_type.is_error() || right_type.is_error() {
             return Type::Bool;
         }
+        let (left_type, right_type) = match (is_null(left), is_null(right)) {
+            (false, true) => (self.as_declared(left, left_type), right_type),
+            (true, false) => (left_type, self.as_declared(right, right_type)),
+            _ => (left_type, right_type),
+        };
         let compared_with_null = match (is_null(left), is_null(right)) {
             (false, true) => Some((&left_type, left.span)),
             (true, false) => Some((&right_type, right.span)),

@@ -1,5 +1,6 @@
 //! State shared by every part of semantic analysis.
 
+use super::narrowing::{Fact, Place};
 use super::natives::basic_type;
 use super::{
     Analysis, ClassId, FoundMember, LocalId, LocalInfo, SemanticError, SemanticErrorKind, Type,
@@ -76,11 +77,12 @@ impl BodyContext {
     }
 }
 
-/// Locals declared in a block, and what is known about locals there.
+/// Locals declared in a block, and what is known about locals and fields
+/// there.
 #[derive(Default)]
 pub(super) struct Scope {
     locals: Vec<(String, LocalId)>,
-    narrowed: Vec<(LocalId, Type)>,
+    narrowed: Vec<Fact>,
 }
 
 /// Progress of an `init`: the object is complete when nothing is pending.
@@ -156,7 +158,7 @@ impl<'ast> Checker<'ast> {
 
     // --- Scopes and locals ---
 
-    pub(super) fn push_scope(&mut self, narrowed: Vec<(LocalId, Type)>) {
+    pub(super) fn push_scope(&mut self, narrowed: Vec<Fact>) {
         self.context.scopes.push(Scope {
             locals: Vec::new(),
             narrowed,
@@ -170,7 +172,7 @@ impl<'ast> Checker<'ast> {
     /// Runs `check` with extra knowledge, such as `x` not being `null`.
     pub(super) fn with_narrowing<T>(
         &mut self,
-        narrowed: Vec<(LocalId, Type)>,
+        narrowed: Vec<Fact>,
         check: impl FnOnce(&mut Self) -> T,
     ) -> T {
         self.push_scope(narrowed);
@@ -180,10 +182,39 @@ impl<'ast> Checker<'ast> {
     }
 
     /// Adds knowledge to the current scope, from here to its end.
-    pub(super) fn narrow(&mut self, narrowed: Vec<(LocalId, Type)>) {
+    pub(super) fn narrow(&mut self, narrowed: Vec<Fact>) {
         if let Some(scope) = self.context.scopes.last_mut() {
             scope.narrowed.extend(narrowed);
         }
+    }
+
+    /// Forgets, in every scope, what is known about the places that `keep`
+    /// rejects: from here on they have their declared type again.
+    pub(super) fn forget(&mut self, keep: impl Fn(&Place) -> bool) {
+        for scope in &mut self.context.scopes {
+            scope.narrowed.retain(|(place, _)| keep(place));
+        }
+    }
+
+    /// Every place something is known about here.
+    pub(super) fn known_places(&self) -> Vec<Place> {
+        self.context
+            .scopes
+            .iter()
+            .flat_map(|scope| scope.narrowed.iter().map(|(place, _)| *place))
+            .collect()
+    }
+
+    /// The narrowest type known for `place` here, if a check proved one.
+    pub(super) fn narrowed_type(&self, place: Place) -> Option<Type> {
+        self.context.scopes.iter().rev().find_map(|scope| {
+            scope
+                .narrowed
+                .iter()
+                .rev()
+                .find(|(known, _)| *known == place)
+                .map(|(_, ty)| ty.clone())
+        })
     }
 
     /// Declares a local in the current scope. A name still visible from an
@@ -220,15 +251,8 @@ impl<'ast> Checker<'ast> {
 
     /// The type of a local here: the narrowest known, else the declared one.
     fn local_type(&self, id: LocalId) -> Type {
-        let narrowed = self.context.scopes.iter().rev().find_map(|scope| {
-            scope
-                .narrowed
-                .iter()
-                .rev()
-                .find(|(local, _)| *local == id)
-                .map(|(_, ty)| ty.clone())
-        });
-        narrowed.unwrap_or_else(|| self.declared_type(id))
+        self.narrowed_type(Place::Local(id))
+            .unwrap_or_else(|| self.declared_type(id))
     }
 
     pub(super) fn declared_type(&self, id: LocalId) -> Type {

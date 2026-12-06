@@ -7,6 +7,7 @@
 
 mod analysis;
 mod calls;
+mod changes;
 mod checker;
 mod classes;
 mod declarations;

@@ -221,7 +221,7 @@ pub enum SemanticErrorKind {
     // --- Null safety ---
     /// `.` on a value that may be `null`.
     PossiblyNull(String),
-    /// `.` on a `var` that may be `null`; checking it does not help, since it could change.
+    /// `.` on a `var` that may be `null` here: unchecked, or assigned since.
     PossiblyNullVariable(String),
     /// `?.`, `??` or a `null` comparison on a value that can never be `null`.
     NeverNull(String),
@@ -453,7 +453,7 @@ impl fmt::Display for SemanticErrorKind {
             ),
             Self::PossiblyNullVariable(name) => write!(
                 formatter,
-                "`{name}` may be `null`; a `var` can change after being checked, so copy it into a `const` and check that, or use `?.`, `??` or `!`"
+                "`{name}` may be `null` here; check it with `!= null` after it was last assigned, or use `?.`, `??` or `!`"
             ),
             Self::NeverNull(found) => {
                 write!(formatter, "this value is `{found}`, so it is never `null`")

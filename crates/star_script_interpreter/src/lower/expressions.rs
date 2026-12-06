@@ -5,7 +5,7 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
-    BuiltinMethod, ClassId, ClassOrigin, Execution, Resolution, Type, is_debug_print,
+    BuiltinMethod, ClassId, ClassOrigin, Execution, LocalId, Resolution, Type, is_debug_print,
 };
 
 use super::Member;
@@ -13,7 +13,8 @@ use super::body::Body;
 use crate::error::LowerError;
 use crate::tree::{
     self, Arithmetic, BodyMethod, BodyShape, ClassRef, Comparison, Coroutine, EngineCall,
-    EngineMethod, Expression, MethodTarget, NodeMethod, NumberType, SoundMethod, TweenGoal,
+    EngineMethod, Expression, MethodTarget, NodeMethod, NumberType, Recheck, SoundMethod,
+    TweenGoal,
 };
 
 /// The engine class with the game's clock.
@@ -144,15 +145,16 @@ impl Body<'_> {
 
     fn name(&self, expression: &Expr) -> Result<Expression, LowerError> {
         match self.resolution(expression)? {
-            // Read where a check proved more about it (`!= null`, `is`),
-            // it is still the same value: values carry their class.
-            Some(Resolution::Local(local)) => Ok(Expression::Local(self.slot(local, expression)?)),
+            Some(Resolution::Local(local)) => self.local(local, expression),
             Some(Resolution::Constant { class, index }) => self.constant(class, index, expression),
-            Some(Resolution::Field { class, index }) => Ok(Expression::Field {
-                object: Box::new(self.self_value(expression)?),
-                field: self.field_ref(class, index, expression)?,
-                null_safe: false,
-            }),
+            Some(Resolution::Field { class, index }) => {
+                let read = Expression::Field {
+                    object: Box::new(self.self_value(expression)?),
+                    field: self.field_ref(class, index, expression)?,
+                    null_safe: false,
+                };
+                self.narrowed_field(read, class, index, expression)
+            }
             _ => Err(LowerError::internal(
                 "name that is not a value",
                 expression.span,
@@ -180,16 +182,82 @@ impl Body<'_> {
                     Box::new(constant),
                 ))
             }
-            Some(Resolution::Field { class, index }) => Ok(Expression::Field {
-                object: Box::new(self.expression(object)?),
-                field: self.field_ref(class, index, expression)?,
-                null_safe,
-            }),
+            Some(Resolution::Field { class, index }) => {
+                let read = Expression::Field {
+                    object: Box::new(self.expression(object)?),
+                    field: self.field_ref(class, index, expression)?,
+                    null_safe,
+                };
+                if null_safe {
+                    return Ok(read);
+                }
+                self.narrowed_field(read, class, index, expression)
+            }
             _ => Err(LowerError::internal(
                 "member that is not a value",
                 name.span,
             )),
         }
+    }
+
+    /// A local. Read where a check proved more about it (`!= null`, `is`),
+    /// it is still the same value, since values carry their class; a `var`
+    /// is checked again, as its check could only fail by a mistake.
+    fn local(&self, local: LocalId, expression: &Expr) -> Result<Expression, LowerError> {
+        let read = Expression::Local(self.slot(local, expression)?);
+        let info = self
+            .analysis
+            .local(local)
+            .ok_or_else(|| LowerError::internal("unknown local", expression.span))?;
+        if !info.is_mutable {
+            return Ok(read);
+        }
+        self.rechecked(read, &info.ty, &info.name, expression)
+    }
+
+    /// A field: read where a check proved more about it, it is checked
+    /// again, since a call may have changed it since.
+    fn narrowed_field(
+        &self,
+        read: Expression,
+        class: ClassId,
+        index: usize,
+        expression: &Expr,
+    ) -> Result<Expression, LowerError> {
+        let field = self
+            .analysis
+            .classes()
+            .class(class)
+            .fields
+            .get(index)
+            .ok_or_else(|| LowerError::internal("unknown field", expression.span))?;
+        self.rechecked(read, &field.ty, &field.name, expression)
+    }
+
+    /// `read`, of a place declared as `declared`, checked again where
+    /// analysis knows a narrower type.
+    fn rechecked(
+        &self,
+        read: Expression,
+        declared: &Type,
+        name: &str,
+        expression: &Expr,
+    ) -> Result<Expression, LowerError> {
+        let known = self.type_of(expression)?;
+        if known == declared {
+            return Ok(read);
+        }
+        let class = match known.class() {
+            Some(proven) if declared.non_null().class() != Some(proven) => {
+                Some(self.class_ref(proven, expression)?)
+            }
+            _ => None,
+        };
+        Ok(Expression::Rechecked(Box::new(Recheck {
+            value: read,
+            name: name.to_owned(),
+            class,
+        })))
     }
 
     /// The value of a constant: a call of the function that computes it.

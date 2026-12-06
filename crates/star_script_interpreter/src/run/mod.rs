@@ -14,14 +14,14 @@ use std::sync::Arc;
 
 use star_script::semantic::BuiltinMethod;
 use star_script_runtime::calls::CallGuard;
-use star_script_runtime::{try_index, try_not_null};
+use star_script_runtime::{try_index, try_not_null, try_still_checked};
 
 use crate::error::RunError;
 use crate::host::GameObject;
 use crate::tree::{
     Arithmetic, Class, ClassRef, Code, Constructor, ConstructorId, ConstructorRef, EngineCall,
     EngineClass, EngineMethod, Entry, Expression, FieldRef, Function, FunctionId, MethodTarget,
-    NodeMethod, Statement,
+    NodeMethod, Recheck, Statement,
 };
 use crate::value::{Elements, Object, Value, read, write};
 
@@ -606,6 +606,7 @@ impl Machine {
             Expression::Negate(value) => numbers::negate(&self.evaluate(value, frame)?)?,
             Expression::Not(value) => Value::Bool(!self.condition(value, frame)?),
             Expression::NotNull(value) => not_null(self.evaluate(value, frame)?)?,
+            Expression::Rechecked(check) => self.recheck(check, frame)?,
             Expression::Arithmetic {
                 operator,
                 left,
@@ -692,6 +693,21 @@ impl Machine {
                 return Err(RunError::Internal(WAIT_OUTSIDE_COROUTINE));
             }
         })
+    }
+
+    /// A narrowed read, a runtime error if it is no longer what its check
+    /// proved.
+    fn recheck(&self, check: &Recheck, frame: &Frame) -> Result<Value, RunError> {
+        self.still_holds(check, self.evaluate(&check.value, frame)?)
+    }
+
+    /// `value`, read by `check`, if it is still what the check proved.
+    fn still_holds(&self, check: &Recheck, value: Value) -> Result<Value, RunError> {
+        let holds = match check.class {
+            Some(class) => self.is_instance(&value, class),
+            None => !matches!(value, Value::Null),
+        };
+        Ok(try_still_checked(holds.then_some(value), &check.name)?)
     }
 
     /// `list[index]`: an element of a list, a runtime error outside it.

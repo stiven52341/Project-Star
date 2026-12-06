@@ -99,10 +99,116 @@ fn null_checks_narrow_parameters_and_constants() {
 }
 
 #[test]
-fn null_checks_do_not_narrow_variables_that_can_change() {
+fn null_checks_narrow_variables_until_they_are_assigned() {
+    assert_valid_body("var v = e\nif v != null { v.hit() }");
+    assert_valid_body("var v = e\nif v == null { return }\nv.hit()");
     assert_eq!(
-        body_errors("var v = e\nif v != null { v.hit() }"),
+        body_errors("var v = e\nif v != null { v = e\nv.hit() }"),
         [Kind::PossiblyNullVariable("v".into())]
+    );
+    assert_eq!(
+        body_errors("var v = e\nif v != null { if n > 0 { v = null } \nv.hit() }"),
+        [Kind::PossiblyNullVariable("v".into())]
+    );
+}
+
+#[test]
+fn assigning_does_not_narrow() {
+    assert_eq!(
+        body_errors("var v = e\nv = Enemy()\nv.hit()"),
+        [Kind::PossiblyNullVariable("v".into())]
+    );
+    assert_valid_body("var v = e\nv = Enemy()\nDebug.print((v?.health ?? 0).to_string())");
+}
+
+#[test]
+fn null_operations_after_a_check_are_not_mistakes() {
+    assert_valid_body(
+        "var v = e\nif v != null { v?.hit()\nv!.hit()\nconst h = v?.health ?? 0\nif v == null { } }",
+    );
+    assert_valid(&with_target(
+        "func f() { if target != null { self.target?.hit()\ntarget!.hit() } }",
+    ));
+}
+
+#[test]
+fn loops_forget_checks_of_what_they_assign() {
+    assert_eq!(
+        body_errors("var v = e\nif v != null { while n > 0 { v.hit()\nv = e } }"),
+        [Kind::PossiblyNullVariable("v".into())]
+    );
+    assert_eq!(
+        body_errors("var v = e\nif v != null { for i in 0..n { v.hit()\nv = e } }"),
+        [Kind::PossiblyNullVariable("v".into())]
+    );
+    assert_valid_body("var v = e\nwhile v != null { v.hit()\nv = e }");
+    assert_valid_body("var v = e\nif v != null { while n > 0 { v.hit() } }");
+}
+
+#[test]
+fn leaving_early_does_not_narrow_what_the_if_assigned() {
+    assert_eq!(
+        body_errors("var v = e\nif v != null { v = e } else { return }\nv.hit()"),
+        [Kind::PossiblyNullVariable("v".into())]
+    );
+}
+
+/// A class with a field that may be `null`, around `members`.
+fn with_target(members: &str) -> String {
+    format!(
+        "class Boss extends Enemy {{\n func roar() {{ }}\n}}\nclass T {{\n var target: Enemy? = null\n func reset() {{ target = null }}\n async func pause() {{ }}\n{members}\n}}"
+    )
+}
+
+#[test]
+fn null_checks_narrow_fields_of_self() {
+    assert_valid(&with_target(
+        "func f() { if self.target != null { self.target.hit()\ntarget.hit() } }",
+    ));
+    assert_valid(&with_target(
+        "func f() { if target == null { return }\nself.target.hit() }",
+    ));
+    assert_valid(&with_target(
+        "func f() { if self.target is Boss { self.target.roar() } }",
+    ));
+}
+
+#[test]
+fn calls_do_not_undo_a_check_of_a_field() {
+    assert_valid(&with_target(
+        "func f() { if target != null { self.reset()\ntarget.hit() } }",
+    ));
+}
+
+#[test]
+fn assignments_and_waits_undo_a_check_of_a_field() {
+    assert_eq!(
+        errors(&with_target(
+            "func f() { if target != null { self.target = null\ntarget.hit() } }"
+        )),
+        [Kind::PossiblyNull("Enemy?".into())]
+    );
+    assert_eq!(
+        errors(&with_target(
+            "async func f() { if target != null { await self.pause()\ntarget.hit() } }"
+        )),
+        [Kind::PossiblyNull("Enemy?".into())]
+    );
+    assert_eq!(
+        errors(&with_target(
+            "async func f() { if target != null && await self.ready() { target.hit() } }\nasync func ready() -> bool { return true }"
+        )),
+        [Kind::PossiblyNull("Enemy?".into())]
+    );
+}
+
+#[test]
+fn fields_of_other_objects_are_not_narrowed() {
+    assert_eq!(
+        errors(&with_target(
+            "func f(other: T) { if other.target != null { other.target.hit() } }"
+        )),
+        [Kind::PossiblyNull("Enemy?".into())]
     );
 }
 

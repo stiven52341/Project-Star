@@ -482,3 +482,17 @@ fn not_null_values_are_checked_while_running() {
     );
     assert!(code.contains("::star_script_runtime::not_null("), "{code}");
 }
+
+#[test]
+fn checked_fields_and_vars_are_checked_again_when_read() {
+    let code = rust(
+        "class Enemy {\n func hit() { }\n}\nclass Arena {\n var enemy: Enemy? = null\n func fight() {\n if enemy != null { enemy.hit() }\n var other: Enemy? = enemy\n if other != null { other.hit() }\n const last = enemy\n if last != null { last.hit() }\n }\n}",
+    );
+    assert!(
+        code.contains("::star_script_runtime::still_checked("),
+        "{code}"
+    );
+    assert!(code.contains(", \"enemy\")"), "{code}");
+    assert!(code.contains(", \"other\")"), "{code}");
+    assert!(code.contains("::star_script_runtime::proven("), "{code}");
+}

@@ -1685,7 +1685,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
 - [ ] **Owner's requests (2026-12-05)**, done one by one, each with a
       plan agreed with the owner first:
   - To fix:
-    - [ ] The `!= null` fix and `!`, in two parts (2026-12-05):
+    - [x] The `!= null` fix and `!`, in two parts (2026-12-05):
       - [x] a. A postfix `!` (`self.body!.apply_impulse()`), as in
             TypeScript: the value without its `null`; a `null` there stops
             the game with a runtime error, compiled
@@ -1693,14 +1693,15 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             conformance programs `null_assertions` and
             `null_assertion_fault`. On a value never `null` it is an error,
             as `?.` is. Decision 89.
-      - [ ] b. A checked field or `var` counts as not `null` inside the
-            check: `if self.body != null { self.body.apply_impulse() }`.
-            Narrowing covers only constants, parameters and `for`
-            variables today (see “Null safety” in `starscript.md`), so
-            fields must be copied into a `const` first. To agree with the
-            owner: what undoes the check (an assignment to it, a call that
-            could change it, an `await`), and what happens if it is `null`
-            all the same (the runtime error of `!`).
+      - [x] b. A checked field of `self` or `var` counts as not `null`
+            (or of the class after `is`) inside the check:
+            `if self.body != null { self.body.apply_impulse() }`. The
+            owner chose the TypeScript way: assigning it undoes the check
+            (loops forget what their body assigns), an `await` undoes
+            checks of fields, calls do not; a read after a call that did
+            change it is a runtime error, compiled and interpreted
+            (conformance programs `null_checks` and `null_check_fault`).
+            Decision 90.
   - To add:
     - [ ] `Vec2` and `Vec3` as StarScript types (fields, operators,
           methods such as length and normalized), compiled and

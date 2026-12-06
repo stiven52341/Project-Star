@@ -689,6 +689,18 @@ pub(crate) enum Statement {
     Waits(Box<Statement>),
 }
 
+/// A read of a field or `var` that a check (`!= null`, `is`) narrowed: a
+/// call since the check may have changed it, which is a runtime error.
+#[derive(Debug)]
+pub(crate) struct Recheck {
+    /// The read.
+    pub(crate) value: Expression,
+    /// The field or `var`, for the error.
+    pub(crate) name: String,
+    /// The class the check proved, after `is`; else it is only not `null`.
+    pub(crate) class: Option<ClassRef>,
+}
+
 /// A piece of code that produces a value.
 #[derive(Debug)]
 pub(crate) enum Expression {
@@ -708,6 +720,8 @@ pub(crate) enum Expression {
     Not(Box<Expression>),
     /// `value!`: the value, a runtime error if it is `null`.
     NotNull(Box<Expression>),
+    /// A field or `var` read where a check proved what it is.
+    Rechecked(Box<Recheck>),
     /// `left operator right` between numbers of one type, or `+` of texts.
     Arithmetic {
         operator: Arithmetic,
