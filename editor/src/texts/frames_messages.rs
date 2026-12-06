@@ -67,7 +67,7 @@ impl Texts {
                 format!("Click a slice to add it to the clip \"{clip}\".")
             }
             Language::Spanish => {
-                format!("Haz clic en un slice para añadirlo al clip «{clip}».")
+                format!("Haz clic en un corte para añadirlo al clip «{clip}».")
             }
         }
     }
@@ -75,14 +75,14 @@ impl Texts {
     pub(crate) const fn image_has_no_slices(&self) -> &'static str {
         self.pick(
             "The image has no slices yet: double-click it in the assets panel to cut them.",
-            "La imagen aún no tiene slices: haz doble clic en ella en el panel de assets para cortarlos.",
+            "La imagen aún no tiene cortes: haz doble clic en ella en el panel de assets para hacerlos.",
         )
     }
 
     pub(crate) fn image_slices_unreadable(&self, reason: &str) -> String {
         match self.language {
             Language::English => format!("Could not read the image's slices: {reason}"),
-            Language::Spanish => format!("No se pudieron leer los slices de la imagen: {reason}"),
+            Language::Spanish => format!("No se pudieron leer los cortes de la imagen: {reason}"),
         }
     }
 
@@ -96,7 +96,7 @@ impl Texts {
     }
 
     pub(crate) const fn clip_slices(&self) -> &'static str {
-        self.pick("Slices", "Slices")
+        self.pick("Slices", "Cortes")
     }
 
     pub(crate) const fn clip_kind_hint(&self) -> &'static str {

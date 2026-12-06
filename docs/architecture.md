@@ -1031,6 +1031,23 @@ and keep the tab from saving. The tab saves like the others (Save, Save
 all, closing with unsaved changes), and the scene's sprites that name a
 slice follow it once it is saved.
 
+The same tab **paints** the image's pixels (decision 88, part C), in its
+“Paint” mode (the tab, named after the image, switches between “Slices”
+and “Paint” above the canvas). The pixels are read the first time the
+mode is used (`slices_editor/painting.rs`); only PNG images are painted,
+as JPEG would lose quality each time it is written. Holding the primary
+button paints with the pencil (a color with alpha, chosen with egui's
+color button) or clears with the eraser, a square brush 1 to 16 pixels
+wide outlined under the pointer; each frame paints the line from the
+pixel of the last frame, so quick strokes have no gaps
+(`slices_editor/brush.rs`, Bresenham's line). The canvas's texture takes
+the new pixels at once, and “Grid…” and “Automatic…” cut them, saved or
+not. Save writes the image with `star_assets::encode_png` (as well as the
+slices, if they changed). The view of the scene watches the files of the
+images it made into textures (`workspace/viewport_assets.rs`, a
+`FileWatcher`) and gives their textures the new pixels when they change,
+painted in the editor or in another program.
+
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.
 A node's “Animator” part (`scene_editor/animator_rows.rs`) chooses its

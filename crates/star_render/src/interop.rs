@@ -145,6 +145,21 @@ impl OffscreenRenderer {
         self.scene.create_texture(image, filter)
     }
 
+    /// Changes the image of the texture `id`, after its file changed; what
+    /// uses it shows the new image from the next frame on.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Renderer::replace_texture`](crate::Renderer::replace_texture).
+    pub fn replace_texture(
+        &mut self,
+        id: TextureId,
+        image: &Image,
+        filter: TextureFilter,
+    ) -> EngineResult<()> {
+        self.scene.replace_texture(id, image, filter)
+    }
+
     /// Width and height in pixels of the texture `id`, if it is one of
     /// this renderer: what [`PixelRegion`](crate::PixelRegion)s are cut
     /// from.

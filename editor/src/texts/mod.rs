@@ -10,6 +10,7 @@ mod english;
 mod frames_messages;
 mod image_messages;
 mod messages;
+mod paint_messages;
 mod region_messages;
 mod scene_messages;
 mod script_messages;

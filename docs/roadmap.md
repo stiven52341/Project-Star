@@ -1662,8 +1662,15 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               image), and `star_assets::encode_png` (8 bits with alpha, so
               `decode_png` gives the same image back). The editor writes
               the file, as it writes its other files.
-        - [ ] C2. The editor: a painting mode, pencil and eraser, a color
-              with alpha, strokes without gaps, saved with Save.
+        - [x] C2. The editor: a painting mode, pencil and eraser, a color
+              with alpha, strokes without gaps, saved with Save. The
+              owner's four questions were left to the recommendations
+              (2026-12-05): a “Paint” mode of the image's tab (now named
+              after the image), only PNG images (JPEG says why), a square
+              brush of 1 to 16 pixels, and “New image…” as a C5. The
+              scene's view now follows changed images.
         - [ ] C3. Undo and redo, a whole stroke at a time.
         - [ ] C4. Fill (the touching pixels of the same color) and picker.
+        - [ ] C5. “New image…” in the assets panel: a clear PNG of a width
+              and a height, opened to paint.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

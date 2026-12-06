@@ -162,14 +162,6 @@ impl Texts {
         }
     }
 
-    /// The title of the tab of the slices of the image called `image`.
-    pub(crate) fn slices_tab_title(&self, image: &str) -> String {
-        match self.language {
-            Language::English => format!("Slices of {image}"),
-            Language::Spanish => format!("Cortes de {image}"),
-        }
-    }
-
     pub(crate) fn slices_unreadable(&self, error: &str) -> String {
         match self.language {
             Language::English => format!("The slices cannot be read: {error}"),

@@ -1,27 +1,32 @@
-//! The slices tab of an image (decision 88, part B2): its named rectangles,
-//! kept in the settings file beside it, cut, moved and resized by dragging
-//! on the image (snapped to pixels or to cells) and listed in the
-//! inspector, where they are renamed, edited by their numbers and
-//! deleted. “Grid…” and “Automatic…” cut the whole image at once. Saved
-//! like the other tabs, with “Save”; sprites that name a slice follow it
-//! once it is saved.
+//! The tab of an image (decision 88), in two modes. Slices (part B2): its
+//! named rectangles, kept in the settings file beside it, cut, moved and
+//! resized by dragging on the image (snapped to pixels or to cells) and
+//! listed in the inspector, where they are renamed, edited by their
+//! numbers and deleted; “Grid…” and “Automatic…” cut the whole image at
+//! once. Painting (part C): its pixels, painted with a pencil and an
+//! eraser. Saved like the other tabs, with “Save”: the slices to the
+//! settings, the pixels to the image; sprites follow both once saved.
 
+mod brush;
 mod canvas;
 mod generator;
 mod handles;
+mod painting;
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use star_engine::prelude::{AssetFolder, AssetPath};
+use star_engine::star_core::Image;
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{ImageSettings, ImageSlice, validate_slices};
 
 use self::canvas::{Dragged, SliceDragging, paint_preview, paint_slices};
 use self::generator::{Choice, Generator};
+use self::painting::Painting;
 use crate::image_canvas::{ImageCanvas, Snapping, image_size, pixel_under_pointer_label, slice_at};
 use crate::image_settings_file::update_image_settings;
-use crate::image_texture::load_image_texture;
+use crate::image_texture::{color_image, load_image_texture};
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
 
@@ -48,10 +53,19 @@ pub(crate) struct SlicesTab {
     generator: Option<Generator>,
     /// The slice selected, to edit in the inspector.
     selected: Option<usize>,
-    /// Whether they changed since they were opened or saved.
+    /// Whether the slices changed since they were opened or saved.
     unsaved: bool,
-    /// Why the last save failed, until one works.
+    /// Why the last save failed, until one works, ready to show.
     save_error: Option<String>,
+    mode: Mode,
+    painting: Painting,
+}
+
+/// What the tab edits of the image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Slices,
+    Paint,
 }
 
 impl SlicesTab {
@@ -73,6 +87,8 @@ impl SlicesTab {
             selected: None,
             unsaved: false,
             save_error: None,
+            mode: Mode::Slices,
+            painting: Painting::default(),
         }
     }
 
@@ -81,76 +97,128 @@ impl SlicesTab {
         &self.path
     }
 
-    /// “Slices of coins.png”, marked if it has unsaved changes.
+    /// The image's name, `coins.png`, marked if it has unsaved changes.
     pub(crate) fn title(&self) -> String {
         let name = self.path.rsplit('/').next().unwrap_or(&self.path);
-        let title = texts::current().slices_tab_title(name);
-        if self.unsaved {
-            texts::unsaved_title(&title)
+        if self.is_unsaved() {
+            texts::unsaved_title(name)
         } else {
-            title
+            name.to_owned()
         }
     }
 
-    /// Whether they changed since they were opened or saved.
+    /// Whether the slices or the pixels changed since they were opened or
+    /// saved.
     pub(crate) const fn is_unsaved(&self) -> bool {
-        self.unsaved
+        self.unsaved || self.painting.is_unsaved()
     }
 
-    /// Writes the slices into the image's settings, keeping the rest of
-    /// them as the file has it now. Returns whether they are saved now; if
-    /// not, the tab shows why (two slices with one name, for one).
+    /// Writes what changed: the slices into the image's settings (keeping
+    /// the rest of them as the file has it now) and the pixels into the
+    /// image. Returns whether both are saved now; if not, the tab shows
+    /// why (two slices with one name, for one).
     pub(crate) fn save(&mut self) -> bool {
+        let texts = texts::current();
+        let slices = self
+            .save_slices()
+            .map_err(|error| texts.slices_not_saved(&error));
+        let pixels = self
+            .painting
+            .save(&self.assets, &self.path)
+            .map_err(|error| texts.image_not_saved(&error));
+        self.save_error = slices.err().or(pixels.err());
+        self.save_error.is_none()
+    }
+
+    /// Writes the slices into the image's settings, if they changed.
+    fn save_slices(&mut self) -> Result<(), String> {
         let Ok(slices) = &self.slices else {
-            return true;
+            return Ok(());
         };
         if !self.unsaved {
-            return true;
+            return Ok(());
         }
-        let written = update_image_settings(&self.assets, &self.path, |settings| {
+        update_image_settings(&self.assets, &self.path, |settings| {
             settings.slices.clone_from(slices);
-        });
-        match written {
-            Ok(()) => {
-                self.unsaved = false;
-                self.save_error = None;
-                true
-            }
-            Err(error) => {
-                self.save_error = Some(error);
-                false
-            }
+        })?;
+        self.unsaved = false;
+        Ok(())
+    }
+
+    /// The middle of the tab: the mode, why the last save failed, and the
+    /// mode's tools over the image.
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
+        mode_row(ui, &mut self.mode);
+        if let Some(error) = &self.save_error {
+            ui.colored_label(ERROR_COLOR, error);
+        }
+        match self.mode {
+            Mode::Slices => self.show_slices(ui),
+            Mode::Paint => self.show_painting(ui),
         }
     }
 
-    /// The middle of the tab: what is wrong, how to cut, and the image
-    /// with its slices.
-    pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
-        let texts = texts::current();
-        let slices = match &mut self.slices {
-            Ok(slices) => slices,
-            Err(error) => {
-                ui.colored_label(ERROR_COLOR, texts.slices_unreadable(error));
-                return;
-            }
-        };
-        if let Some(error) = &self.save_error {
-            ui.colored_label(ERROR_COLOR, texts.slices_not_saved(error));
+    /// The image, loaded the first time it is needed; `None` if it cannot
+    /// be, which the tab says.
+    fn texture(&mut self, ui: &mut egui::Ui) -> Option<egui::TextureHandle> {
+        if matches!(self.image, TabImage::NotLoaded) {
+            self.image = TabImage::load(&self.assets, &self.path, ui.ctx());
         }
+        let texture = self.image.texture().cloned();
+        if texture.is_none() {
+            ui.colored_label(ERROR_COLOR, texts::current().image_not_loaded());
+        }
+        texture
+    }
+
+    /// The painting mode: its tools, and the image painted where the
+    /// primary button is held.
+    fn show_painting(&mut self, ui: &mut egui::Ui) {
+        let texts = texts::current();
+        if let Some(reason) = self.painting.prepare(&self.assets, &self.path) {
+            ui.colored_label(ERROR_COLOR, texts.cannot_paint(reason));
+            return;
+        }
+        ui.weak(texts.paint_hint());
+        ui.separator();
+        let Some(mut image) = self.texture(ui) else {
+            return;
+        };
+        self.painting.show_tools(ui);
+        let height = canvas_height(ui);
+        let frame = self.canvas.show(ui, &image, height);
+        if let Some(shown) = self.painting.paint(ui, &frame).and_then(color_image) {
+            image.set(shown, egui::TextureOptions::NEAREST);
+        }
+        pixel_under_pointer_label(ui, &frame);
+    }
+
+    /// The slices mode: what is wrong, how to cut, and the image with its
+    /// slices.
+    fn show_slices(&mut self, ui: &mut egui::Ui) {
+        let texts = texts::current();
+        if let Err(error) = &self.slices {
+            ui.colored_label(ERROR_COLOR, texts.slices_unreadable(error));
+            return;
+        }
+        let Some(image) = self.texture(ui) else {
+            return;
+        };
+        let Ok(slices) = &mut self.slices else {
+            return;
+        };
         if let Err(error) = validate_slices(slices) {
             ui.colored_label(ERROR_COLOR, error.to_string());
         }
         ui.weak(texts.slices_hint());
         ui.separator();
-        if matches!(self.image, TabImage::NotLoaded) {
-            self.image = TabImage::load(&self.assets, &self.path, ui.ctx());
-        }
-        let Some(image) = self.image.texture().cloned() else {
-            ui.colored_label(ERROR_COLOR, texts.image_not_loaded());
-            return;
-        };
         if self.generator.is_none() {
-            self.generator = generator_buttons(ui, &self.assets, &self.path, self.snapping.cell);
+            let shown = ImageOfTab {
+                assets: &self.assets,
+                path: &self.path,
+                painted: self.painting.painted(),
+            };
+            self.generator = generator_buttons(ui, &shown, self.snapping.cell);
         }
         self.snapping.show_row(ui, image_size(&image));
         let height = canvas_height(ui);
@@ -259,13 +327,42 @@ impl TabImage {
     }
 }
 
-/// “Grid…” and “Automatic…”, which open their window for the image at
-/// `path` of the `assets` folder, its grid starting with cells `cell`
-/// pixels big.
+/// “Slices” or “Paint”: what the tab edits of the image.
+fn mode_row(ui: &mut egui::Ui, mode: &mut Mode) {
+    let texts = texts::current();
+    ui.horizontal(|ui| {
+        ui.selectable_value(mode, Mode::Slices, texts.slices_mode());
+        ui.selectable_value(mode, Mode::Paint, texts.paint_mode());
+    });
+}
+
+/// The image of a tab: where it is, and its pixels as they are painted if
+/// the painting mode read them.
+struct ImageOfTab<'tab> {
+    assets: &'tab Path,
+    path: &'tab str,
+    painted: Option<&'tab Image>,
+}
+
+impl ImageOfTab<'_> {
+    /// Its pixels with the strokes not saved yet, or else as its file
+    /// has them; `None` if they cannot be read (the reason is logged).
+    fn pixels(&self) -> Option<Image> {
+        if let Some(painted) = self.painted {
+            return Some(painted.clone());
+        }
+        AssetPath::new(self.path)
+            .and_then(|image| AssetFolder::new(self.assets).load_image(&image))
+            .inspect_err(|error| log::warn!("{error}"))
+            .ok()
+    }
+}
+
+/// “Grid…” and “Automatic…”, which open their window for the image
+/// `shown`, its grid starting with cells `cell` pixels big.
 fn generator_buttons(
     ui: &mut egui::Ui,
-    assets: &Path,
-    path: &str,
+    shown: &ImageOfTab<'_>,
     cell: [u32; 2],
 ) -> Option<Generator> {
     let texts = texts::current();
@@ -285,11 +382,8 @@ fn generator_buttons(
     if !(grid || automatic) {
         return None;
     }
-    let image = AssetPath::new(path)
-        .and_then(|image| AssetFolder::new(assets).load_image(&image))
-        .inspect_err(|error| log::warn!("{error}"))
-        .ok()?;
-    let prefix = name_stem(path).to_owned();
+    let image = shown.pixels()?;
+    let prefix = name_stem(shown.path).to_owned();
     Some(if grid {
         Generator::grid(image, prefix, cell)
     } else {
