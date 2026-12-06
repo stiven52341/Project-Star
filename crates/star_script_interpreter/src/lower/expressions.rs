@@ -294,7 +294,11 @@ impl Body<'_> {
             | BinaryOperator::Divide
             | BinaryOperator::Remainder => {
                 let ty = self.type_of(expression)?;
-                (self.value_as(left, ty)?, self.value_as(right, ty)?)
+                if self.analysis.classes().is_vector(ty) {
+                    (self.vector_operand(left)?, self.vector_operand(right)?)
+                } else {
+                    (self.value_as(left, ty)?, self.value_as(right, ty)?)
+                }
             }
             BinaryOperator::Equal | BinaryOperator::NotEqual => {
                 self.equality_operands(left, right)?
@@ -308,6 +312,16 @@ impl Body<'_> {
             _ => self.common_operands(left, right)?,
         };
         operation(operator, left, right, expression)
+    }
+
+    /// A side of an operation with a vector: the vector, or the number that
+    /// scales it as a `float`.
+    pub(super) fn vector_operand(&self, side: &Expr) -> Result<Expression, LowerError> {
+        if self.analysis.classes().is_vector(self.type_of(side)?) {
+            self.expression(side)
+        } else {
+            self.value_as(side, &Type::Float)
+        }
     }
 
     /// Both sides of `==`, as the type of the side the other converts to.

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use star_script_runtime::{try_int_divide, try_int_remainder};
 
+use super::vectors;
 use crate::error::RunError;
 use crate::tree::{Arithmetic, Comparison, NumberType};
 use crate::value::Value;
@@ -86,7 +87,7 @@ pub(super) fn arithmetic(
         (Value::String(left), Value::String(right)) if operator == Arithmetic::Add => {
             Value::String(Arc::from([&**left, &**right].concat()))
         }
-        _ => return Err(MIXED_OPERANDS),
+        _ => return vectors::arithmetic(operator, left, right).unwrap_or(Err(MIXED_OPERANDS)),
     })
 }
 
@@ -120,8 +121,8 @@ pub(super) fn negate(value: &Value) -> Result<Value, RunError> {
         Value::Float(value) => Value::Float(-value),
         Value::Double(value) => Value::Double(-value),
         _ => {
-            return Err(RunError::Internal(
-                "negation of something that is not a number",
+            return vectors::negate(value).ok_or(RunError::Internal(
+                "negation of something that is not a number or a vector",
             ));
         }
     })

@@ -1,6 +1,6 @@
 //! Every class a program can use, with its members.
 
-use super::natives::COLOR_CLASS;
+use super::natives::{COLOR_CLASS, VEC2_CLASS, VEC3_CLASS};
 use super::{FieldDefault, InspectorHints, Type};
 use crate::Span;
 
@@ -320,6 +320,15 @@ impl ClassTable {
             | Type::Bool
             | Type::String => true,
             Type::Class(id) => self.class(*id).name == COLOR_CLASS,
+            _ => false,
+        }
+    }
+
+    /// Whether `ty` is `Vec2` or `Vec3`, which have arithmetic.
+    #[must_use]
+    pub fn is_vector(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Class(id) => [VEC2_CLASS, VEC3_CLASS].contains(&self.class(*id).name.as_str()),
             _ => false,
         }
     }

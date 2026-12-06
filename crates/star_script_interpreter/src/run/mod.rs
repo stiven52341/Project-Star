@@ -6,6 +6,7 @@ mod engine;
 mod numbers;
 mod parallel;
 mod scenes;
+mod vectors;
 
 use std::any::Any;
 use std::cell::RefCell;

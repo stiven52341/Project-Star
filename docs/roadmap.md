@@ -1708,10 +1708,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           the owner on 2026-12-06), each compiled and interpreted:
       - [x] V1a. `Vec2(x, y)`, `Vec3(x, y, z)`, their fields, `copy()`
             and `to_string()`; conformance program `vectors`.
-      - [ ] V1b. Operators: `+` and `-` between vectors, `*` and `/` by a
-            number (`v * 2.0`, `2.0 * v`), `-v`, each giving a new vector.
-            To agree: whether `==` keeps comparing the object (as every
-            object) or compares the components.
+      - [x] V1b. Operators: `+` and `-` between vectors, `*` and `/` by a
+            number (`v * 2.0`, `2.0 * v`), `-v`, and `+=`, `-=`, `*=`,
+            `/=`, each giving a new vector; conformance program
+            `vector_operators`. `==` waits for `equals` (below).
       - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
             `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
             `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants

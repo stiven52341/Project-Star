@@ -1,6 +1,6 @@
 //! Statements: the steps inside a method.
 
-use super::{Expr, Name, VariableDecl};
+use super::{BinaryOperator, Expr, Name, VariableDecl};
 use crate::Span;
 
 /// `{ statements }`.
@@ -113,6 +113,19 @@ impl AssignOperator {
             Self::Multiply => "*=",
             Self::Divide => "/=",
             Self::Remainder => "%=",
+        }
+    }
+
+    /// The operator of `a op= b`, or `None` for plain `=`.
+    #[must_use]
+    pub const fn binary(self) -> Option<BinaryOperator> {
+        match self {
+            Self::Assign => None,
+            Self::Add => Some(BinaryOperator::Add),
+            Self::Subtract => Some(BinaryOperator::Subtract),
+            Self::Multiply => Some(BinaryOperator::Multiply),
+            Self::Divide => Some(BinaryOperator::Divide),
+            Self::Remainder => Some(BinaryOperator::Remainder),
         }
     }
 }

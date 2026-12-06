@@ -247,8 +247,12 @@ impl Body<'_> {
         current: &str,
         value: &Expr,
     ) -> Result<String> {
-        match binary_operator(operator) {
+        match operator.binary() {
             None => self.value_as(value, ty),
+            Some(binary) if self.context.analysis.classes().is_vector(ty) => {
+                let factor = self.vector_operand(value)?;
+                self.vector_arithmetic(binary, ty, (current, true), &factor, value.span)
+            }
             Some(binary) => arithmetic(binary, ty, current, &self.value_as(value, ty)?, value.span),
         }
     }
@@ -322,16 +326,4 @@ impl Body<'_> {
 /// the object.
 pub(super) fn setup_field(index: usize) -> String {
     format!("field{index}_")
-}
-
-/// The operator of `a op= b`, or `None` for plain `=`.
-const fn binary_operator(operator: AssignOperator) -> Option<BinaryOperator> {
-    match operator {
-        AssignOperator::Assign => None,
-        AssignOperator::Add => Some(BinaryOperator::Add),
-        AssignOperator::Subtract => Some(BinaryOperator::Subtract),
-        AssignOperator::Multiply => Some(BinaryOperator::Multiply),
-        AssignOperator::Divide => Some(BinaryOperator::Divide),
-        AssignOperator::Remainder => Some(BinaryOperator::Remainder),
-    }
 }

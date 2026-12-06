@@ -422,6 +422,9 @@ impl Checker<'_> {
             UnaryOperator::Not => (Some(&Type::Bool), |ty| *ty == Type::Bool),
         };
         let found = self.expression(operand, expected);
+        if let Some(vector) = self.negated_vector(operator, &found) {
+            return vector;
+        }
         if found.is_error() || valid(&found) {
             return if operator == UnaryOperator::Not {
                 Type::Bool
@@ -471,6 +474,11 @@ impl Checker<'_> {
             | BinaryOperator::Divide
             | BinaryOperator::Remainder => {
                 let (left_type, right_type) = self.operands(left, right, expected);
+                if let Some(vector) =
+                    self.vector_arithmetic(operator, (left, &left_type), (right, &right_type), span)
+                {
+                    return vector;
+                }
                 let joins_text = operator == BinaryOperator::Add
                     && left_type == Type::String
                     && right_type == Type::String;

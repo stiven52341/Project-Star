@@ -251,7 +251,7 @@ impl<'a> Body<'a> {
                 list: self.expression(object)?,
                 index: self.expression(index)?,
                 operator: compound_operator(operator),
-                value: self.value_as(value, self.type_of(target)?)?,
+                value: self.assigned(value, operator, self.type_of(target)?)?,
             });
         }
         let local = match self.resolution(target)? {
@@ -268,7 +268,7 @@ impl<'a> Body<'a> {
         };
         let slot = self.slot(local, target)?;
         let ty = self.local_type(local, target)?.clone();
-        let value = self.value_as(value, &ty)?;
+        let value = self.assigned(value, operator, &ty)?;
         let value = match compound_operator(operator) {
             None => value,
             Some(operator) => Expression::Arithmetic {
@@ -280,6 +280,21 @@ impl<'a> Body<'a> {
         Ok(Statement::Store { slot, value })
     }
 
+    /// The value on the right of `target operator value`, for a target of
+    /// type `ty`: converted to it, or, for `op=` on a vector, the vector
+    /// or the `float` that scales it.
+    fn assigned(
+        &self,
+        value: &Expr,
+        operator: AssignOperator,
+        ty: &Type,
+    ) -> Result<Expression, LowerError> {
+        if operator != AssignOperator::Assign && self.analysis.classes().is_vector(ty) {
+            return self.vector_operand(value);
+        }
+        self.value_as(value, ty)
+    }
+
     /// `field = value` or `object.field = value`, also with `op=`.
     fn field_assignment(
         &self,
@@ -289,7 +304,7 @@ impl<'a> Body<'a> {
         operator: AssignOperator,
         value: &Expr,
     ) -> Result<Statement, LowerError> {
-        let value = self.value_as(value, self.field_type(class, index, target)?)?;
+        let value = self.assigned(value, operator, self.field_type(class, index, target)?)?;
         let object = match &target.kind {
             ExprKind::Member { object, .. } if !matches!(object.kind, ExprKind::SelfValue) => {
                 Some(&**object)

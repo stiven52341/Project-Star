@@ -40,6 +40,41 @@ impl Vec2Fields {
     pub fn to_text(&self) -> String {
         components_text(&self.components())
     }
+
+    /// `self + other`: a new vector.
+    #[must_use]
+    pub fn plus(&self, other: &Self) -> Self {
+        Self::of_components(combine(self.components(), other.components(), |a, b| a + b))
+    }
+
+    /// `self - other`: a new vector.
+    #[must_use]
+    pub fn minus(&self, other: &Self) -> Self {
+        Self::of_components(combine(self.components(), other.components(), |a, b| a - b))
+    }
+
+    /// `self * factor` (and `factor * self`): a new vector.
+    #[must_use]
+    pub fn times(&self, factor: f32) -> Self {
+        Self::of_components(self.components().map(|component| component * factor))
+    }
+
+    /// `self / divisor`: a new vector. As with `float`, dividing by zero
+    /// gives infinities, not an error.
+    #[must_use]
+    pub fn divided(&self, divisor: f32) -> Self {
+        Self::of_components(self.components().map(|component| component / divisor))
+    }
+
+    /// `-self`: a new vector.
+    #[must_use]
+    pub fn negated(&self) -> Self {
+        Self::of_components(self.components().map(|component| -component))
+    }
+
+    fn of_components([x, y]: [f32; 2]) -> Self {
+        Self::new(x, y)
+    }
 }
 
 /// The fields of a `Vec3`.
@@ -81,6 +116,54 @@ impl Vec3Fields {
     pub fn to_text(&self) -> String {
         components_text(&self.components())
     }
+
+    /// `self + other`: a new vector.
+    #[must_use]
+    pub fn plus(&self, other: &Self) -> Self {
+        Self::of_components(combine(self.components(), other.components(), |a, b| a + b))
+    }
+
+    /// `self - other`: a new vector.
+    #[must_use]
+    pub fn minus(&self, other: &Self) -> Self {
+        Self::of_components(combine(self.components(), other.components(), |a, b| a - b))
+    }
+
+    /// `self * factor` (and `factor * self`): a new vector.
+    #[must_use]
+    pub fn times(&self, factor: f32) -> Self {
+        Self::of_components(self.components().map(|component| component * factor))
+    }
+
+    /// `self / divisor`: a new vector. As with `float`, dividing by zero
+    /// gives infinities, not an error.
+    #[must_use]
+    pub fn divided(&self, divisor: f32) -> Self {
+        Self::of_components(self.components().map(|component| component / divisor))
+    }
+
+    /// `-self`: a new vector.
+    #[must_use]
+    pub fn negated(&self) -> Self {
+        Self::of_components(self.components().map(|component| -component))
+    }
+
+    fn of_components([x, y, z]: [f32; 3]) -> Self {
+        Self::new(x, y, z)
+    }
+}
+
+/// The components of two vectors joined one by one with `operation`.
+fn combine<const N: usize>(
+    left: [f32; N],
+    right: [f32; N],
+    operation: impl Fn(f32, f32) -> f32,
+) -> [f32; N] {
+    let mut joined = left;
+    for (component, other) in joined.iter_mut().zip(right) {
+        *component = operation(*component, other);
+    }
+    joined
 }
 
 /// `(a, b, …)`, each component as `float.to_string()` writes it.
@@ -104,6 +187,24 @@ mod tests {
         assert_eq!(
             Vec3Fields::new(1.0, 2.0, 3.0).copy().components(),
             [1.0, 2.0, 3.0]
+        );
+    }
+
+    #[test]
+    fn operations_give_new_vectors() {
+        let a = Vec2Fields::new(1.0, 2.0);
+        let b = Vec2Fields::new(0.5, -1.0);
+
+        assert_eq!(a.plus(&b).components(), [1.5, 1.0]);
+        assert_eq!(a.minus(&b).components(), [0.5, 3.0]);
+        assert_eq!(a.times(2.0).components(), [2.0, 4.0]);
+        assert_eq!(a.divided(2.0).components(), [0.5, 1.0]);
+        assert_eq!(a.negated().components(), [-1.0, -2.0]);
+        assert_eq!(a.components(), [1.0, 2.0]);
+        let c = Vec3Fields::new(1.0, 2.0, 3.0);
+        assert_eq!(
+            c.plus(&c).times(0.5).negated().components(),
+            [-1.0, -2.0, -3.0]
         );
     }
 

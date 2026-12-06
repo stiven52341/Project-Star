@@ -202,6 +202,14 @@ impl Body<'_> {
             return Ok(format!("(-{value}_{suffix})"));
         }
         let code = self.expression(operand)?;
+        if let Type::Class(class) = ty
+            && self.context.analysis.classes().is_vector(ty)
+        {
+            return Ok(format!(
+                "{}::negated_(&({code}))",
+                self.context.class_path(*class)
+            ));
+        }
         Ok(match (operator, ty) {
             (UnaryOperator::Negate, integer) if integer.is_integer() => {
                 format!("({code}).wrapping_neg()")
@@ -244,6 +252,19 @@ impl Body<'_> {
             | BinaryOperator::Divide
             | BinaryOperator::Remainder => {
                 let ty = self.context.type_of(expression)?;
+                if self.context.analysis.classes().is_vector(ty) {
+                    let left_is_vector = self.context.type_of(left)? == ty;
+                    let left = self.vector_operand(left)?;
+                    let right = self.vector_operand(right)?;
+                    let left_side = (left.as_str(), left_is_vector);
+                    return self.vector_arithmetic(
+                        operator,
+                        ty,
+                        left_side,
+                        &right,
+                        expression.span,
+                    );
+                }
                 let left = self.value_as(left, ty)?;
                 let right = self.value_as(right, ty)?;
                 arithmetic(operator, ty, &left, &right, expression.span)
@@ -386,6 +407,48 @@ pub(super) fn self_reference() -> String {
 
 /// `left operator right` for numbers, or `+` for texts. Integers wrap around
 /// on overflow, so debug and release builds give the same results.
+impl Body<'_> {
+    /// A side of an operation with a vector: the vector, or the number that
+    /// scales it as a `float`.
+    pub(super) fn vector_operand(&self, side: &Expr) -> Result<String> {
+        let ty = self.context.type_of(side)?;
+        if self.context.analysis.classes().is_vector(ty) {
+            self.expression(side)
+        } else {
+            self.value_as(side, &Type::Float)
+        }
+    }
+
+    /// `left operator right` giving the vector type `ty`: the code of each
+    /// side, a vector or a number already made a `float`, and whether the
+    /// left one is the vector.
+    pub(super) fn vector_arithmetic(
+        &self,
+        operator: BinaryOperator,
+        ty: &Type,
+        (left, left_is_vector): (&str, bool),
+        right: &str,
+        span: Span,
+    ) -> Result<String> {
+        let Type::Class(class) = ty else {
+            return Err(internal("vector arithmetic without a vector", span));
+        };
+        let path = self.context.class_path(*class);
+        let (vector, factor) = if left_is_vector {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        Ok(match operator {
+            BinaryOperator::Add => format!("{path}::plus_(&({left}), &({right}))"),
+            BinaryOperator::Subtract => format!("{path}::minus_(&({left}), &({right}))"),
+            BinaryOperator::Multiply => format!("{path}::times_(&({vector}), {factor})"),
+            BinaryOperator::Divide => format!("{path}::divided_(&({vector}), {factor})"),
+            _ => return Err(internal("vector arithmetic with another operator", span)),
+        })
+    }
+}
+
 pub(super) fn arithmetic(
     operator: BinaryOperator,
     ty: &Type,

@@ -24,7 +24,7 @@ use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 use star_script_runtime::{Field, List};
 use star_script_runtime::{animations, machines, tracks};
 
-use super::object_of;
+use super::{object_of, vectors};
 use crate::error::RunError;
 use crate::host::{
     BodyObject, CameraRef, ClassParts, GameObject, Interpreted, NodeObject, NodeParts, Tags,
@@ -589,16 +589,8 @@ fn body_method(
 /// Runs the method of `Vec2` or `Vec3` `method` on `vector`.
 fn vector_method(method: VectorMethod, vector: &Value) -> Result<Value, RunError> {
     Ok(match (method, vector) {
-        (VectorMethod::Copy, Value::Vec2(vector)) => Value::Vec2(Rc::new(Object::new(
-            EngineClass::Vec2.class(),
-            Vec::new(),
-            vector.engine.copy(),
-        ))),
-        (VectorMethod::Copy, Value::Vec3(vector)) => Value::Vec3(Rc::new(Object::new(
-            EngineClass::Vec3.class(),
-            Vec::new(),
-            vector.engine.copy(),
-        ))),
+        (VectorMethod::Copy, Value::Vec2(vector)) => vectors::vec2(vector.engine.copy()),
+        (VectorMethod::Copy, Value::Vec3(vector)) => vectors::vec3(vector.engine.copy()),
         (VectorMethod::ToString, Value::Vec2(vector)) => text_value(vector.engine.to_text()),
         (VectorMethod::ToString, Value::Vec3(vector)) => text_value(vector.engine.to_text()),
         _ => return Err(RunError::Internal("method of vectors on another value")),

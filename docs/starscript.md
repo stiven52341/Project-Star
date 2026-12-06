@@ -885,6 +885,13 @@ class Space extends Game {
   components. `to_string()` writes `(1.0, 2.0)`. `==` is true only for the
   same vector, as for every object. They cannot be extended, nor passed to
   `parallel` functions.
+- Arithmetic with vectors gives a **new** vector: `a + b` and `a - b`
+  between vectors of one kind, `v * 2.0` and `2.0 * v`, `v / 2.0`, and `-v`.
+  The number must be a `float` (or a `short`, or a literal such as `2`):
+  `v * lives` needs `lives as float`. `+=`, `-=`, `*=` and `/=` work too,
+  storing the new vector in the variable or field: after `var b = a` and
+  `a += v`, `b` is still the old vector. Dividing by `0.0` gives
+  infinities, as with `float`.
 
   ```
   const start = Vec2(1.0, 2.0)

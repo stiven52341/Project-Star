@@ -228,8 +228,15 @@ impl Checker<'_> {
         };
         let found = self.expression(value, Some(&target_type));
         self.reassigned(target);
-        if operator == AssignOperator::Assign {
+        let Some(binary) = operator.binary() else {
             self.require_assignable(&found, &target_type, value.span);
+            return;
+        };
+        let target_side = (target, &target_type);
+        if let Some(result) = self.vector_arithmetic(binary, target_side, (value, &found), span) {
+            if !result.is_error() && result != target_type {
+                self.invalid_compound(operator, &target_type, &found, span);
+            }
             return;
         }
         let valid = target_type.is_error()
@@ -240,13 +247,23 @@ impl Checker<'_> {
                 && target_type == Type::String
                 && found == Type::String);
         if !valid {
-            let kind = SemanticErrorKind::InvalidOperands {
-                operator: operator.symbol(),
-                left: self.type_name(&target_type),
-                right: self.type_name(&found),
-            };
-            self.error(kind, span);
+            self.invalid_compound(operator, &target_type, &found, span);
         }
+    }
+
+    fn invalid_compound(
+        &mut self,
+        operator: AssignOperator,
+        target: &Type,
+        found: &Type,
+        span: Span,
+    ) {
+        let kind = SemanticErrorKind::InvalidOperands {
+            operator: operator.symbol(),
+            left: self.type_name(target),
+            right: self.type_name(found),
+        };
+        self.error(kind, span);
     }
 
     /// After assigning `target`, its checks no longer hold.

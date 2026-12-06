@@ -1776,3 +1776,40 @@ fn vectors_have_float_components_and_copies() {
         }]
     );
 }
+
+#[test]
+fn vectors_add_subtract_and_scale() {
+    assert_valid_body(
+        "const a = Vec2(1.0, 2.0)\nconst b: Vec2 = a + a - Vec2(0.5, 0.5)\nconst c: Vec2 = a * 2 * speed / 2.0\nconst d: Vec2 = 0.5 * -a\nconst f: Vec3 = Vec3(1.0, 1.0, 1.0) * -1",
+    );
+    assert_valid_body("var a = Vec2(1.0, 2.0)\na += Vec2(1.0, 0.0)\na -= a\na *= 3\na /= speed");
+}
+
+#[test]
+fn vectors_only_combine_with_their_kind_and_numbers() {
+    let invalid = |left: &str, operator: &'static str, right: &str| Kind::InvalidOperands {
+        operator,
+        left: left.into(),
+        right: right.into(),
+    };
+    assert_eq!(
+        body_errors("const a = Vec2(1.0, 2.0) + Vec3(1.0, 2.0, 3.0)"),
+        [invalid("Vec2", "+", "Vec3")]
+    );
+    assert_eq!(
+        body_errors("const a = Vec2(1.0, 2.0) * Vec2(1.0, 2.0)"),
+        [invalid("Vec2", "*", "Vec2")]
+    );
+    assert_eq!(
+        body_errors("const a = 2.0 / Vec2(1.0, 2.0)"),
+        [invalid("float", "/", "Vec2")]
+    );
+    assert_eq!(
+        body_errors("const a = Vec2(1.0, 2.0) * n"),
+        [invalid("Vec2", "*", "int")]
+    );
+    assert_eq!(
+        body_errors("var s = speed\ns *= Vec2(1.0, 2.0)"),
+        [invalid("float", "*=", "Vec2")]
+    );
+}

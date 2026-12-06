@@ -21,6 +21,7 @@ mod natives;
 mod scene_classes;
 mod statements;
 mod types;
+mod vector_operators;
 
 pub use analysis::{Analysis, ExprInfo, LocalId, LocalInfo, Resolution};
 pub use classes::{

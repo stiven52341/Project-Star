@@ -515,3 +515,16 @@ fn vectors_are_objects_of_the_runtime() {
     );
     assert!(code.contains("crate::classes::Vec2::new("), "{code}");
 }
+
+#[test]
+fn vector_arithmetic_calls_the_vector_module() {
+    let code = rust(
+        "class Main {\n static func main() {\n var a = Vec2(1.0, 2.0)\n a += a * 2\n const b = -(0.5 * a) / 2.0 - a\n }\n}",
+    );
+    for function in ["plus_(", "times_(", "negated_(", "divided_(", "minus_("] {
+        assert!(
+            code.contains(&format!("crate::classes::Vec2::{function}")),
+            "{code}"
+        );
+    }
+}

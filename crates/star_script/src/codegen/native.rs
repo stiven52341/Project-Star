@@ -209,6 +209,31 @@ pub mod Vec2 {
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
+    /// `left + right`
+    pub fn plus_(left: &Ref, right: &Ref) -> Ref {
+        of_(HasFields::fields(&**left).plus(HasFields::fields(&**right)))
+    }
+
+    /// `left - right`
+    pub fn minus_(left: &Ref, right: &Ref) -> Ref {
+        of_(HasFields::fields(&**left).minus(HasFields::fields(&**right)))
+    }
+
+    /// `vector * factor` and `factor * vector`
+    pub fn times_(vector: &Ref, factor: f32) -> Ref {
+        of_(HasFields::fields(&**vector).times(factor))
+    }
+
+    /// `vector / divisor`
+    pub fn divided_(vector: &Ref, divisor: f32) -> Ref {
+        of_(HasFields::fields(&**vector).divided(divisor))
+    }
+
+    /// `-vector`
+    pub fn negated_(vector: &Ref) -> Ref {
+        of_(HasFields::fields(&**vector).negated())
+    }
+
     /// A vector with the fields `fields`.
     pub fn of_(fields: Fields) -> Ref {
         ::std::rc::Rc::new(Instance { Vec2: fields })
@@ -271,6 +296,31 @@ pub mod Vec3 {
     impl Object for Instance {
         fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
+    }
+
+    /// `left + right`
+    pub fn plus_(left: &Ref, right: &Ref) -> Ref {
+        of_(HasFields::fields(&**left).plus(HasFields::fields(&**right)))
+    }
+
+    /// `left - right`
+    pub fn minus_(left: &Ref, right: &Ref) -> Ref {
+        of_(HasFields::fields(&**left).minus(HasFields::fields(&**right)))
+    }
+
+    /// `vector * factor` and `factor * vector`
+    pub fn times_(vector: &Ref, factor: f32) -> Ref {
+        of_(HasFields::fields(&**vector).times(factor))
+    }
+
+    /// `vector / divisor`
+    pub fn divided_(vector: &Ref, divisor: f32) -> Ref {
+        of_(HasFields::fields(&**vector).divided(divisor))
+    }
+
+    /// `-vector`
+    pub fn negated_(vector: &Ref) -> Ref {
+        of_(HasFields::fields(&**vector).negated())
     }
 
     /// A vector with the fields `fields`.
