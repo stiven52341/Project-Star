@@ -12,9 +12,9 @@ use crate::Span;
 use crate::ast::{ClassDecl, ConstructorDecl, Expr, MemberKind, MethodDecl, VariableKind};
 use crate::semantic::{
     ANIMATOR_CLASS, BODY_CLASS, BONE_2D_CLASS, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, ClassId,
-    ClassOrigin, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS, MethodInfo,
-    NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS, SOUND_PLAYER_CLASS, SPRITE_CLASS,
-    SceneClassError, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS, VEC3_CLASS,
+    ClassOrigin, EQUALS_METHOD, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS,
+    MethodInfo, NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS, SOUND_PLAYER_CLASS,
+    SPRITE_CLASS, SceneClassError, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS, VEC3_CLASS,
 };
 
 /// The engine classes of nodes, which `Scene.load` creates itself.
@@ -407,6 +407,18 @@ fn method_return_suffix(context: Context<'_>, method: &MethodInfo, span: Span) -
     Ok(format!(" -> {RUNTIME}::Task<{result}>"))
 }
 
+/// The `equals` a class gets unless it writes its own: the same object.
+fn default_equals(out: &mut Writer) {
+    out.line(&format!(
+        "/// `func {EQUALS_METHOD}`: whether `other` is the same object."
+    ));
+    out.open(&format!(
+        "pub fn {EQUALS_METHOD}(this_: &Ref, other: Ref) -> bool {{"
+    ));
+    out.line(&format!("{RUNTIME}::same_object(this_, &other)"));
+    out.close("}");
+}
+
 /// Whether objects of subclasses may run another version of `method`.
 const fn is_overridable(method: &MethodInfo) -> bool {
     !method.is_static && !method.is_private
@@ -423,6 +435,8 @@ impl Context<'_> {
         self.fields_struct(out, item)?;
         out.line("");
         self.object_trait(out, item)?;
+        out.line("");
+        self.equatable(out, item);
         out.line("");
         self.methods(out, item)?;
         out.line("");
@@ -517,8 +531,42 @@ impl Context<'_> {
             };
             first &= !written;
         }
+        if self.has_default_equals(item.id) {
+            if !first {
+                out.line("");
+            }
+            default_equals(out);
+        }
         out.close("}");
         Ok(())
+    }
+
+    /// `==` between objects of the class: the `equals` of its root class,
+    /// which its objects may override (decision 92).
+    fn equatable(self, out: &mut Writer, item: &ClassItem<'_>) {
+        let root = self.hierarchy(item.id).first().copied().unwrap_or(item.id);
+        let root = self.class_path(root);
+        out.line("/// `==` between objects of this class: their `equals`.");
+        out.open(&format!("impl {RUNTIME}::Equatable for dyn Object {{"));
+        out.open(&format!(
+            "fn equals_(this: &{RC}<Self>, other: &{RC}<Self>) -> bool {{"
+        ));
+        out.line(&format!(
+            "{root}::Object::equals({RC}::clone(this), {RC}::clone(other) as {root}::Ref)"
+        ));
+        out.close("}");
+        out.close("}");
+    }
+
+    /// Whether the class `class` has the `equals` every class without a
+    /// base gets, rather than one it wrote.
+    fn has_default_equals(self, class: ClassId) -> bool {
+        self.analysis
+            .classes()
+            .class(class)
+            .methods
+            .iter()
+            .any(|method| method.name == EQUALS_METHOD && method.span.is_none())
     }
 
     fn constant_function(

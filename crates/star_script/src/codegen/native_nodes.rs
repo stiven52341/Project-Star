@@ -24,7 +24,13 @@ struct Method {
 }
 
 /// The methods of `Node`, which every node class implements.
-const NODE_METHODS: [Method; 23] = [
+const NODE_METHODS: [Method; 24] = [
+    Method {
+        name: "equals",
+        parameters: "other: crate::classes::Node::Ref",
+        arguments: "other",
+        returns: " -> bool",
+    },
     Method {
         name: "start",
         parameters: "",
@@ -604,11 +610,26 @@ fn module(out: &mut Writer, class: &NodeClass) {
     }
     out.close("}");
     out.line("");
+    equatable(out);
+    out.line("");
     methods(out, class);
     out.line("");
     instance(out, class);
     out.line("");
     constructor(out, class);
+    out.close("}");
+}
+
+/// `==` between objects of a node class: the `equals` of `Node`, which
+/// its objects may override.
+fn equatable(out: &mut Writer) {
+    out.line("/// `==` between objects of this class: their `equals`.");
+    out.open("impl ::star_script_runtime::Equatable for dyn Object {");
+    out.open("fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {");
+    out.line(&format!(
+        "{CLASSES}::Node::Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other) as {CLASSES}::Node::Ref)"
+    ));
+    out.close("}");
     out.close("}");
 }
 

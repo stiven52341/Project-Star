@@ -43,7 +43,7 @@ pub mod tracks;
 pub mod tweens;
 pub mod vectors;
 
-pub use equality::StarEq;
+pub use equality::{Equatable, StarEq, same_object};
 pub use fault::{
     RuntimeError, fault, not_null, proven, still_checked, try_not_null, try_still_checked,
 };

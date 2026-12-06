@@ -513,6 +513,7 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
             body_method(method, &body.engine, arguments)?
         }
         (EngineMethod::Vector(method), [vector]) => vector_method(method, vector)?,
+        (EngineMethod::Equals, [object, other]) => Value::Bool(object.star_eq(other)?),
         (EngineMethod::LoadSound, [path]) => {
             SoundFields::load(text(path)?).map_or(Value::Null, |fields| {
                 Value::Sound(Rc::new(Object::new(

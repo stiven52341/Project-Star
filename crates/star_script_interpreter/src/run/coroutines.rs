@@ -14,8 +14,8 @@ use std::rc::Rc;
 use star_script_runtime::{Task, tasks};
 
 use super::{
-    Flow, Frame, Machine, builtins, element, engine, leave_loop, list_elements, not_null, numbers,
-    position, store,
+    Flow, Frame, Machine, element, engine, leave_loop, list_elements, not_null, numbers, position,
+    store,
 };
 use crate::error::RunError;
 use crate::play;
@@ -480,7 +480,7 @@ impl Machine {
                 Expression::Equal(left, right) => {
                     let left = self.value(left, frame).await?;
                     let right = self.value(right, frame).await?;
-                    Value::Bool(left.star_eq(&right)?)
+                    Value::Bool(self.equal(&left, &right)?)
                 }
                 Expression::And(left, right) => Value::Bool(
                     self.condition_waiting(left, frame).await?
@@ -588,7 +588,7 @@ impl Machine {
                     Some(argument) => Some(self.value(argument, frame).await?),
                     None => None,
                 };
-                builtins::call(*method, &receiver, argument)?
+                self.run_builtin(*method, &receiver, argument)?
             }
             expression => self.evaluate(expression, frame)?,
         })

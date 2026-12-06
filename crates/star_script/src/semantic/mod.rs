@@ -12,6 +12,7 @@ mod checker;
 mod classes;
 mod declarations;
 mod decorators;
+mod equals;
 mod error;
 mod expressions;
 mod field_defaults;
@@ -36,11 +37,11 @@ pub use error::{SemanticError, SemanticErrorKind};
 pub use field_defaults::FieldDefault;
 pub use natives::{
     ANIMATOR_CLASS, AUDIO_CLASS, BASIC_TYPE_NAMES, BODY_CLASS, BONE_2D_CLASS, BuiltinMethod,
-    BuiltinSignature, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, DEBUG_CLASS, GAME_CLASS,
-    INPUT_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS, NODE_3D_CLASS, NODE_CLASS,
-    PRINT_METHOD, SCENE_CLASS, SOUND_CLASS, SOUND_PLAYER_CLASS, SPRITE_CLASS, TWEEN_OPTIONS_CLASS,
-    VEC2_CLASS, VEC3_CLASS, basic_type, builtin_method, builtin_methods, is_debug_print,
-    is_printable,
+    BuiltinSignature, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, DEBUG_CLASS, EQUALS_METHOD,
+    GAME_CLASS, INPUT_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS, NODE_3D_CLASS,
+    NODE_CLASS, PRINT_METHOD, SCENE_CLASS, SOUND_CLASS, SOUND_PLAYER_CLASS, SPRITE_CLASS,
+    TWEEN_OPTIONS_CLASS, VEC2_CLASS, VEC3_CLASS, basic_type, builtin_method, builtin_methods,
+    is_debug_print, is_printable,
 };
 pub use scene_classes::SceneClassError;
 pub use types::Type;

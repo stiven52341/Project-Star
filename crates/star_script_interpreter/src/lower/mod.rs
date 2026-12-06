@@ -12,7 +12,8 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{ClassDecl, Expr, MemberKind, MethodDecl, SourceFile, VariableKind};
 use star_script::semantic::{
-    Analysis, ClassId, ClassInfo, ClassOrigin, Execution, MemberRef, MethodInfo, Type,
+    Analysis, ClassId, ClassInfo, ClassOrigin, EQUALS_METHOD, Execution, MemberRef, MethodInfo,
+    Type,
 };
 
 use crate::error::{LowerError, LowerErrorKind};
@@ -94,6 +95,8 @@ enum Pending<'a> {
         value: &'a Expr,
         ty: &'a Type,
     },
+    /// The `equals` a class without a base gets unless it writes its own.
+    DefaultEquals,
 }
 
 /// A class of the program, before its constructor is lowered.
@@ -127,8 +130,15 @@ pub(crate) fn program(syntax: &SourceFile, analysis: &Analysis) -> Result<Code, 
         order.push(id);
         let mut overridable = Vec::new();
         for (index, method) in info.methods.iter().enumerate() {
-            let declaration = method_declaration(declaration, method)?;
             let function = FunctionId(pending.len());
+            if method.span.is_none() {
+                // Only `equals` is given to classes without being written.
+                overridable.push((index, function));
+                tables.functions.insert(Member::Method(id, index), function);
+                pending.push(Pending::DefaultEquals);
+                continue;
+            }
+            let declaration = method_declaration(declaration, method)?;
             if is_entry_point(method) {
                 if main.is_some() {
                     return Err(LowerError::new(
@@ -223,6 +233,7 @@ fn class_table(
                 methods: methods.clone(),
                 ancestors: ancestors.clone(),
                 overrides: engine_overrides(analysis, tables, *id),
+                equals: written_override(analysis, tables, *id, EQUALS_METHOD),
                 callable: callable_methods(analysis, tables, *id),
             })
         })
@@ -600,6 +611,20 @@ fn function(
                 body: vec![Statement::Return(Some(value))],
             })
         }
+        Pending::DefaultEquals => Ok(default_equals()),
+    }
+}
+
+/// `func equals(other) -> bool { same object }`: its receiver and its
+/// argument are its two locals.
+fn default_equals() -> Function {
+    let same = Expression::SameObject(
+        Box::new(Expression::Local(0)),
+        Box::new(Expression::Local(1)),
+    );
+    Function {
+        slots: 2,
+        body: vec![Statement::Return(Some(same))],
     }
 }
 

@@ -624,10 +624,8 @@ impl Machine {
                 let (left, right) = self.evaluate_pair(left, right, frame)?;
                 Value::Bool(numbers::compare(*operator, &left, &right)?)
             }
-            Expression::Equal(left, right) => {
-                let (left, right) = self.evaluate_pair(left, right, frame)?;
-                Value::Bool(left.star_eq(&right)?)
-            }
+            Expression::Equal(left, right) => self.compare_equal(left, right, false, frame)?,
+            Expression::SameObject(left, right) => self.compare_equal(left, right, true, frame)?,
             Expression::And(left, right) => {
                 Value::Bool(self.condition(left, frame)? && self.condition(right, frame)?)
             }
@@ -739,7 +737,93 @@ impl Machine {
         let argument = argument
             .map(|argument| self.evaluate(argument, frame))
             .transpose()?;
-        builtins::call(method, &receiver, argument)
+        self.run_builtin(method, &receiver, argument)
+    }
+
+    /// `receiver.method(argument)` of a basic type or list: a list's
+    /// `contains` compares with `==`, which may run a class's `equals`.
+    pub(crate) fn run_builtin(
+        &self,
+        method: BuiltinMethod,
+        receiver: &Value,
+        argument: Option<Value>,
+    ) -> Result<Value, RunError> {
+        if let (BuiltinMethod::Contains, Value::List(elements), Some(value)) =
+            (method, receiver, &argument)
+        {
+            return self.contains(elements, value).map(Value::Bool);
+        }
+        builtins::call(method, receiver, argument)
+    }
+
+    /// Whether some element of a list is `==` to `value`.
+    fn contains(&self, elements: &Elements, value: &Value) -> Result<bool, RunError> {
+        // A copy: `equals` may run StarScript, which may use the list.
+        let elements = read(elements)?.clone();
+        for element in &elements {
+            if self.equal(element, value)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// `left == right`, or whether they are the same object if
+    /// `identity` says so.
+    fn compare_equal(
+        &self,
+        left: &Expression,
+        right: &Expression,
+        identity: bool,
+        frame: &Frame,
+    ) -> Result<Value, RunError> {
+        let (left, right) = self.evaluate_pair(left, right, frame)?;
+        let equal = if identity {
+            left.same_object(&right)
+        } else {
+            self.equal(&left, &right)?
+        };
+        Ok(Value::Bool(equal))
+    }
+
+    /// `left == right` (decision 92): `null` only equals `null`, lists
+    /// compare their elements, objects run the `equals` of their class.
+    pub(crate) fn equal(&self, left: &Value, right: &Value) -> Result<bool, RunError> {
+        match (left, right) {
+            (Value::Null, other) | (other, Value::Null) => Ok(matches!(other, Value::Null)),
+            (Value::List(left), Value::List(right)) => self.equal_lists(left, right),
+            _ => match self.written_equals(left) {
+                Some(function) => match self.call(function, vec![left.clone(), right.clone()])? {
+                    Value::Bool(equal) => Ok(equal),
+                    _ => Err(RunError::Internal("`equals` that gives no `bool`")),
+                },
+                None => left.star_eq(right),
+            },
+        }
+    }
+
+    /// Whether two lists have `==` elements, in order.
+    fn equal_lists(&self, left: &Elements, right: &Elements) -> Result<bool, RunError> {
+        if Rc::ptr_eq(left, right) {
+            return Ok(true);
+        }
+        // Copies: `equals` may run StarScript, which may use the lists.
+        let (left, right) = (read(left)?.clone(), read(right)?.clone());
+        if left.len() != right.len() {
+            return Ok(false);
+        }
+        for (left, right) in left.iter().zip(&right) {
+            if !self.equal(left, right)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The `equals` a class of the program gives `value`, if it does.
+    fn written_equals(&self, value: &Value) -> Option<FunctionId> {
+        let class = value.object()?.class();
+        self.code.classes.get(class.0)?.equals
     }
 
     /// The values of `left` and then `right`.

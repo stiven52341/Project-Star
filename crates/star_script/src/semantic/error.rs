@@ -85,6 +85,16 @@ pub enum SemanticErrorKind {
     },
     /// `override` on a method no base class has.
     OverrideWithoutBase(String),
+    /// A method every class has (`equals`), written without `override`.
+    ImplicitMethodWithoutOverride(String),
+    /// A method every class has, written in another form, or a field or
+    /// constant with its name.
+    ImplicitMethodMismatch {
+        /// The method.
+        name: String,
+        /// How it must be written.
+        form: String,
+    },
     /// An `override` with different parameters or return type.
     OverrideMismatch {
         /// The method.
@@ -335,6 +345,14 @@ impl fmt::Display for SemanticErrorKind {
             Self::OverrideWithoutBase(name) => write!(
                 formatter,
                 "`{name}` is marked `override`, but no base class has that method"
+            ),
+            Self::ImplicitMethodWithoutOverride(name) => write!(
+                formatter,
+                "every class has `{name}`; to write your own, mark it with `override`"
+            ),
+            Self::ImplicitMethodMismatch { name, form } => write!(
+                formatter,
+                "every class has `{name}`, so this name is taken; write it as `override {form}`"
             ),
             Self::OverrideMismatch { name, base } => write!(
                 formatter,

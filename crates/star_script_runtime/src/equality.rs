@@ -2,11 +2,12 @@
 
 use std::rc::Rc;
 
-/// Equality in StarScript: values by content, objects by identity.
+/// Equality in StarScript: values by content, objects by their `equals`.
 ///
 /// - `int`, `float`, `bool` and `string` compare their values.
 /// - Lists compare their elements, in order.
-/// - Objects are equal only if they are the same object.
+/// - Objects run their class's `equals` (decision 92): by default it is
+///   true only for the same object.
 /// - `null` is only equal to `null`.
 pub trait StarEq {
     /// Whether `self == other` in StarScript.
@@ -38,11 +39,27 @@ impl<T: StarEq> StarEq for Option<T> {
     }
 }
 
-/// Objects: the same object, whatever class the references are seen as.
-impl<T: ?Sized> StarEq for Rc<T> {
+/// What objects of a class (`dyn Object` of its module) run for `==`: the
+/// `equals` of their class. The generated Rust implements it for each
+/// class.
+pub trait Equatable {
+    /// `this == other`: `this.equals(other)`.
+    fn equals_(this: &Rc<Self>, other: &Rc<Self>) -> bool;
+}
+
+/// Objects: their `equals`.
+impl<T: ?Sized + Equatable> StarEq for Rc<T> {
     fn star_eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(self, other)
+        T::equals_(self, other)
     }
+}
+
+/// Whether `this` and `other` are the same object, whatever class the
+/// references are seen as: what `equals` gives unless a class says
+/// otherwise.
+#[must_use]
+pub fn same_object<T: ?Sized>(this: &Rc<T>, other: &Rc<T>) -> bool {
+    std::ptr::addr_eq(Rc::as_ptr(this), Rc::as_ptr(other))
 }
 
 #[cfg(test)]
@@ -56,14 +73,30 @@ mod tests {
         assert!(!1.5_f32.star_eq(&2.5));
     }
 
+    /// An object whose `equals` compares the number it holds.
+    struct Counter(i32);
+
+    impl Equatable for Counter {
+        fn equals_(this: &Rc<Self>, other: &Rc<Self>) -> bool {
+            this.0 == other.0
+        }
+    }
+
     #[test]
-    fn objects_compare_by_identity() {
+    fn objects_compare_with_their_equals() {
+        let first = Rc::new(Counter(1));
+
+        assert!(first.star_eq(&Rc::new(Counter(1))));
+        assert!(!first.star_eq(&Rc::new(Counter(2))));
+    }
+
+    #[test]
+    fn same_object_is_identity() {
         let first = Rc::new(1);
         let same = Rc::clone(&first);
-        let equal_but_other = Rc::new(1);
 
-        assert!(first.star_eq(&same));
-        assert!(!first.star_eq(&equal_but_other));
+        assert!(same_object(&first, &same));
+        assert!(!same_object(&first, &Rc::new(1)));
     }
 
     #[test]

@@ -1711,11 +1711,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [x] V1b. Operators: `+` and `-` between vectors, `*` and `/` by a
             number (`v * 2.0`, `2.0 * v`), `-v`, and `+=`, `-=`, `*=`,
             `/=`, each giving a new vector; conformance program
-            `vector_operators`. `==` waits for `equals` (below).
+            `vector_operators`. `==` compares components since E1.
       - [ ] `equals`, `to_string()` and `copy()` on every class (owner's
             request of 2026-12-06; agreed then, all the recommended
             options), each part compiled and interpreted:
-        - [ ] E1. `equals`: each root class has `func equals(other: Root)
+        - [x] E1. `equals` (decision 92; conformance program `equality`): each root class has `func equals(other: Root)
               -> bool`, overridable (subclasses keep the root's parameter
               type and use `is`); by default the same object. `a == b`
               between objects calls `a.equals(b)` (`null` is handled

@@ -59,6 +59,7 @@ fn mark(expression: &mut Expression) -> bool {
         Expression::Arithmetic { left, right, .. }
         | Expression::Compare { left, right, .. }
         | Expression::Equal(left, right)
+        | Expression::SameObject(left, right)
         | Expression::And(left, right)
         | Expression::Or(left, right)
         | Expression::Then(left, right)

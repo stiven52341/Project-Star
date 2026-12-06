@@ -81,6 +81,25 @@ pub const VEC2_CLASS: &str = "Vec2";
 /// Name of the engine class of vectors of three `float` components.
 pub const VEC3_CLASS: &str = "Vec3";
 
+/// The method every class has that `==` runs (decision 92).
+pub const EQUALS_METHOD: &str = "equals";
+
+/// The parameter of `equals`: the object compared with.
+const EQUALS_PARAMETER: &str = "other";
+
+/// The engine classes that have objects and no base: each gives `equals`
+/// to its objects and those of its subclasses.
+const ENGINE_ROOT_CLASSES: [&str; 8] = [
+    GAME_CLASS,
+    COLOR_CLASS,
+    BODY_CLASS,
+    NODE_CLASS,
+    SOUND_CLASS,
+    TWEEN_OPTIONS_CLASS,
+    VEC2_CLASS,
+    VEC3_CLASS,
+];
+
 /// The method of vectors that makes an independent one.
 pub(super) const COPY_METHOD: &str = "copy";
 
@@ -262,6 +281,30 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
         false,
     ));
     classes.add(game);
+    add_equals_to_engine_roots(classes);
+}
+
+/// `equals` of the engine classes that have objects and no base, which
+/// their subclasses inherit (decision 92).
+fn add_equals_to_engine_roots(classes: &mut ClassTable) {
+    for name in ENGINE_ROOT_CLASSES {
+        if let Some(id) = classes.find(name) {
+            let method = equals_method(id);
+            classes.class_mut(id).methods.push(method);
+        }
+    }
+}
+
+/// `func equals(other: Root) -> bool` of the root class `root`: what `==`
+/// runs for its objects and those of its subclasses (decision 92).
+#[must_use]
+pub(super) fn equals_method(root: ClassId) -> MethodInfo {
+    native_method(
+        EQUALS_METHOD,
+        &[(EQUALS_PARAMETER, Type::Class(root))],
+        Type::Bool,
+        false,
+    )
 }
 
 /// `Color`: red, green, blue and opacity, from `0.0` to `1.0`, as image

@@ -447,8 +447,32 @@ class Player extends Node {
 ### Values at run time
 
 - `==` compares numbers, `bool`, `string` and lists **by content** (lists,
-  element by element); objects, **by identity** (whether they are the same
-  object). `null` is only equal to `null`.
+  element by element, and `contains` the same way); objects, with
+  **`equals`** (decision 92). `null` is only equal to `null`: it is checked
+  before `equals` runs, so `equals` never sees `null`. `a != b` is
+  `!(a == b)`.
+- **`equals`**: every class without a base has
+  `func equals(other: Class) -> bool`, which its subclasses inherit; `a == b`
+  between objects runs `a.equals(b)`, the version of `a`'s class. By
+  default it is true only for the **same object**. A class may write its
+  own, with `override` and exactly that form (the parameter is the root
+  class, also in subclasses, which check `other is Sub`):
+
+  ```
+  class Point {
+      var x: int
+      var y: int
+      override func equals(other: Point) -> bool {
+          return x == other.x && y == other.y
+      }
+  }
+  ```
+
+  Engine classes have theirs: `Vec2`, `Vec3` and `Color` compare their
+  components; nodes, bodies, sounds, games and tween options are equal only
+  to themselves (a node class may override `equals(other: Node)`). Inside
+  `equals`, `self == other` would run `equals` again without end: compare
+  the fields.
 - Integers **wrap around** on overflow (`2147483647 + 1` gives the minimum
   `int`), the same in debug and release builds. `as` between integer types
   keeps the lowest bits: `70000 as short` is `4464`.
@@ -882,8 +906,8 @@ class Space extends Game {
 - `Vec2` and `Vec3` are vectors of `float` components (decision 91). Like
   every object they are **shared**: after `const b = a`, `b.x = 5.0` also
   changes `a`. `a.copy()` gives an independent vector with the same
-  components. `to_string()` writes `(1.0, 2.0)`. `==` is true only for the
-  same vector, as for every object. They cannot be extended, nor passed to
+  components. `to_string()` writes `(1.0, 2.0)`. `==` compares their
+  components (their `equals`). They cannot be extended, nor passed to
   `parallel` functions.
 - Arithmetic with vectors gives a **new** vector: `a + b` and `a - b`
   between vectors of one kind, `v * 2.0` and `2.0 * v`, `v / 2.0`, and `-v`.

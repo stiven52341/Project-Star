@@ -1813,3 +1813,48 @@ fn vectors_only_combine_with_their_kind_and_numbers() {
         [invalid("float", "*=", "Vec2")]
     );
 }
+
+#[test]
+fn every_class_has_an_equals_it_may_override() {
+    let source = "class P { override func equals(other: P) -> bool { return true } }\n\
+                  class Q {}\n\
+                  class R extends Q { override func equals(other: Q) -> bool { return false } }\n\
+                  class Main { static func main() { const same: bool = P().equals(P()) && Q().equals(R()) } }";
+
+    assert_valid(source);
+}
+
+#[test]
+fn equals_is_written_as_every_class_has_it() {
+    let source = "class A { func equals(other: A) -> bool { return true } }\n\
+                  class B { override func equals(other: int) -> bool { return true } }\n\
+                  class C { var equals = 1 }\n\
+                  class D extends Node {
+ init() { super.init(\"d\") }
+ override func equals(other: D) -> bool { return true } }\n\
+                  class E {}\n\
+                  class F extends E { func equals(other: E) -> bool { return true } }";
+
+    assert_eq!(
+        errors(source),
+        [
+            Kind::ImplicitMethodWithoutOverride("equals".to_owned()),
+            Kind::ImplicitMethodMismatch {
+                name: "equals".to_owned(),
+                form: "func equals(other: B) -> bool".to_owned(),
+            },
+            Kind::ImplicitMethodMismatch {
+                name: "equals".to_owned(),
+                form: "func equals(other: C) -> bool".to_owned(),
+            },
+            Kind::OverrideMismatch {
+                name: "equals".to_owned(),
+                base: "Node".to_owned(),
+            },
+            Kind::MissingOverride {
+                name: "equals".to_owned(),
+                base: "E".to_owned(),
+            },
+        ]
+    );
+}

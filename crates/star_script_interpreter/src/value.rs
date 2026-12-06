@@ -196,9 +196,12 @@ impl Value {
         }
     }
 
-    /// `self == other` in StarScript: values by content, lists by their
-    /// elements in order. Lowering converts both sides to one type first,
-    /// so values of different types only meet `null`.
+    /// `self == other` in StarScript for values whose class runs the
+    /// engine's `equals`: values by content, vectors and colors by their
+    /// components, other objects by identity, lists by their elements in
+    /// order. The machine runs the `equals` a program's class gives.
+    /// Lowering converts both sides to one type first, so values of
+    /// different types only meet `null`.
     #[allow(clippy::float_cmp)] // StarScript's `==` is exact, like Rust's.
     pub(crate) fn star_eq(&self, other: &Self) -> Result<bool, RunError> {
         Ok(match (self, other) {
@@ -210,15 +213,15 @@ impl Value {
             (Self::Double(left), Self::Double(right)) => left == right,
             (Self::Bool(left), Self::Bool(right)) => left == right,
             (Self::String(left), Self::String(right)) => left == right,
-            (Self::Object(left), Self::Object(right)) => Rc::ptr_eq(left, right),
-            (Self::Color(left), Self::Color(right)) => Rc::ptr_eq(left, right),
-            (Self::Node(left), Self::Node(right)) => Rc::ptr_eq(left, right),
-            (Self::Game(left), Self::Game(right)) => Rc::ptr_eq(left, right),
-            (Self::Body(left), Self::Body(right)) => Rc::ptr_eq(left, right),
-            (Self::Sound(left), Self::Sound(right)) => Rc::ptr_eq(left, right),
-            (Self::TweenOptions(left), Self::TweenOptions(right)) => Rc::ptr_eq(left, right),
-            (Self::Vec2(left), Self::Vec2(right)) => Rc::ptr_eq(left, right),
-            (Self::Vec3(left), Self::Vec3(right)) => Rc::ptr_eq(left, right),
+            (Self::Color(left), Self::Color(right)) => {
+                left.engine.channels() == right.engine.channels()
+            }
+            (Self::Vec2(left), Self::Vec2(right)) => {
+                left.engine.components() == right.engine.components()
+            }
+            (Self::Vec3(left), Self::Vec3(right)) => {
+                left.engine.components() == right.engine.components()
+            }
             (Self::List(left), Self::List(right)) => {
                 if Rc::ptr_eq(left, right) {
                     return Ok(true);
@@ -234,8 +237,17 @@ impl Value {
                 }
                 true
             }
-            _ => false,
+            _ => self.same_object(other),
         })
+    }
+
+    /// Whether both are the same object (never for values that are not
+    /// objects).
+    pub(crate) fn same_object(&self, other: &Self) -> bool {
+        match (self.object(), other.object()) {
+            (Some(left), Some(right)) => std::ptr::addr_eq(left, right),
+            _ => false,
+        }
     }
 
     /// `self.to_string()`, written as the generated Rust writes it.

@@ -194,6 +194,9 @@ pub(crate) struct Class {
     /// objects that run at once and take no arguments, each with the
     /// function its objects run (decision 79).
     pub(crate) callable: Vec<(Arc<str>, FunctionId)>,
+    /// The `equals` its objects run, if a class of the program gives it
+    /// (decision 92); else the engine's.
+    pub(crate) equals: Option<FunctionId>,
 }
 
 impl Class {
@@ -442,6 +445,9 @@ pub(crate) enum EngineMethod {
     Sound(SoundMethod),
     /// A method of `Vec2` or `Vec3`, with the vector first.
     Vector(VectorMethod),
+    /// `equals(other)` of an engine class, with the object first: the
+    /// same components for vectors and colors, else the same object.
+    Equals,
     /// `Audio.volume()`.
     Volume,
     /// `Audio.set_volume(volume)`.
@@ -749,8 +755,12 @@ pub(crate) enum Expression {
         left: Box<Expression>,
         right: Box<Expression>,
     },
-    /// `left == right`, as StarScript compares values.
+    /// `left == right`, as StarScript compares values: objects with the
+    /// `equals` of their class (decision 92).
     Equal(Box<Expression>, Box<Expression>),
+    /// Whether two objects are the same one: the `equals` a class gets
+    /// unless it writes its own.
+    SameObject(Box<Expression>, Box<Expression>),
     /// `left && right`: the right side only runs if the left one holds.
     And(Box<Expression>, Box<Expression>),
     /// `left || right`: the right side only runs if the left one fails.
