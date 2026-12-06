@@ -1755,3 +1755,24 @@ fn debug_print_takes_nothing_else() {
         }]
     );
 }
+
+#[test]
+fn vectors_have_float_components_and_copies() {
+    assert_valid_body(
+        "const a = Vec2(1, 2.5)\na.x += speed\nconst b: Vec2 = a.copy()\nconst c = Vec3(0.0, 1.0, 2.0)\nc.z = b.y\nconst text: string = c.to_string()",
+    );
+    assert_eq!(
+        body_errors("const a = Vec2(1.0, 2.0)\na.z = 1.0"),
+        [Kind::UnknownMember {
+            owner: "Vec2".into(),
+            name: "z".into()
+        }]
+    );
+    assert_eq!(
+        body_errors("const a = Vec3(1.0, 2.0)"),
+        [Kind::WrongArgumentCount {
+            expected: 3,
+            found: 2
+        }]
+    );
+}

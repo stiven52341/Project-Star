@@ -14,7 +14,7 @@ use crate::semantic::{
     ANIMATOR_CLASS, BODY_CLASS, BONE_2D_CLASS, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, ClassId,
     ClassOrigin, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS, MethodInfo,
     NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS, SOUND_PLAYER_CLASS, SPRITE_CLASS,
-    SceneClassError, TWEEN_OPTIONS_CLASS, Type,
+    SceneClassError, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS, VEC3_CLASS,
 };
 
 /// The engine classes of nodes, which `Scene.load` creates itself.
@@ -52,9 +52,11 @@ const EXTENDABLE_NATIVE_CLASSES: [&str; 13] = [
 
 /// The engine classes that have objects, and so a module and a conversion
 /// in `AnyObject`.
-const NATIVE_OBJECT_CLASSES: [&str; 17] = [
+const NATIVE_OBJECT_CLASSES: [&str; 19] = [
     GAME_CLASS,
     COLOR_CLASS,
+    VEC2_CLASS,
+    VEC3_CLASS,
     BODY_CLASS,
     NODE_CLASS,
     SPRITE_CLASS,

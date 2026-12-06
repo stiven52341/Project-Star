@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use star_script_runtime::color::ColorFields;
 use star_script_runtime::game::GameFields;
+use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 
 use crate::error::RunError;
 use crate::host::{BodyObject, Interpreted, NodeParts, SoundObject, TweenOptionsObject};
@@ -60,6 +61,11 @@ pub(crate) enum Value {
     Sound(Rc<SoundObject>),
     /// A `TweenOptions`, with the runtime's fields of tween options.
     TweenOptions(Rc<TweenOptionsObject>),
+    /// A `Vec2`, with the runtime's fields of vectors: shared, as every
+    /// object.
+    Vec2(Rc<Object<Vec2Fields>>),
+    /// A `Vec3`, with the runtime's fields of vectors.
+    Vec3(Rc<Object<Vec3Fields>>),
 }
 
 /// An object: its class, the fields its script classes declare, and the
@@ -184,6 +190,8 @@ impl Value {
             Self::Body(object) => Some(&**object),
             Self::Sound(object) => Some(&**object),
             Self::TweenOptions(object) => Some(&**object),
+            Self::Vec2(object) => Some(&**object),
+            Self::Vec3(object) => Some(&**object),
             _ => None,
         }
     }
@@ -209,6 +217,8 @@ impl Value {
             (Self::Body(left), Self::Body(right)) => Rc::ptr_eq(left, right),
             (Self::Sound(left), Self::Sound(right)) => Rc::ptr_eq(left, right),
             (Self::TweenOptions(left), Self::TweenOptions(right)) => Rc::ptr_eq(left, right),
+            (Self::Vec2(left), Self::Vec2(right)) => Rc::ptr_eq(left, right),
+            (Self::Vec3(left), Self::Vec3(right)) => Rc::ptr_eq(left, right),
             (Self::List(left), Self::List(right)) => {
                 if Rc::ptr_eq(left, right) {
                     return Ok(true);
@@ -246,7 +256,9 @@ impl Value {
             | Self::Game(_)
             | Self::Body(_)
             | Self::Sound(_)
-            | Self::TweenOptions(_) => {
+            | Self::TweenOptions(_)
+            | Self::Vec2(_)
+            | Self::Vec3(_) => {
                 return Err(RunError::Internal("`to_string` of a value without text"));
             }
         })

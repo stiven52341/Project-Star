@@ -398,6 +398,13 @@ fn other_engine_classes_cannot_be_extended() {
         "classes cannot inherit from the engine class `Color` yet"
     );
 
+    let errors = compile_source("class Arrow extends Vec2 {\n init() { super.init(1.0, 0.0) }\n}")
+        .expect_err("engine base");
+    assert_eq!(
+        errors[0].to_string(),
+        "classes cannot inherit from the engine class `Vec2` yet"
+    );
+
     let errors = compile_source("class Loud extends Sound {}").expect_err("engine base");
     assert_eq!(
         errors[0].to_string(),
@@ -495,4 +502,16 @@ fn checked_fields_and_vars_are_checked_again_when_read() {
     assert!(code.contains(", \"enemy\")"), "{code}");
     assert!(code.contains(", \"other\")"), "{code}");
     assert!(code.contains("::star_script_runtime::proven("), "{code}");
+}
+
+#[test]
+fn vectors_are_objects_of_the_runtime() {
+    let code = rust(
+        "class Main {\n static func main() {\n const a = Vec2(1.0, 2.0)\n Debug.print(a.copy().to_string())\n }\n}",
+    );
+    assert!(
+        code.contains("::star_script_runtime::vectors::Vec2Fields"),
+        "{code}"
+    );
+    assert!(code.contains("crate::classes::Vec2::new("), "{code}");
 }

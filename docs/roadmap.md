@@ -1703,9 +1703,26 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             (conformance programs `null_checks` and `null_check_fault`).
             Decision 90.
   - To add:
-    - [ ] `Vec2` and `Vec3` as StarScript types (fields, operators,
-          methods such as length and normalized), compiled and
-          interpreted.
+    - [ ] `Vec2` and `Vec3` as StarScript types, in parts (decision 91:
+          shared objects with `float` components and `copy()`, chosen by
+          the owner on 2026-12-06), each compiled and interpreted:
+      - [x] V1a. `Vec2(x, y)`, `Vec3(x, y, z)`, their fields, `copy()`
+            and `to_string()`; conformance program `vectors`.
+      - [ ] V1b. Operators: `+` and `-` between vectors, `*` and `/` by a
+            number (`v * 2.0`, `2.0 * v`), `-v`, each giving a new vector.
+            To agree: whether `==` keeps comparing the object (as every
+            object) or compares the components.
+      - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
+            `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
+            `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants
+            `Vec2.ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` and those of
+            `Vec3` (`FORWARD`, `BACK`…), a new vector each time.
+      - [ ] V2. Engine properties: `position` and `scale` of `Node` and
+            `Node3D`, `global_position()`, `velocity` of `Body`,
+            `Input.vector(left, right, up, down)`.
+      - [ ] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
+            inspector.
+      - [ ] V4. Vectors in blueprints.
     - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
           which plans cascades and distances on top of them).
     - [ ] A ready-made 3D movement script with physics (part of 16b's

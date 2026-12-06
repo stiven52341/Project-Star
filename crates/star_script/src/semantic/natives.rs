@@ -75,6 +75,18 @@ pub const SCENE_CLASS: &str = "Scene";
 /// Name of the engine class of colors: of sprites and of the background.
 pub const COLOR_CLASS: &str = "Color";
 
+/// Name of the engine class of vectors of two `float` components.
+pub const VEC2_CLASS: &str = "Vec2";
+
+/// Name of the engine class of vectors of three `float` components.
+pub const VEC3_CLASS: &str = "Vec3";
+
+/// The method of vectors that makes an independent one.
+pub(super) const COPY_METHOD: &str = "copy";
+
+/// The method of vectors that writes their components.
+pub(super) const TO_STRING_METHOD: &str = "to_string";
+
 /// Name of the engine class of the sounds a game loads and plays.
 pub const SOUND_CLASS: &str = "Sound";
 
@@ -209,6 +221,8 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
 
     add_sound_class(classes);
     add_audio_class(classes);
+    add_vector_class(classes, VEC2_CLASS, &["x", "y"]);
+    add_vector_class(classes, VEC3_CLASS, &["x", "y", "z"]);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -266,6 +280,28 @@ fn add_color_class(classes: &mut ClassTable) -> ClassId {
         .collect();
     color.constructor = Some(native_constructor(&channels));
     classes.add(color)
+}
+
+/// `Vec2` or `Vec3`: `float` components called `components`. They are
+/// objects, shared like the others; `copy()` makes an independent one
+/// (decision 91).
+fn add_vector_class(classes: &mut ClassTable, name: &str, components: &[&str]) {
+    let mut vector = ClassInfo::new(name.to_owned(), ClassOrigin::Native);
+    let parameters: Vec<(&str, Type)> = components
+        .iter()
+        .map(|component| (*component, Type::Float))
+        .collect();
+    vector.fields = components
+        .iter()
+        .map(|component| native_field(component, Type::Float))
+        .collect();
+    vector.constructor = Some(native_constructor(&parameters));
+    let id = classes.add(vector);
+    let methods = [
+        native_method(COPY_METHOD, &[], Type::Class(id), false),
+        native_method(TO_STRING_METHOD, &[], Type::String, false),
+    ];
+    classes.class_mut(id).methods.extend(methods);
 }
 
 /// `Node`: an object of the scene tree, placed relative to its parent. The

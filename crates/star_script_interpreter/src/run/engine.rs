@@ -20,6 +20,7 @@ use star_script_runtime::node_classes::{
 use star_script_runtime::nodes::{self, Host as _, Node3dFields};
 use star_script_runtime::sound_players::SoundPlayerFields;
 use star_script_runtime::tweens::{self, Goal, Tween, TweenOptionsFields};
+use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 use star_script_runtime::{Field, List};
 use star_script_runtime::{animations, machines, tracks};
 
@@ -31,7 +32,7 @@ use crate::host::{
 use crate::play;
 use crate::tree::{
     BodyMethod, BodyShape, ClassRef, EngineClass, EngineField, EngineMethod, FieldRef, NodeMethod,
-    SoundMethod, TweenGoal,
+    SoundMethod, TweenGoal, VectorMethod,
 };
 use crate::value::{Object, Value};
 
@@ -121,6 +122,8 @@ fn slot(object: &Value, field: EngineField) -> Result<Slot<'_>, RunError> {
         Value::Body(body) => body_slot(&body.engine, field),
         Value::Sound(sound) => sound_slot(&sound.engine, field),
         Value::TweenOptions(options) => tween_options_slot(&options.engine, field),
+        Value::Vec2(vector) => vec2_slot(&vector.engine, field),
+        Value::Vec3(vector) => vec3_slot(&vector.engine, field),
         _ => None,
     };
     slot.ok_or(MISSING_ENGINE_FIELD)
@@ -132,6 +135,23 @@ fn color_slot(color: &ColorFields, field: EngineField) -> Option<Slot<'_>> {
         EngineField::Green => &color.g,
         EngineField::Blue => &color.b,
         EngineField::Alpha => &color.a,
+        _ => return None,
+    }))
+}
+
+fn vec2_slot(vector: &Vec2Fields, field: EngineField) -> Option<Slot<'_>> {
+    Some(Slot::Float(match field {
+        EngineField::X => &vector.x,
+        EngineField::Y => &vector.y,
+        _ => return None,
+    }))
+}
+
+fn vec3_slot(vector: &Vec3Fields, field: EngineField) -> Option<Slot<'_>> {
+    Some(Slot::Float(match field {
+        EngineField::X => &vector.x,
+        EngineField::Y => &vector.y,
+        EngineField::Z => &vector.z,
         _ => return None,
     }))
 }
@@ -341,6 +361,20 @@ pub(super) fn new_object(
             let channels = ColorFields::new(float(r)?, float(g)?, float(b)?, float(a)?);
             Value::Color(Rc::new(Object::new(class, fields, channels)))
         }
+        EngineClass::Vec2 => {
+            let [x, y] = arguments else {
+                return Err(RunError::Internal("`Vec2` without its two components"));
+            };
+            let components = Vec2Fields::new(float(x)?, float(y)?);
+            Value::Vec2(Rc::new(Object::new(class, fields, components)))
+        }
+        EngineClass::Vec3 => {
+            let [x, y, z] = arguments else {
+                return Err(RunError::Internal("`Vec3` without its three components"));
+            };
+            let components = Vec3Fields::new(float(x)?, float(y)?, float(z)?);
+            Value::Vec3(Rc::new(Object::new(class, fields, components)))
+        }
         EngineClass::Game => {
             let root = game_root();
             play::set_game_root(&root);
@@ -478,6 +512,7 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
         (EngineMethod::Body(method), [Value::Body(body), arguments @ ..]) => {
             body_method(method, &body.engine, arguments)?
         }
+        (EngineMethod::Vector(method), [vector]) => vector_method(method, vector)?,
         (EngineMethod::LoadSound, [path]) => {
             SoundFields::load(text(path)?).map_or(Value::Null, |fields| {
                 Value::Sound(Rc::new(Object::new(
@@ -549,6 +584,30 @@ fn body_method(
         (BodyMethod::JustSeparated, []) => contacts(Contact::JustSeparated),
         _ => return Err(RunError::Internal("method of `Body` with other arguments")),
     })
+}
+
+/// Runs the method of `Vec2` or `Vec3` `method` on `vector`.
+fn vector_method(method: VectorMethod, vector: &Value) -> Result<Value, RunError> {
+    Ok(match (method, vector) {
+        (VectorMethod::Copy, Value::Vec2(vector)) => Value::Vec2(Rc::new(Object::new(
+            EngineClass::Vec2.class(),
+            Vec::new(),
+            vector.engine.copy(),
+        ))),
+        (VectorMethod::Copy, Value::Vec3(vector)) => Value::Vec3(Rc::new(Object::new(
+            EngineClass::Vec3.class(),
+            Vec::new(),
+            vector.engine.copy(),
+        ))),
+        (VectorMethod::ToString, Value::Vec2(vector)) => text_value(vector.engine.to_text()),
+        (VectorMethod::ToString, Value::Vec3(vector)) => text_value(vector.engine.to_text()),
+        _ => return Err(RunError::Internal("method of vectors on another value")),
+    })
+}
+
+/// A `string` value of `text`.
+fn text_value(text: String) -> Value {
+    Value::String(Arc::from(text))
 }
 
 /// Runs the method of `Sound` `method` on the fields `sound`.

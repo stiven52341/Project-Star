@@ -108,12 +108,14 @@ pub(crate) enum EngineClass {
     Bone2D,
     Model,
     SoundPlayer,
+    Vec2,
+    Vec3,
 }
 
 impl EngineClass {
     /// Every engine class the interpreter knows, in the order of their
     /// places.
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 19] = [
         Self::Color,
         Self::Node,
         Self::Camera2D,
@@ -131,6 +133,8 @@ impl EngineClass {
         Self::Bone2D,
         Self::Model,
         Self::SoundPlayer,
+        Self::Vec2,
+        Self::Vec3,
     ];
 
     /// Its place among the classes.
@@ -158,6 +162,8 @@ impl EngineClass {
             Self::Bone2D => "Bone2D",
             Self::Model => "Model",
             Self::SoundPlayer => "SoundPlayer",
+            Self::Vec2 => "Vec2",
+            Self::Vec3 => "Vec3",
         }
     }
 }
@@ -434,6 +440,8 @@ pub(crate) enum EngineMethod {
     LoadSound,
     /// A method of `Sound`, with the sound first.
     Sound(SoundMethod),
+    /// A method of `Vec2` or `Vec3`, with the vector first.
+    Vector(VectorMethod),
     /// `Audio.volume()`.
     Volume,
     /// `Audio.set_volume(volume)`.
@@ -464,6 +472,13 @@ pub(crate) enum BodyMethod {
     Touching,
     JustTouched,
     JustSeparated,
+}
+
+/// A method of `Vec2` and `Vec3` that the runtime's fields of vectors run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VectorMethod {
+    Copy,
+    ToString,
 }
 
 /// A method of `Sound` that the runtime's fields of sounds run.

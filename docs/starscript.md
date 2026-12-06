@@ -503,6 +503,8 @@ The engine provides them; their names cannot be used for other classes.
 | `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2) |
 | `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `fov: float` (about 1.047 radians: 60°), `main: bool` (`false`) |
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
+| `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string` |
+| `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string` |
 | `Scene` | `static load(path: string) -> Node?`, `static find_by_name(name: string) -> Node?`, `static find_by_tag(tag: string) -> [Node]` |
 | `Sound` | no `init`: `static load(path: string) -> Sound?`; fields `volume: float` (1.0), `looping: bool` (`false`), `group: string` (`""`: the group of sounds it plays in); `play()`, `stop()`, `is_playing() -> bool` |
 | `Audio` | `static volume() -> float`, `static set_volume(volume: float)`; `static group_volume(group: string) -> float`, `static set_group_volume(group: string, volume: float)`: the volume of a group of sounds (music, effects…), which scales the sounds and players of that `group`; groups start as `[audio.groups]` of `project.toml` says, at 1.0 otherwise (decision 87) |
@@ -877,6 +879,18 @@ class Space extends Game {
   keeps it as it is, `Color(1.0, 1.0, 1.0, 0.5)` makes it half transparent.
   `background` fills the window behind everything. Colors are objects:
   sprites given the same `Color` change together when it changes.
+- `Vec2` and `Vec3` are vectors of `float` components (decision 91). Like
+  every object they are **shared**: after `const b = a`, `b.x = 5.0` also
+  changes `a`. `a.copy()` gives an independent vector with the same
+  components. `to_string()` writes `(1.0, 2.0)`. `==` is true only for the
+  same vector, as for every object. They cannot be extended, nor passed to
+  `parallel` functions.
+
+  ```
+  const start = Vec2(1.0, 2.0)
+  const target = start.copy()
+  target.x += 3.0       // start is still (1.0, 2.0)
+  ```
 - Fields of the engine classes are not redeclared by subclasses, and their
   own fields with a default value are assigned after `super.init(…)`.
 - A program in which no class extends `Game` (and none has `static func

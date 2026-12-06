@@ -41,6 +41,7 @@ pub mod tasks;
 mod test_host;
 pub mod tracks;
 pub mod tweens;
+pub mod vectors;
 
 pub use equality::StarEq;
 pub use fault::{

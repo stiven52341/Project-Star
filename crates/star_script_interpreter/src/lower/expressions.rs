@@ -5,7 +5,8 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
-    BuiltinMethod, ClassId, ClassOrigin, Execution, LocalId, Resolution, Type, is_debug_print,
+    BuiltinMethod, ClassId, ClassOrigin, Execution, LocalId, Resolution, Type, VEC2_CLASS,
+    VEC3_CLASS, is_debug_print,
 };
 
 use super::Member;
@@ -14,7 +15,7 @@ use crate::error::LowerError;
 use crate::tree::{
     self, Arithmetic, BodyMethod, BodyShape, ClassRef, Comparison, Coroutine, EngineCall,
     EngineMethod, Expression, MethodTarget, NodeMethod, NumberType, Recheck, SoundMethod,
-    TweenGoal,
+    TweenGoal, VectorMethod,
 };
 
 /// The engine class with the game's clock.
@@ -714,6 +715,8 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
         (SOUND_CLASS, "play") => EngineMethod::Sound(SoundMethod::Play),
         (SOUND_CLASS, "stop") => EngineMethod::Sound(SoundMethod::Stop),
         (SOUND_CLASS, "is_playing") => EngineMethod::Sound(SoundMethod::IsPlaying),
+        (VEC2_CLASS | VEC3_CLASS, "copy") => EngineMethod::Vector(VectorMethod::Copy),
+        (VEC2_CLASS | VEC3_CLASS, "to_string") => EngineMethod::Vector(VectorMethod::ToString),
         _ => return None,
     })
 }

@@ -124,7 +124,9 @@ fn send(value: &Value) -> Result<Sent, RunError> {
         | Value::Game(_)
         | Value::Body(_)
         | Value::Sound(_)
-        | Value::TweenOptions(_) => {
+        | Value::TweenOptions(_)
+        | Value::Vec2(_)
+        | Value::Vec3(_) => {
             return Err(RunError::Internal(
                 "an object sent to a `parallel` function",
             ));

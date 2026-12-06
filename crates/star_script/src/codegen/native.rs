@@ -100,6 +100,8 @@ pub(super) fn node_modules(out: &mut Writer) {
     let modules = [
         HOST,
         COLOR_MODULE,
+        VEC2_MODULE,
+        VEC3_MODULE,
         BODY_MODULE,
         NODE_MODULE,
         SCENE_MODULE,
@@ -151,6 +153,134 @@ pub mod Color {
     /// Creates an object of this class.
     pub fn new(r: f32, g: f32, b: f32, a: f32) -> Ref {
         ::std::rc::Rc::new(Instance { Color: Fields::new(r, g, b, a) })
+    }
+}";
+
+const VEC2_MODULE: &str = "/// `class Vec2`, provided by the engine.
+pub mod Vec2 {
+    /// A reference to an object of this class.
+    pub type Ref = ::std::rc::Rc<dyn Object>;
+
+    /// The fields of a vector: its 2 components.
+    pub type Fields = ::star_script_runtime::vectors::Vec2Fields;
+
+    /// Gives access to the fields of this class.
+    pub trait HasFields {
+        fn fields(&self) -> &Fields;
+    }
+
+    /// What a vector can do.
+    pub trait Object: crate::AnyObject + HasFields {
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
+    }
+
+    /// The methods of a vector: what `star_script_runtime::vectors` does
+    /// with its fields.
+    pub struct Methods;
+
+    impl Methods {
+        /// `func copy`
+        pub fn copy(this_: &Ref) -> Ref {
+            of_(HasFields::fields(&**this_).copy())
+        }
+
+        /// `func to_string`
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            HasFields::fields(&**this_).to_text()
+        }
+    }
+
+    /// An object created as this class.
+    pub struct Instance {
+        pub Vec2: Fields,
+    }
+
+    impl HasFields for Instance {
+        fn fields(&self) -> &Fields { &self.Vec2 }
+    }
+
+    impl crate::AnyObject for Instance {
+        fn Vec2(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
+    }
+
+    impl Object for Instance {
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
+    }
+
+    /// A vector with the fields `fields`.
+    pub fn of_(fields: Fields) -> Ref {
+        ::std::rc::Rc::new(Instance { Vec2: fields })
+    }
+
+    /// Creates an object of this class.
+    pub fn new(x: f32, y: f32) -> Ref {
+        of_(Fields::new(x, y))
+    }
+}";
+
+const VEC3_MODULE: &str = "/// `class Vec3`, provided by the engine.
+pub mod Vec3 {
+    /// A reference to an object of this class.
+    pub type Ref = ::std::rc::Rc<dyn Object>;
+
+    /// The fields of a vector: its 3 components.
+    pub type Fields = ::star_script_runtime::vectors::Vec3Fields;
+
+    /// Gives access to the fields of this class.
+    pub trait HasFields {
+        fn fields(&self) -> &Fields;
+    }
+
+    /// What a vector can do.
+    pub trait Object: crate::AnyObject + HasFields {
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
+    }
+
+    /// The methods of a vector: what `star_script_runtime::vectors` does
+    /// with its fields.
+    pub struct Methods;
+
+    impl Methods {
+        /// `func copy`
+        pub fn copy(this_: &Ref) -> Ref {
+            of_(HasFields::fields(&**this_).copy())
+        }
+
+        /// `func to_string`
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            HasFields::fields(&**this_).to_text()
+        }
+    }
+
+    /// An object created as this class.
+    pub struct Instance {
+        pub Vec3: Fields,
+    }
+
+    impl HasFields for Instance {
+        fn fields(&self) -> &Fields { &self.Vec3 }
+    }
+
+    impl crate::AnyObject for Instance {
+        fn Vec3(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
+    }
+
+    impl Object for Instance {
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
+    }
+
+    /// A vector with the fields `fields`.
+    pub fn of_(fields: Fields) -> Ref {
+        ::std::rc::Rc::new(Instance { Vec3: fields })
+    }
+
+    /// Creates an object of this class.
+    pub fn new(x: f32, y: f32, z: f32) -> Ref {
+        of_(Fields::new(x, y, z))
     }
 }";
 
