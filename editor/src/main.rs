@@ -29,6 +29,7 @@ mod sound_editor;
 mod states_editor;
 mod style;
 mod texts;
+mod undo;
 mod workspace;
 
 use std::process::ExitCode;

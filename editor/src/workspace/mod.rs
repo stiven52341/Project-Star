@@ -52,9 +52,10 @@ use crate::project::{
     ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_show_fps, set_show_fps,
 };
 use crate::project_check::Problem;
-use crate::scene_editor::{AssetFiles, SceneDocument};
+use crate::scene_editor::AssetFiles;
 use crate::style::ERROR_COLOR;
 use crate::texts::{self, Language};
+use crate::undo::Undoable;
 
 const SIDE_PANEL_WIDTH: f32 = 260.0;
 const SIDE_PANEL_MIN_WIDTH: f32 = 180.0;
@@ -340,10 +341,10 @@ impl EditorWindow {
     /// window must do because of it.
     fn show_menu(&mut self, ui: &mut egui::Ui) -> Option<EditorAction> {
         let steps = self
-            .shown_scene()
-            .map_or_else(UndoSteps::default, |scene| UndoSteps {
-                can_undo: scene.can_undo(),
-                can_redo: scene.can_redo(),
+            .shown_undoable()
+            .map_or_else(UndoSteps::default, |shown| UndoSteps {
+                can_undo: shown.can_undo(),
+                can_redo: shown.can_redo(),
             });
         let state = MenuState {
             can_save: self.documents.active_is_unsaved(),
@@ -357,13 +358,13 @@ impl EditorWindow {
             match show_menu_bar(ui, state) {
                 Some(MenuAction::Save) => self.documents.save_active(),
                 Some(MenuAction::Undo) => {
-                    if let Some(scene) = self.shown_scene() {
-                        scene.undo();
+                    if let Some(shown) = self.shown_undoable() {
+                        shown.undo();
                     }
                 }
                 Some(MenuAction::Redo) => {
-                    if let Some(scene) = self.shown_scene() {
-                        scene.redo();
+                    if let Some(shown) = self.shown_undoable() {
+                        shown.redo();
                     }
                 }
                 Some(MenuAction::CloseProject) => action = self.leave(Leaving::CloseProject),
@@ -395,28 +396,37 @@ impl EditorWindow {
         action
     }
 
-    /// The scene, if its tab is the one shown.
-    fn shown_scene(&mut self) -> Option<&mut SceneDocument> {
+    /// The document shown, if “Undo” and “Redo” act on it: the scene, or
+    /// an image's tab.
+    fn shown_undoable(&mut self) -> Option<&mut dyn Undoable> {
+        // The scene is not borrowed through `active`, which borrows every
+        // document.
+        if matches!(self.documents.active(), ActiveDocument::Scene) {
+            return self
+                .documents
+                .scene_mut()
+                .map(|scene| scene as &mut dyn Undoable);
+        }
         match self.documents.active() {
-            ActiveDocument::Scene => self.documents.scene_mut(),
-            ActiveDocument::Blueprint(_)
+            ActiveDocument::Slices(tab) => Some(tab),
+            ActiveDocument::Scene
+            | ActiveDocument::Blueprint(_)
             | ActiveDocument::Script(_)
             | ActiveDocument::Frames(_)
             | ActiveDocument::States(_)
             | ActiveDocument::Sound(_)
-            | ActiveDocument::Mixer(_)
-            | ActiveDocument::Slices(_) => None,
+            | ActiveDocument::Mixer(_) => None,
         }
     }
 
-    /// `Ctrl+Z` undoes the last change to the scene shown, and
-    /// `Ctrl+Shift+Z` or `Ctrl+Y` redo it, while no text is being typed:
-    /// text fields undo their own text.
+    /// `Ctrl+Z` undoes the last change to the document shown (the scene,
+    /// or an image's tab), and `Ctrl+Shift+Z` or `Ctrl+Y` redo it, while no
+    /// text is being typed: text fields undo their own text.
     fn undo_from_keys(&mut self, context: &egui::Context) {
         if context.egui_wants_keyboard_input() {
             return;
         }
-        let Some(scene) = self.shown_scene() else {
+        let Some(shown) = self.shown_undoable() else {
             return;
         };
         let (redo, undo) = context.input_mut(|input| {
@@ -426,9 +436,9 @@ impl EditorWindow {
             (redo, !redo && input.consume_shortcut(&UNDO_SHORTCUT))
         });
         if redo {
-            scene.redo();
+            shown.redo();
         } else if undo {
-            scene.undo();
+            shown.undo();
         }
     }
 

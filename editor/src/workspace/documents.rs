@@ -64,7 +64,7 @@ impl Tab {
         }
     }
 
-    const fn is_unsaved(&self) -> bool {
+    fn is_unsaved(&self) -> bool {
         match self {
             Self::Blueprint(tab) => tab.is_unsaved(),
             Self::Script(tab) => tab.is_unsaved(),

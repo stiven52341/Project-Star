@@ -62,6 +62,7 @@ use self::tree_view::{MenuContext, TreeAction, TreeState, TreeView};
 use crate::project::ProjectDimension;
 use crate::style::ERROR_COLOR;
 use crate::texts;
+use crate::undo::Undoable;
 
 /// A scene open in the editor.
 pub(crate) struct SceneDocument {
@@ -531,26 +532,6 @@ impl SceneDocument {
         }
     }
 
-    /// Whether there is a change to undo.
-    pub(crate) fn can_undo(&self) -> bool {
-        self.history.as_ref().is_some_and(SceneHistory::can_undo)
-    }
-
-    /// Whether there is a change undone to redo.
-    pub(crate) fn can_redo(&self) -> bool {
-        self.history.as_ref().is_some_and(SceneHistory::can_redo)
-    }
-
-    /// Takes the scene back to how it was before the last change.
-    pub(crate) fn undo(&mut self) {
-        self.travel(SceneHistory::undo);
-    }
-
-    /// Makes again the last change undone.
-    pub(crate) fn redo(&mut self) {
-        self.travel(SceneHistory::redo);
-    }
-
     /// Shows the scene `step` takes the history to, if it takes it anywhere.
     fn travel(&mut self, step: fn(&mut SceneHistory, Now<'_>) -> Option<Snapshot>) {
         let (Ok(outline), Some(history)) = (&mut self.content, &mut self.history) else {
@@ -772,6 +753,24 @@ fn unique_child_name(outline: &SceneOutline, parent: usize, base: &str) -> Strin
         .map(|number| format!("{base}{number}"))
         .find(|name| !taken(name))
         .unwrap_or_else(|| base.to_owned())
+}
+
+impl Undoable for SceneDocument {
+    fn can_undo(&self) -> bool {
+        self.history.as_ref().is_some_and(SceneHistory::can_undo)
+    }
+
+    fn can_redo(&self) -> bool {
+        self.history.as_ref().is_some_and(SceneHistory::can_redo)
+    }
+
+    fn undo(&mut self) {
+        self.travel(SceneHistory::undo);
+    }
+
+    fn redo(&mut self) {
+        self.travel(SceneHistory::redo);
+    }
 }
 
 #[cfg(test)]

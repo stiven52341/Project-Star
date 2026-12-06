@@ -11,6 +11,7 @@ mod brush;
 mod canvas;
 mod generator;
 mod handles;
+mod paint_history;
 mod painting;
 
 use std::path::{Path, PathBuf};
@@ -29,6 +30,7 @@ use crate::image_settings_file::update_image_settings;
 use crate::image_texture::{color_image, load_image_texture};
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
+use crate::undo::Undoable;
 
 /// Names new slices get: `slice1`, `slice2`…
 const NEW_SLICE_PREFIX: &str = "slice";
@@ -109,7 +111,7 @@ impl SlicesTab {
 
     /// Whether the slices or the pixels changed since they were opened or
     /// saved.
-    pub(crate) const fn is_unsaved(&self) -> bool {
+    pub(crate) fn is_unsaved(&self) -> bool {
         self.unsaved || self.painting.is_unsaved()
     }
 
@@ -302,6 +304,31 @@ impl SlicesTab {
     }
 }
 
+/// Strokes are undone while the tab paints; its slices keep no steps.
+impl Undoable for SlicesTab {
+    fn can_undo(&self) -> bool {
+        self.mode == Mode::Paint && self.painting.can_undo()
+    }
+
+    fn can_redo(&self) -> bool {
+        self.mode == Mode::Paint && self.painting.can_redo()
+    }
+
+    fn undo(&mut self) {
+        if self.mode == Mode::Paint {
+            let shown = self.painting.undo().and_then(color_image);
+            self.image.show(shown);
+        }
+    }
+
+    fn redo(&mut self) {
+        if self.mode == Mode::Paint {
+            let shown = self.painting.redo().and_then(color_image);
+            self.image.show(shown);
+        }
+    }
+}
+
 /// The image of the tab, loaded the first time it is shown, when there is
 /// a context to load it into.
 enum TabImage {
@@ -323,6 +350,14 @@ impl TabImage {
         match self {
             Self::Loaded(texture) => Some(texture),
             Self::NotLoaded | Self::Failed => None,
+        }
+    }
+
+    /// Shows `pixels` instead of what the texture had, if there are some
+    /// and it is loaded.
+    fn show(&mut self, pixels: Option<egui::ColorImage>) {
+        if let (Self::Loaded(texture), Some(pixels)) = (self, pixels) {
+            texture.set(pixels, egui::TextureOptions::NEAREST);
         }
     }
 }

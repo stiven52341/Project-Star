@@ -1047,6 +1047,13 @@ slices, if they changed). The view of the scene watches the files of the
 images it made into textures (`workspace/viewport_assets.rs`, a
 `FileWatcher`) and gives their textures the new pixels when they change,
 painted in the editor or in another program.
+Each stroke is one step of **Undo** and **Redo** (the Edit menu, `Ctrl+Z`,
+`Ctrl+Shift+Z` or `Ctrl+Y`), kept as the rectangle of pixels it changed,
+before and after, the newest 100 (`slices_editor/paint_history.rs`);
+undoing back to the pixels saved leaves nothing to save. The workspace
+sends Undo and Redo to the document shown through the `Undoable` trait
+(`undo.rs`): the scene, or an image's tab while it paints (its slices keep
+no steps).
 
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.

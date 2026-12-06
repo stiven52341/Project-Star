@@ -10,11 +10,11 @@ use crate::texts::{self, Language};
 pub(crate) const SAVE_SHORTCUT: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
 
-/// Undoes the last change to the scene.
+/// Undoes the last change to the document shown.
 pub(crate) const UNDO_SHORTCUT: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Z);
 
-/// Makes again the last change undone in the scene.
+/// Makes again the last change undone in the document shown.
 pub(crate) const REDO_SHORTCUT: egui::KeyboardShortcut = egui::KeyboardShortcut::new(
     egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
     egui::Key::Z,
@@ -42,7 +42,7 @@ pub(crate) enum MenuAction {
     OpenMixer,
 }
 
-/// Whether the scene shown has changes to undo and to redo.
+/// Whether the document shown has changes to undo and to redo.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct UndoSteps {
     pub(crate) can_undo: bool,

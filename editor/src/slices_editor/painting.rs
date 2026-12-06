@@ -2,7 +2,8 @@
 //! and an eraser of a square brush, and the color they paint, on the
 //! image's own pixels. A copy of them is read the first time the mode is
 //! used, and written back to the same file with “Save”; only PNG images
-//! are painted, as JPEG would lose quality each time it is written.
+//! are painted, as JPEG would lose quality each time it is written. Each
+//! stroke is undone and redone at once (`paint_history`).
 
 use std::fs;
 use std::path::Path;
@@ -14,6 +15,7 @@ use star_engine::star_core::{Image, Rgba8};
 use star_engine::star_render::PixelRegion;
 
 use super::brush::{MAX_BRUSH, PixelPoint, brush_start, paint_line, stamp};
+use super::paint_history::PaintHistory;
 use crate::image_canvas::CanvasFrame;
 use crate::texts;
 
@@ -49,8 +51,10 @@ pub(super) struct Painting {
     brush: u32,
     /// The pixel the stroke painted last frame, while one goes on.
     last_point: Option<PixelPoint>,
-    /// Whether the pixels changed since they were read or saved.
-    unsaved: bool,
+    /// The pixels as they were when the stroke going on began.
+    stroke_before: Option<Image>,
+    /// The strokes to undo and redo, and whether the pixels are saved.
+    history: PaintHistory,
 }
 
 impl Default for Painting {
@@ -61,15 +65,43 @@ impl Default for Painting {
             color: DEFAULT_COLOR,
             brush: 1,
             last_point: None,
-            unsaved: false,
+            stroke_before: None,
+            history: PaintHistory::default(),
         }
     }
 }
 
 impl Painting {
-    /// Whether the pixels changed since they were read or saved.
-    pub(super) const fn is_unsaved(&self) -> bool {
-        self.unsaved
+    /// Whether the pixels changed since they were read or saved: a stroke
+    /// going on counts.
+    pub(super) fn is_unsaved(&self) -> bool {
+        self.history.is_unsaved() || self.stroke_before.is_some()
+    }
+
+    /// Whether a stroke can be undone.
+    pub(super) fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    /// Whether a stroke undone can be painted again.
+    pub(super) fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    /// Undoes the last stroke (ending the one going on first). Returns the
+    /// pixels if they changed, to show them.
+    pub(super) fn undo(&mut self) -> Option<&Image> {
+        self.end_stroke();
+        let image = self.pixels.as_mut()?.as_mut().ok()?;
+        self.history.undo(image).then_some(&*image)
+    }
+
+    /// Paints again the last stroke undone. Returns the pixels if they
+    /// changed, to show them.
+    pub(super) fn redo(&mut self) -> Option<&Image> {
+        self.end_stroke();
+        let image = self.pixels.as_mut()?.as_mut().ok()?;
+        self.history.redo(image).then_some(&*image)
     }
 
     /// The pixels as they are painted, if they were read: what “Grid…”
@@ -119,21 +151,34 @@ impl Painting {
         let held = frame.response.is_pointer_button_down_on()
             && ui.input(|input| input.pointer.primary_down());
         let Some(point) = pointer.filter(|_| held) else {
-            self.last_point = None;
+            self.end_stroke();
             return None;
         };
         let color = match self.tool {
             Tool::Pencil => self.color,
             Tool::Eraser => CLEAR,
         };
-        let from = self.last_point.replace(point);
         let image = self.pixels.as_mut()?.as_mut().ok()?;
+        let from = self.last_point.replace(point);
+        if from.is_none() {
+            self.stroke_before = Some(image.clone());
+        }
         let changed = match from {
             Some(from) => paint_line(image, from, point, self.brush, color),
             None => stamp(image, point, self.brush, color),
         };
-        self.unsaved |= changed;
         changed.then_some(&*image)
+    }
+
+    /// Ends the stroke going on, if one is, keeping it as a step to undo.
+    fn end_stroke(&mut self) {
+        self.last_point = None;
+        let Some(before) = self.stroke_before.take() else {
+            return;
+        };
+        if let Some(Ok(image)) = &self.pixels {
+            self.history.record(&before, image);
+        }
     }
 
     /// Writes the pixels to the image's file at `path` of the `assets`
@@ -143,7 +188,8 @@ impl Painting {
     ///
     /// Why they could not be written.
     pub(super) fn save(&mut self, assets: &Path, path: &str) -> Result<(), String> {
-        if !self.unsaved {
+        self.end_stroke();
+        if !self.history.is_unsaved() {
             return Ok(());
         }
         let Some(image) = self.painted() else {
@@ -151,7 +197,7 @@ impl Painting {
         };
         let bytes = encode_png(image).map_err(|error| error.to_string())?;
         fs::write(assets.join(path), bytes).map_err(|error| error.to_string())?;
-        self.unsaved = false;
+        self.history.mark_saved();
         Ok(())
     }
 }
@@ -237,17 +283,68 @@ mod tests {
         let mut painting = Painting::default();
         assert_eq!(painting.prepare(&assets, "hero.png"), None);
 
-        let pixels = painting
-            .pixels
-            .as_mut()
-            .and_then(|pixels| pixels.as_mut().ok());
-        assert!(stamp(pixels.expect("read"), [1, 0], 1, [1, 2, 3, 4]));
-        painting.unsaved = true;
+        paint_pixel(&mut painting, [1, 0], [1, 2, 3, 4]);
+        assert!(painting.is_unsaved());
         painting.save(&assets, "hero.png").expect("saved");
 
         let saved = decode_png(&fs::read(assets.join("hero.png")).expect("read")).expect("png");
         assert_eq!(saved.pixel(0, 0), Some([9; 4]));
         assert_eq!(saved.pixel(1, 0), Some([1, 2, 3, 4]));
+        assert!(!painting.is_unsaved());
+    }
+
+    /// Paints a stroke of one pixel at `point`, as a click would.
+    fn paint_pixel(painting: &mut Painting, point: PixelPoint, color: Rgba8) {
+        let image = painting
+            .pixels
+            .as_mut()
+            .and_then(|pixels| pixels.as_mut().ok());
+        let image = image.expect("read");
+        painting.stroke_before = Some(image.clone());
+        assert!(stamp(image, point, 1, color));
+        painting.end_stroke();
+    }
+
+    #[test]
+    fn strokes_are_undone_and_redone_whole() {
+        let assets = assets("undo");
+        write_png(
+            &assets,
+            "hero.png",
+            &Image::from_rgba8(2, 1, vec![0; 8]).expect("image"),
+        );
+        let mut painting = Painting::default();
+        assert_eq!(painting.prepare(&assets, "hero.png"), None);
+        paint_pixel(&mut painting, [0, 0], [5; 4]);
+        paint_pixel(&mut painting, [1, 0], [6; 4]);
+
+        let undone = painting.undo().map(|image| image.pixel(1, 0));
+        assert_eq!(undone, Some(Some([0; 4])));
+        assert_eq!(
+            painting.painted().and_then(|image| image.pixel(0, 0)),
+            Some([5; 4])
+        );
+        let redone = painting.redo().map(|image| image.pixel(1, 0));
+        assert_eq!(redone, Some(Some([6; 4])));
+        assert!(!painting.can_redo());
+        assert!(painting.can_undo());
+    }
+
+    #[test]
+    fn undoing_to_the_saved_pixels_leaves_nothing_to_save() {
+        let assets = assets("undo_saved");
+        write_png(
+            &assets,
+            "hero.png",
+            &Image::from_rgba8(1, 1, vec![0; 4]).expect("image"),
+        );
+        let mut painting = Painting::default();
+        assert_eq!(painting.prepare(&assets, "hero.png"), None);
+
+        paint_pixel(&mut painting, [0, 0], [7; 4]);
+        assert!(painting.is_unsaved());
+        assert!(painting.undo().is_some());
+
         assert!(!painting.is_unsaved());
     }
 

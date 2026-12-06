@@ -1669,7 +1669,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               after the image), only PNG images (JPEG says why), a square
               brush of 1 to 16 pixels, and “New image…” as a C5. The
               scene's view now follows changed images.
-        - [ ] C3. Undo and redo, a whole stroke at a time.
+        - [x] C3. Undo and redo, a whole stroke at a time: the rectangle
+              each stroke changed, before and after (the newest 100),
+              through the Edit menu and its keys, which now act on the
+              document shown (`Undoable`: the scene, or an image's tab
+              while it paints).
         - [ ] C4. Fill (the touching pixels of the same color) and picker.
         - [ ] C5. “New image…” in the assets panel: a clear PNG of a width
               and a height, opened to paint.
