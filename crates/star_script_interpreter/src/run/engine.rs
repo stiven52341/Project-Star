@@ -592,15 +592,8 @@ fn vector_method(method: VectorMethod, vector: &Value) -> Result<Value, RunError
     Ok(match (method, vector) {
         (VectorMethod::Copy, Value::Vec2(vector)) => vectors::vec2(vector.engine.copy()),
         (VectorMethod::Copy, Value::Vec3(vector)) => vectors::vec3(vector.engine.copy()),
-        (VectorMethod::ToString, Value::Vec2(vector)) => text_value(vector.engine.to_text()),
-        (VectorMethod::ToString, Value::Vec3(vector)) => text_value(vector.engine.to_text()),
         _ => return Err(RunError::Internal("method of vectors on another value")),
     })
-}
-
-/// A `string` value of `text`.
-fn text_value(text: String) -> Value {
-    Value::String(Arc::from(text))
 }
 
 /// Runs the method of `Sound` `method` on the fields `sound`.

@@ -51,6 +51,7 @@ fn mark(expression: &mut Expression) -> bool {
         | Expression::Negate(value)
         | Expression::Not(value)
         | Expression::NotNull(value)
+        | Expression::DefaultText(value)
         | Expression::Print(value)
         | Expression::IsInstance { value, .. }
         | Expression::Downcast { value, .. }

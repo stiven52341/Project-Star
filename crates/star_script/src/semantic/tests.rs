@@ -1858,3 +1858,22 @@ fn equals_is_written_as_every_class_has_it() {
         ]
     );
 }
+
+#[test]
+fn to_string_is_written_as_every_class_has_it() {
+    let source = "class A { func to_string() -> string { return \"a\" } }\n\
+                  class B { override func to_string() -> int { return 1 } }\n\
+                  class C { override func to_string() -> string { return \"c\" } }\n\
+                  class D extends C { override func to_string() -> string { return super.to_string() } }";
+
+    assert_eq!(
+        errors(source),
+        [
+            Kind::ImplicitMethodWithoutOverride("to_string".to_owned()),
+            Kind::ImplicitMethodMismatch {
+                name: "to_string".to_owned(),
+                form: "func to_string() -> string".to_owned(),
+            },
+        ]
+    );
+}

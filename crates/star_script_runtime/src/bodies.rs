@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use crate::describe::{self, Describe as _};
 use crate::nodes::Host;
 use crate::{Field, List};
 
@@ -72,6 +73,19 @@ pub enum Contact {
 }
 
 impl<H: Host> BodyFields<H> {
+    /// `to_string()`: what kind of body it is and its shape,
+    /// `Body(kind: "dynamic", shape: "circle")`.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        describe::object(
+            "Body",
+            &[
+                ("kind", self.kind.get().describe()),
+                ("shape", self.shape.get().describe()),
+            ],
+        )
+    }
+
     /// `Body.circle`
     #[must_use]
     pub fn circle(kind: String, radius: f32) -> Self {

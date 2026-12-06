@@ -1,6 +1,7 @@
 //! StarScript's `Color`.
 
 use crate::Field;
+use crate::describe::{self, Describe as _};
 
 /// The fields of a color: its channels, from `0.0` to `1.0`.
 pub struct ColorFields {
@@ -15,6 +16,20 @@ pub struct ColorFields {
 }
 
 impl ColorFields {
+    /// `to_string()`: `Color(r: 1.0, g: 0.5, b: 0.0, a: 1.0)`.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        describe::object(
+            "Color",
+            &[
+                ("r", self.r.get().describe()),
+                ("g", self.g.get().describe()),
+                ("b", self.b.get().describe()),
+                ("a", self.a.get().describe()),
+            ],
+        )
+    }
+
     /// A color with the channels `r`, `g`, `b` and `a`.
     #[must_use]
     pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {

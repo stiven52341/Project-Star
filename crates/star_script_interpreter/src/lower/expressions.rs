@@ -5,8 +5,8 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
-    BuiltinMethod, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId, Resolution, Type,
-    VEC2_CLASS, VEC3_CLASS, is_debug_print,
+    BuiltinMethod, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId, Resolution,
+    TO_STRING_METHOD, Type, VEC2_CLASS, VEC3_CLASS, is_debug_print,
 };
 
 use super::Member;
@@ -714,6 +714,7 @@ pub(super) fn static_method(class: &str, name: &str) -> Option<EngineMethod> {
 pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
     Some(match (class, name) {
         (_, EQUALS_METHOD) => EngineMethod::Equals,
+        (_, TO_STRING_METHOD) => EngineMethod::ToText,
         (GAME_CLASS, "quit") => EngineMethod::Quit,
         (GAME_CLASS, "add_child") => EngineMethod::AddChild,
         (GAME_CLASS | NODE_CLASS, "start") => EngineMethod::Start,
@@ -731,7 +732,6 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
         (SOUND_CLASS, "stop") => EngineMethod::Sound(SoundMethod::Stop),
         (SOUND_CLASS, "is_playing") => EngineMethod::Sound(SoundMethod::IsPlaying),
         (VEC2_CLASS | VEC3_CLASS, "copy") => EngineMethod::Vector(VectorMethod::Copy),
-        (VEC2_CLASS | VEC3_CLASS, "to_string") => EngineMethod::Vector(VectorMethod::ToString),
         _ => return None,
     })
 }

@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use crate::objects::ObjectMethods;
+
 /// Equality in StarScript: values by content, objects by their `equals`.
 ///
 /// - `int`, `float`, `bool` and `string` compare their values.
@@ -39,27 +41,11 @@ impl<T: StarEq> StarEq for Option<T> {
     }
 }
 
-/// What objects of a class (`dyn Object` of its module) run for `==`: the
-/// `equals` of their class. The generated Rust implements it for each
-/// class.
-pub trait Equatable {
-    /// `this == other`: `this.equals(other)`.
-    fn equals_(this: &Rc<Self>, other: &Rc<Self>) -> bool;
-}
-
 /// Objects: their `equals`.
-impl<T: ?Sized + Equatable> StarEq for Rc<T> {
+impl<T: ?Sized + ObjectMethods> StarEq for Rc<T> {
     fn star_eq(&self, other: &Self) -> bool {
         T::equals_(self, other)
     }
-}
-
-/// Whether `this` and `other` are the same object, whatever class the
-/// references are seen as: what `equals` gives unless a class says
-/// otherwise.
-#[must_use]
-pub fn same_object<T: ?Sized>(this: &Rc<T>, other: &Rc<T>) -> bool {
-    std::ptr::addr_eq(Rc::as_ptr(this), Rc::as_ptr(other))
 }
 
 #[cfg(test)]
@@ -76,9 +62,13 @@ mod tests {
     /// An object whose `equals` compares the number it holds.
     struct Counter(i32);
 
-    impl Equatable for Counter {
+    impl ObjectMethods for Counter {
         fn equals_(this: &Rc<Self>, other: &Rc<Self>) -> bool {
             this.0 == other.0
+        }
+
+        fn to_string_(this: &Rc<Self>) -> String {
+            this.0.to_string()
         }
     }
 
@@ -88,15 +78,6 @@ mod tests {
 
         assert!(first.star_eq(&Rc::new(Counter(1))));
         assert!(!first.star_eq(&Rc::new(Counter(2))));
-    }
-
-    #[test]
-    fn same_object_is_identity() {
-        let first = Rc::new(1);
-        let same = Rc::clone(&first);
-
-        assert!(same_object(&first, &same));
-        assert!(!same_object(&first, &Rc::new(1)));
     }
 
     #[test]

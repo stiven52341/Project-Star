@@ -27,7 +27,7 @@ impl Checker<'_> {
             self.collect_members(declaration, *id);
         }
         for (_, id) in &classes {
-            self.give_equals(*id);
+            self.give_object_methods(*id);
         }
         for (_, id) in &classes {
             self.check_inheritance(*id);

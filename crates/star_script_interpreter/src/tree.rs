@@ -197,6 +197,9 @@ pub(crate) struct Class {
     /// The `equals` its objects run, if a class of the program gives it
     /// (decision 92); else the engine's.
     pub(crate) equals: Option<FunctionId>,
+    /// The `to_string()` its objects run, if a class of the program gives
+    /// it; else the engine's.
+    pub(crate) to_text: Option<FunctionId>,
 }
 
 impl Class {
@@ -221,6 +224,8 @@ impl Class {
 #[derive(Debug)]
 pub(crate) struct FieldLayout {
     pub(crate) name: String,
+    /// Whether it is public: what the default `to_string()` shows.
+    pub(crate) public: bool,
     /// Its type, written as StarScript writes it: a reload keeps a value
     /// only for a field whose type is still the same.
     pub(crate) ty: String,
@@ -448,6 +453,8 @@ pub(crate) enum EngineMethod {
     /// `equals(other)` of an engine class, with the object first: the
     /// same components for vectors and colors, else the same object.
     Equals,
+    /// `to_string()` of an engine class, with the object first.
+    ToText,
     /// `Audio.volume()`.
     Volume,
     /// `Audio.set_volume(volume)`.
@@ -484,7 +491,6 @@ pub(crate) enum BodyMethod {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VectorMethod {
     Copy,
-    ToString,
 }
 
 /// A method of `Sound` that the runtime's fields of sounds run.
@@ -761,6 +767,9 @@ pub(crate) enum Expression {
     /// Whether two objects are the same one: the `equals` a class gets
     /// unless it writes its own.
     SameObject(Box<Expression>, Box<Expression>),
+    /// An object's class and public fields: the `to_string()` a class gets
+    /// unless it writes its own.
+    DefaultText(Box<Expression>),
     /// `left && right`: the right side only runs if the left one holds.
     And(Box<Expression>, Box<Expression>),
     /// `left || right`: the right side only runs if the left one fails.

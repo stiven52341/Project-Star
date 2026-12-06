@@ -187,6 +187,7 @@ pub(super) fn field_layouts(
                 });
             Ok(FieldLayout {
                 name: field.name.clone(),
+                public: !field.is_private,
                 ty: analysis.classes().type_name(&field.ty),
                 start,
             })

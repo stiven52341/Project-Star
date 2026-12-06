@@ -13,6 +13,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use crate::describe::{self, Describe as _};
 use crate::field::Field;
 use crate::nodes::Host;
 use crate::scene_fields::SceneValue;
@@ -37,6 +38,19 @@ pub struct TweenOptionsFields {
 }
 
 impl TweenOptionsFields {
+    /// `to_string()`: `TweenOptions(delay: 0.0, back: false, repeats: 1)`.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        describe::object(
+            "TweenOptions",
+            &[
+                ("delay", self.delay.get().describe()),
+                ("back", self.back.get().describe()),
+                ("repeats", self.repeats.get().describe()),
+            ],
+        )
+    }
+
     /// What `TweenOptions()` gives: no delay, no way back, once.
     #[must_use]
     pub const fn new() -> Self {

@@ -1,0 +1,11 @@
+Enemy(health: 3, name: "Ana", target: null, scores: [1, 2])
+Enemy(health: 3, name: "Ana", target: Enemy(health: 1, name: "Bo", target: null, scores: [1, 2]), scores: [1, 2])
+Boss(health: 10, name: "Cid", target: null, scores: [1, 2], phase: 2)
+Hand(cards: [Card 4, Joker, not Card 0], ratio: 1.5, tags: ["a"])
+Node("root") Sprite("Bat") Hero("hero")
+Color(r: 1.0, g: 0.5, b: 0.0, a: 1.0) (1.0, 2.0)
+TweenOptions(delay: 0.0, back: false, repeats: 1)
+Body(kind: "dynamic", shape: "circle")
+Minion: Minion(health: 1, name: "Mo", target: null, scores: [1, 2])
+Shelf(item: Label label)
+nobody

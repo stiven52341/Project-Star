@@ -473,6 +473,18 @@ class Player extends Node {
   to themselves (a node class may override `equals(other: Node)`). Inside
   `equals`, `self == other` would run `equals` again without end: compare
   the fields.
+- **`to_string()`**: every class without a base also has
+  `func to_string() -> string`, overridable the same way. By default it
+  writes the object's class and its public fields, those of its bases
+  first: `Enemy(health: 3, name: "Ana", target: null, scores: [1, 2])`.
+  Inside, texts go in quotes, lists in brackets and objects as their own
+  `to_string()` (an object that contains itself never ends: write its
+  `to_string()`). `super.to_string()` writes the object's real class.
+  Engine objects: nodes by class and name, `Sprite("hero")` (a node class
+  of the program too); `Color(r: 1.0, g: 0.5, b: 0.0, a: 1.0)`; vectors
+  `(1.0, 2.0)`; `Body(kind: "dynamic", shape: "circle")` (what identifies
+  it); `Sound` and `TweenOptions` with their fields; a game with the
+  public fields its classes of the program declare.
 - Integers **wrap around** on overflow (`2147483647 + 1` gives the minimum
   `int`), the same in debug and release builds. `as` between integer types
   keeps the lowest bits: `70000 as short` is `4464`.

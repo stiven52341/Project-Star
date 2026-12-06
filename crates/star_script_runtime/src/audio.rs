@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::io::Write as _;
 
 use crate::Field;
+use crate::describe::{self, Describe as _};
 
 /// A sound the backend loaded, by its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,6 +187,19 @@ pub struct SoundFields {
 }
 
 impl SoundFields {
+    /// `to_string()`: `Sound(volume: 1.0, looping: false, group: "")`.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        describe::object(
+            "Sound",
+            &[
+                ("volume", self.volume.get().describe()),
+                ("looping", self.looping.get().describe()),
+                ("group", self.group.get().describe()),
+            ],
+        )
+    }
+
     /// `static func load`: the sound at `path`, at full volume and not
     /// looping; `None` if it cannot be loaded. Sounds of the same file
     /// share its samples.

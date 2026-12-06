@@ -14,7 +14,8 @@ use crate::semantic::{
     ANIMATOR_CLASS, BODY_CLASS, BONE_2D_CLASS, CAMERA_3D_CLASS, CAMERA_CLASS, COLOR_CLASS, ClassId,
     ClassOrigin, EQUALS_METHOD, GAME_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS,
     MethodInfo, NODE_3D_CLASS, NODE_CLASS, ParameterInfo, SOUND_CLASS, SOUND_PLAYER_CLASS,
-    SPRITE_CLASS, SceneClassError, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS, VEC3_CLASS,
+    SPRITE_CLASS, SceneClassError, TO_STRING_METHOD, TWEEN_OPTIONS_CLASS, Type, VEC2_CLASS,
+    VEC3_CLASS,
 };
 
 /// The engine classes of nodes, which `Scene.load` creates itself.
@@ -203,9 +204,14 @@ fn class_items(context: Context<'_>) -> Result<Vec<ClassItem<'_>>> {
 fn any_object(context: Context<'_>, out: &mut Writer, classes: &[ClassId]) {
     out.line("/// Implemented by every object: converts it to one of its classes, or");
     out.line("/// gives `None` if it is not an object of that class (`is` and `as`).");
+    out.line("/// It also writes the object as `to_string()` does unless its class");
+    out.line("/// writes its own.");
     out.open(&format!(
         "pub trait {} {{",
         ANY_OBJECT.trim_start_matches("crate::")
+    ));
+    out.line(&format!(
+        "fn describe_(self: {RC}<Self>) -> ::std::string::String;"
     ));
     for class in classes {
         out.line(&format!(
@@ -419,6 +425,19 @@ fn default_equals(out: &mut Writer) {
     out.close("}");
 }
 
+/// The `to_string()` a class gets unless it writes its own: the object's
+/// class and public fields, as its `describe_` writes them.
+fn default_to_string(out: &mut Writer) {
+    out.line(&format!(
+        "/// `func {TO_STRING_METHOD}`: the object's class and public fields."
+    ));
+    out.open(&format!(
+        "pub fn {TO_STRING_METHOD}(this_: &Ref) -> ::std::string::String {{"
+    ));
+    out.line(&format!("{ANY_OBJECT}::describe_({RC}::clone(this_))"));
+    out.close("}");
+}
+
 /// Whether objects of subclasses may run another version of `method`.
 const fn is_overridable(method: &MethodInfo) -> bool {
     !method.is_static && !method.is_private
@@ -436,7 +455,7 @@ impl Context<'_> {
         out.line("");
         self.object_trait(out, item)?;
         out.line("");
-        self.equatable(out, item);
+        self.object_methods(out, item);
         out.line("");
         self.methods(out, item)?;
         out.line("");
@@ -531,23 +550,31 @@ impl Context<'_> {
             };
             first &= !written;
         }
-        if self.has_default_equals(item.id) {
+        if self.has_default(item.id, EQUALS_METHOD) {
             if !first {
                 out.line("");
             }
             default_equals(out);
+            first = false;
+        }
+        if self.has_default(item.id, TO_STRING_METHOD) {
+            if !first {
+                out.line("");
+            }
+            default_to_string(out);
         }
         out.close("}");
         Ok(())
     }
 
-    /// `==` between objects of the class: the `equals` of its root class,
-    /// which its objects may override (decision 92).
-    fn equatable(self, out: &mut Writer, item: &ClassItem<'_>) {
+    /// `==` and `to_string()` of objects of the class: the versions of its
+    /// root class, which its objects may override (decision 92).
+    fn object_methods(self, out: &mut Writer, item: &ClassItem<'_>) {
         let root = self.hierarchy(item.id).first().copied().unwrap_or(item.id);
         let root = self.class_path(root);
-        out.line("/// `==` between objects of this class: their `equals`.");
-        out.open(&format!("impl {RUNTIME}::Equatable for dyn Object {{"));
+        out.line("/// `==` and `to_string()` of objects of this class: the version of");
+        out.line("/// their class.");
+        out.open(&format!("impl {RUNTIME}::ObjectMethods for dyn Object {{"));
         out.open(&format!(
             "fn equals_(this: &{RC}<Self>, other: &{RC}<Self>) -> bool {{"
         ));
@@ -555,18 +582,24 @@ impl Context<'_> {
             "{root}::Object::equals({RC}::clone(this), {RC}::clone(other) as {root}::Ref)"
         ));
         out.close("}");
+        out.line("");
+        out.open(&format!(
+            "fn to_string_(this: &{RC}<Self>) -> ::std::string::String {{"
+        ));
+        out.line(&format!("{root}::Object::to_string({RC}::clone(this))"));
+        out.close("}");
         out.close("}");
     }
 
-    /// Whether the class `class` has the `equals` every class without a
-    /// base gets, rather than one it wrote.
-    fn has_default_equals(self, class: ClassId) -> bool {
+    /// Whether the class `class` has the method `name` every class without
+    /// a base gets, rather than one it wrote.
+    fn has_default(self, class: ClassId, name: &str) -> bool {
         self.analysis
             .classes()
             .class(class)
             .methods
             .iter()
-            .any(|method| method.name == EQUALS_METHOD && method.span.is_none())
+            .any(|method| method.name == name && method.span.is_none())
     }
 
     fn constant_function(
@@ -711,6 +744,10 @@ impl Context<'_> {
         }
         out.line("");
         out.open(&format!("impl {ANY_OBJECT} for Instance {{"));
+        out.line(&format!(
+            "fn describe_(self: {RC}<Self>) -> ::std::string::String {{ {} }}",
+            self.description(item.id, &hierarchy)
+        ));
         for class in &hierarchy {
             out.line(&format!(
                 "fn {}(self: {RC}<Self>) -> ::std::option::Option<{}::Ref> {{ {SOME}(self) }}",
@@ -724,6 +761,47 @@ impl Context<'_> {
             self.dispatch(out, item, *class)?;
         }
         Ok(())
+    }
+
+    /// How an object of `class` (whose classes are `hierarchy`, from the
+    /// root) is written unless a class writes its `to_string()`: a node by
+    /// its class and name, else its class and the public fields its classes
+    /// of the program declare.
+    fn description(self, class: ClassId, hierarchy: &[ClassId]) -> String {
+        let classes = self.analysis.classes();
+        let name = &classes.class(class).name;
+        let is_node = classes
+            .find(NODE_CLASS)
+            .is_some_and(|node| hierarchy.first() == Some(&node));
+        if is_node {
+            return format!(
+                "{RUNTIME}::describe::node({name:?}, &self.{}.name.get())",
+                ident(NODE_CLASS)
+            );
+        }
+        let fields: Vec<String> = hierarchy
+            .iter()
+            .filter(|ancestor| classes.class(**ancestor).origin != ClassOrigin::Native)
+            .flat_map(|ancestor| {
+                let member = self.member_name(*ancestor);
+                classes
+                    .class(*ancestor)
+                    .fields
+                    .iter()
+                    .filter(|field| !field.is_private)
+                    .map(move |field| {
+                        format!(
+                            "({:?}, {RUNTIME}::Describe::describe(&self.{member}.{}.get()))",
+                            field.name,
+                            ident(&field.name)
+                        )
+                    })
+            })
+            .collect();
+        format!(
+            "{RUNTIME}::describe::object({name:?}, &[{}])",
+            fields.join(", ")
+        )
     }
 
     /// `impl Ancestor::Object for Instance`: each method runs the version

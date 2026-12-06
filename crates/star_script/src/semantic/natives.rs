@@ -104,7 +104,7 @@ const ENGINE_ROOT_CLASSES: [&str; 8] = [
 pub(super) const COPY_METHOD: &str = "copy";
 
 /// The method of vectors that writes their components.
-pub(super) const TO_STRING_METHOD: &str = "to_string";
+pub const TO_STRING_METHOD: &str = "to_string";
 
 /// Name of the engine class of the sounds a game loads and plays.
 pub const SOUND_CLASS: &str = "Sound";
@@ -281,18 +281,28 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
         false,
     ));
     classes.add(game);
-    add_equals_to_engine_roots(classes);
+    add_object_methods_to_engine_roots(classes);
 }
 
-/// `equals` of the engine classes that have objects and no base, which
-/// their subclasses inherit (decision 92).
-fn add_equals_to_engine_roots(classes: &mut ClassTable) {
+/// `equals` and `to_string()` of the engine classes that have objects and
+/// no base, which their subclasses inherit (decision 92).
+fn add_object_methods_to_engine_roots(classes: &mut ClassTable) {
     for name in ENGINE_ROOT_CLASSES {
-        if let Some(id) = classes.find(name) {
-            let method = equals_method(id);
-            classes.class_mut(id).methods.push(method);
+        let Some(id) = classes.find(name) else {
+            continue;
+        };
+        let methods = &mut classes.class_mut(id).methods;
+        methods.push(equals_method(id));
+        if !methods.iter().any(|method| method.name == TO_STRING_METHOD) {
+            methods.push(to_string_method());
         }
     }
+}
+
+/// `func to_string() -> string`: how every object is written.
+#[must_use]
+pub(super) fn to_string_method() -> MethodInfo {
+    native_method(TO_STRING_METHOD, &[], Type::String, false)
 }
 
 /// `func equals(other: Root) -> bool` of the root class `root`: what `==`

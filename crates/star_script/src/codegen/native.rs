@@ -36,6 +36,7 @@ pub mod Game {
     /// What the engine calls: `start` once, `update` every frame.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn start(self: ::std::rc::Rc<Self>);
         fn update(self: ::std::rc::Rc<Self>, delta: f32);
         fn quit(self: ::std::rc::Rc<Self>);
@@ -49,6 +50,11 @@ pub mod Game {
         /// `func equals`: whether `other` is the same game.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
 
         /// `func start`
@@ -78,21 +84,28 @@ pub mod Game {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { ::star_script_runtime::describe::object(\"Game\", &[]) }
         fn Game(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn start(self: ::std::rc::Rc<Self>) { Methods::start(&(self as Ref)) }
         fn update(self: ::std::rc::Rc<Self>, delta: f32) { Methods::update(&(self as Ref), delta) }
         fn quit(self: ::std::rc::Rc<Self>) { Methods::quit(&(self as Ref)) }
         fn add_child(self: ::std::rc::Rc<Self>, node: crate::classes::Node::Ref) { Methods::add_child(&(self as Ref), node) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -149,6 +162,7 @@ pub mod Color {
     /// What a color can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
     }
 
     /// What `==` runs for its objects.
@@ -158,6 +172,11 @@ pub mod Color {
         /// `func equals`: whether `other` is the same channels.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             HasFields::fields(&**this_).channels() == HasFields::fields(&*other).channels()
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
     }
 
@@ -171,17 +190,24 @@ pub mod Color {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn Color(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -242,6 +268,7 @@ pub mod Vec2 {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn Vec2(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
@@ -251,10 +278,15 @@ pub mod Vec2 {
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -345,6 +377,7 @@ pub mod Vec3 {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn Vec3(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
@@ -354,10 +387,15 @@ pub mod Vec3 {
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -414,6 +452,7 @@ pub mod Body {
     /// What a body can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn apply_impulse(self: ::std::rc::Rc<Self>, x: f32, y: f32);
         fn apply_impulse_3d(self: ::std::rc::Rc<Self>, x: f32, y: f32, z: f32);
         fn touching(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref>;
@@ -429,6 +468,11 @@ pub mod Body {
         /// `func equals`: whether `other` is the same body.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
 
         /// `func apply_impulse`
@@ -467,11 +511,13 @@ pub mod Body {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn Body(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn apply_impulse(self: ::std::rc::Rc<Self>, x: f32, y: f32) { Methods::apply_impulse(&(self as Ref), x, y) }
         fn apply_impulse_3d(self: ::std::rc::Rc<Self>, x: f32, y: f32, z: f32) { Methods::apply_impulse_3d(&(self as Ref), x, y, z) }
         fn touching(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref> { Methods::touching(&(self as Ref)) }
@@ -479,10 +525,15 @@ pub mod Body {
         fn just_separated(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref> { Methods::just_separated(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -538,6 +589,7 @@ pub mod Node {
     /// What the engine calls and what subclasses may run their own version of.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn start(self: ::std::rc::Rc<Self>);
         fn update(self: ::std::rc::Rc<Self>, delta: f32);
         fn add_child(self: ::std::rc::Rc<Self>, child: Ref);
@@ -571,6 +623,11 @@ pub mod Node {
         /// `func equals`: whether `other` is the same node.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
 
         /// `func start`
@@ -731,11 +788,13 @@ pub mod Node {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { ::star_script_runtime::describe::node(\"Node\", &HasFields::fields(&*self).name.get()) }
         fn Node(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn start(self: ::std::rc::Rc<Self>) { Methods::start(&(self as Ref)) }
         fn update(self: ::std::rc::Rc<Self>, delta: f32) { Methods::update(&(self as Ref), delta) }
         fn add_child(self: ::std::rc::Rc<Self>, child: Ref) { Methods::add_child(&(self as Ref), child) }
@@ -761,10 +820,15 @@ pub mod Node {
         fn stop_tweens(self: ::std::rc::Rc<Self>) { Methods::stop_tweens(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -1006,6 +1070,7 @@ pub mod Sound {
     /// What a sound can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn play(self: ::std::rc::Rc<Self>);
         fn stop(self: ::std::rc::Rc<Self>);
         fn is_playing(self: ::std::rc::Rc<Self>) -> bool;
@@ -1019,6 +1084,11 @@ pub mod Sound {
         /// `func equals`: whether `other` is the same sound.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
 
         /// `func play`
@@ -1047,20 +1117,27 @@ pub mod Sound {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn Sound(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn play(self: ::std::rc::Rc<Self>) { Methods::play(&(self as Ref)) }
         fn stop(self: ::std::rc::Rc<Self>) { Methods::stop(&(self as Ref)) }
         fn is_playing(self: ::std::rc::Rc<Self>) -> bool { Methods::is_playing(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 
@@ -1087,6 +1164,7 @@ pub mod TweenOptions {
     /// What tween options can do.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
     }
 
     /// What `==` runs for its objects.
@@ -1096,6 +1174,11 @@ pub mod TweenOptions {
         /// `func equals`: whether `other` is the same options.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func to_string`: how the object is written.
+        pub fn to_string(this_: &Ref) -> ::std::string::String {
+            crate::AnyObject::describe_(::std::rc::Rc::clone(this_))
         }
     }
 
@@ -1109,17 +1192,24 @@ pub mod TweenOptions {
     }
 
     impl crate::AnyObject for Instance {
+        fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String { HasFields::fields(&*self).to_text() }
         fn TweenOptions(self: ::std::rc::Rc<Self>) -> ::std::option::Option<Ref> { ::std::option::Option::Some(self) }
     }
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
     }
 
-    /// `==` between objects of this class: their `equals`.
-    impl ::star_script_runtime::Equatable for dyn Object {
+    /// `==` and `to_string()` of objects of this class: the version of
+    /// their class.
+    impl ::star_script_runtime::ObjectMethods for dyn Object {
         fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {
             Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other))
+        }
+
+        fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {
+            Object::to_string(::std::rc::Rc::clone(this))
         }
     }
 

@@ -13,7 +13,7 @@ use star_script::Span;
 use star_script::ast::{ClassDecl, Expr, MemberKind, MethodDecl, SourceFile, VariableKind};
 use star_script::semantic::{
     Analysis, ClassId, ClassInfo, ClassOrigin, EQUALS_METHOD, Execution, MemberRef, MethodInfo,
-    Type,
+    TO_STRING_METHOD, Type,
 };
 
 use crate::error::{LowerError, LowerErrorKind};
@@ -97,6 +97,9 @@ enum Pending<'a> {
     },
     /// The `equals` a class without a base gets unless it writes its own.
     DefaultEquals,
+    /// The `to_string()` a class without a base gets unless it writes its
+    /// own.
+    DefaultText,
 }
 
 /// A class of the program, before its constructor is lowered.
@@ -132,10 +135,14 @@ pub(crate) fn program(syntax: &SourceFile, analysis: &Analysis) -> Result<Code, 
         for (index, method) in info.methods.iter().enumerate() {
             let function = FunctionId(pending.len());
             if method.span.is_none() {
-                // Only `equals` is given to classes without being written.
+                // `equals` and `to_string()` are the methods every class has.
                 overridable.push((index, function));
                 tables.functions.insert(Member::Method(id, index), function);
-                pending.push(Pending::DefaultEquals);
+                pending.push(if method.name == EQUALS_METHOD {
+                    Pending::DefaultEquals
+                } else {
+                    Pending::DefaultText
+                });
                 continue;
             }
             let declaration = method_declaration(declaration, method)?;
@@ -234,6 +241,7 @@ fn class_table(
                 ancestors: ancestors.clone(),
                 overrides: engine_overrides(analysis, tables, *id),
                 equals: written_override(analysis, tables, *id, EQUALS_METHOD),
+                to_text: written_override(analysis, tables, *id, TO_STRING_METHOD),
                 callable: callable_methods(analysis, tables, *id),
             })
         })
@@ -612,6 +620,12 @@ fn function(
             })
         }
         Pending::DefaultEquals => Ok(default_equals()),
+        Pending::DefaultText => Ok(Function {
+            slots: 1,
+            body: vec![Statement::Return(Some(Expression::DefaultText(Box::new(
+                Expression::Local(0),
+            ))))],
+        }),
     }
 }
 

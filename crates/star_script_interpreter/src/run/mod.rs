@@ -6,6 +6,7 @@ mod engine;
 mod numbers;
 mod parallel;
 mod scenes;
+mod texts;
 mod vectors;
 
 use std::any::Any;
@@ -235,6 +236,9 @@ impl Machine {
             && let Some(function) = self.class_of(object)?.override_of(method)
         {
             return self.call(function, arguments);
+        }
+        if let (EngineMethod::ToText, [object]) = (method, arguments.as_slice()) {
+            return Ok(Value::String(Arc::from(self.default_text(object)?)));
         }
         engine::call(method, &arguments)
     }
@@ -607,6 +611,9 @@ impl Machine {
             Expression::Negate(value) => numbers::negate(&self.evaluate(value, frame)?)?,
             Expression::Not(value) => Value::Bool(!self.condition(value, frame)?),
             Expression::NotNull(value) => not_null(self.evaluate(value, frame)?)?,
+            Expression::DefaultText(object) => Value::String(Arc::from(
+                self.default_text(&self.evaluate(object, frame)?)?,
+            )),
             Expression::Rechecked(check) => self.recheck(check, frame)?,
             Expression::Arithmetic {
                 operator,

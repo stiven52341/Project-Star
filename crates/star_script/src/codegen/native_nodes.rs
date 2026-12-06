@@ -24,12 +24,18 @@ struct Method {
 }
 
 /// The methods of `Node`, which every node class implements.
-const NODE_METHODS: [Method; 24] = [
+const NODE_METHODS: [Method; 25] = [
     Method {
         name: "equals",
         parameters: "other: crate::classes::Node::Ref",
         arguments: "other",
         returns: " -> bool",
+    },
+    Method {
+        name: "to_string",
+        parameters: "",
+        arguments: "",
+        returns: " -> ::std::string::String",
     },
     Method {
         name: "start",
@@ -610,7 +616,7 @@ fn module(out: &mut Writer, class: &NodeClass) {
     }
     out.close("}");
     out.line("");
-    equatable(out);
+    object_methods(out);
     out.line("");
     methods(out, class);
     out.line("");
@@ -620,14 +626,21 @@ fn module(out: &mut Writer, class: &NodeClass) {
     out.close("}");
 }
 
-/// `==` between objects of a node class: the `equals` of `Node`, which
-/// its objects may override.
-fn equatable(out: &mut Writer) {
-    out.line("/// `==` between objects of this class: their `equals`.");
-    out.open("impl ::star_script_runtime::Equatable for dyn Object {");
+/// `==` and `to_string()` of objects of a node class: the versions of
+/// `Node`, which its objects may override.
+fn object_methods(out: &mut Writer) {
+    out.line("/// `==` and `to_string()` of objects of this class: the version of");
+    out.line("/// their class.");
+    out.open("impl ::star_script_runtime::ObjectMethods for dyn Object {");
     out.open("fn equals_(this: &::std::rc::Rc<Self>, other: &::std::rc::Rc<Self>) -> bool {");
     out.line(&format!(
         "{CLASSES}::Node::Object::equals(::std::rc::Rc::clone(this), ::std::rc::Rc::clone(other) as {CLASSES}::Node::Ref)"
+    ));
+    out.close("}");
+    out.line("");
+    out.open("fn to_string_(this: &::std::rc::Rc<Self>) -> ::std::string::String {");
+    out.line(&format!(
+        "{CLASSES}::Node::Object::to_string(::std::rc::Rc::clone(this))"
     ));
     out.close("}");
     out.close("}");
@@ -700,6 +713,10 @@ fn instance(out: &mut Writer, class: &NodeClass) {
     }
     out.line("");
     out.open("impl crate::AnyObject for Instance {");
+    out.line(&format!(
+        "fn describe_(self: ::std::rc::Rc<Self>) -> ::std::string::String {{ ::star_script_runtime::describe::node(\"{}\", &self.Node.name.get()) }}",
+        class.name
+    ));
     for member in &hierarchy {
         out.line(&format!(
             "fn {member}(self: ::std::rc::Rc<Self>) -> ::std::option::Option<{CLASSES}::{member}::Ref> {{ ::std::option::Option::Some(self) }}"

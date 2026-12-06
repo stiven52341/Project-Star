@@ -1722,7 +1722,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               first: `null == null` is true, one `null` is false), `!=`
               is its opposite, and lists compare elements with it. `Vec2`,
               `Vec3` and `Color` compare their components.
-        - [ ] E2. `to_string()`: by default the class and its public
+        - [x] E2. `to_string()` (conformance program `object_texts`): by default the class and its public
               fields (`Enemy(health: 3, name: "Ana")`); engine nodes show
               their class and name (`Sprite("hero")`); overridable.
         - [ ] E3. `copy()`: by default a shallow copy (fields copied,

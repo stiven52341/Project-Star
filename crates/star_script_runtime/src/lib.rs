@@ -15,6 +15,7 @@ pub mod audio;
 pub mod bodies;
 pub mod calls;
 pub mod color;
+pub mod describe;
 mod equality;
 mod fault;
 mod field;
@@ -26,6 +27,7 @@ mod list;
 pub mod machines;
 pub mod node_classes;
 pub mod nodes;
+mod objects;
 mod operations;
 pub mod parallel;
 pub mod placement;
@@ -43,12 +45,14 @@ pub mod tracks;
 pub mod tweens;
 pub mod vectors;
 
-pub use equality::{Equatable, StarEq, same_object};
+pub use describe::Describe;
+pub use equality::StarEq;
 pub use fault::{
     RuntimeError, fault, not_null, proven, still_checked, try_not_null, try_still_checked,
 };
 pub use field::Field;
 pub use list::{List, try_index};
+pub use objects::{ObjectMethods, same_object};
 pub use operations::{
     Integer, concat, float_to_string, int_divide, int_remainder, print, text_length,
     try_int_divide, try_int_remainder,
