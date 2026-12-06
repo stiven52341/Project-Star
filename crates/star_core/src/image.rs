@@ -5,6 +5,9 @@ use crate::{EngineError, EngineResult};
 /// Bytes of one pixel: red, green, blue and alpha.
 const BYTES_PER_PIXEL: u32 = 4;
 
+/// One pixel: red, green, blue and alpha, from 0 to 255, in sRGB space.
+pub type Rgba8 = [u8; 4];
+
 /// A picture in memory: rows of pixels from the top-left corner, each pixel
 /// 4 bytes (red, green, blue, alpha) in sRGB space, as image files store them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +60,49 @@ impl Image {
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
+
+    /// The pixel `x` pixels from the left side and `y` from the top;
+    /// `None` outside the image.
+    #[must_use]
+    pub fn pixel(&self, x: u32, y: u32) -> Option<Rgba8> {
+        let start = self.offset(x, y)?;
+        let bytes = self.pixels.get(start..start + PIXEL_BYTES)?;
+        bytes.try_into().ok()
+    }
+
+    /// Paints the pixel `x` pixels from the left side and `y` from the top
+    /// with `color`, replacing it (alpha included: nothing is blended).
+    /// Returns whether it is in the image; outside, nothing changes, so a
+    /// brush may reach past the edges.
+    pub fn set_pixel(&mut self, x: u32, y: u32, color: Rgba8) -> bool {
+        let Some(start) = self.offset(x, y) else {
+            return false;
+        };
+        match self.pixels.get_mut(start..start + PIXEL_BYTES) {
+            Some(bytes) => {
+                bytes.copy_from_slice(&color);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Where the bytes of the pixel at `x`, `y` start; `None` outside the
+    /// image.
+    fn offset(&self, x: u32, y: u32) -> Option<usize> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        let row = usize::try_from(y)
+            .ok()?
+            .checked_mul(usize::try_from(self.width).ok()?)?;
+        let index = row.checked_add(usize::try_from(x).ok()?)?;
+        index.checked_mul(PIXEL_BYTES)
+    }
 }
+
+/// [`BYTES_PER_PIXEL`] as an index into the bytes.
+const PIXEL_BYTES: usize = BYTES_PER_PIXEL as usize;
 
 /// Bytes needed by `width` x `height` pixels, if they fit in memory.
 fn byte_count(width: u32, height: u32) -> Option<usize> {
@@ -90,6 +135,46 @@ mod tests {
     fn pixels_must_match_the_size() {
         assert!(Image::from_rgba8(2, 2, vec![0; 15]).is_err());
         assert!(Image::from_rgba8(2, 2, vec![0; 17]).is_err());
+    }
+
+    /// A 2 x 2 image: red, green on the top row; blue, clear below.
+    fn four_colors() -> Image {
+        let pixels = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [0; 4]];
+        Image::from_rgba8(2, 2, pixels.concat()).unwrap()
+    }
+
+    #[test]
+    fn pixels_are_read_row_by_row_from_the_top_left() {
+        let image = four_colors();
+
+        assert_eq!(image.pixel(0, 0), Some([255, 0, 0, 255]));
+        assert_eq!(image.pixel(1, 0), Some([0, 255, 0, 255]));
+        assert_eq!(image.pixel(0, 1), Some([0, 0, 255, 255]));
+        assert_eq!(image.pixel(1, 1), Some([0; 4]));
+        assert_eq!(image.pixel(2, 0), None);
+        assert_eq!(image.pixel(0, 2), None);
+    }
+
+    #[test]
+    fn painted_pixels_replace_the_color_and_its_alpha() {
+        let mut image = four_colors();
+
+        assert!(image.set_pixel(1, 1, [10, 20, 30, 40]));
+        assert!(image.set_pixel(0, 0, [0; 4]));
+
+        assert_eq!(image.pixel(1, 1), Some([10, 20, 30, 40]));
+        assert_eq!(image.pixel(0, 0), Some([0; 4]));
+        assert_eq!(&image.pixels()[12..], [10, 20, 30, 40]);
+    }
+
+    #[test]
+    fn painting_outside_the_image_changes_nothing() {
+        let mut image = four_colors();
+
+        assert!(!image.set_pixel(2, 0, [9; 4]));
+        assert!(!image.set_pixel(0, u32::MAX, [9; 4]));
+
+        assert_eq!(image, four_colors());
     }
 
     #[test]

@@ -1654,5 +1654,16 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 plays them; the inspector shows a sprite the first slice of
                 its clip, sized as the game sizes it.
       - [ ] C. Painting pixels: pencil, eraser, fill, picker and color, with
-            undo, saved to the same PNG.
+            undo, saved to the same PNG. Split with the owner (2026-12-05),
+            one part at a time (where it is painted, JPEG images, the
+            brush's size and a “New image…” are asked before C2):
+        - [x] C1. The engine: `Image::pixel` and `Image::set_pixel`
+              (`Rgba8`, replacing the alpha too, nothing outside the
+              image), and `star_assets::encode_png` (8 bits with alpha, so
+              `decode_png` gives the same image back). The editor writes
+              the file, as it writes its other files.
+        - [ ] C2. The editor: a painting mode, pencil and eraser, a color
+              with alpha, strokes without gaps, saved with Save.
+        - [ ] C3. Undo and redo, a whole stroke at a time.
+        - [ ] C4. Fill (the touching pixels of the same color) and picker.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

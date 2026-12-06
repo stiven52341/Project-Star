@@ -27,5 +27,5 @@ pub use gltf_model::{ReadBeside, decode_gltf};
 pub use image_format::ImageFormat;
 pub use jpeg_image::decode_jpeg;
 pub use model_format::ModelFormat;
-pub use png_image::decode_png;
+pub use png_image::{decode_png, encode_png};
 pub use sound_format::SoundFormat;

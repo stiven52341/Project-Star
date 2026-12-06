@@ -10,7 +10,7 @@ pub mod time;
 pub mod version;
 
 pub use error::{EngineError, EngineResult};
-pub use image::Image;
+pub use image::{Image, Rgba8};
 pub use model::{
     Joint, JointChannel, JointPose, JointProperty, Model, ModelAnimation, ModelMaterial, ModelPart,
     ModelVertex, Skeleton,

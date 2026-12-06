@@ -1,8 +1,8 @@
-//! PNG images, decoded to RGBA8 pixels.
+//! PNG images, decoded to RGBA8 pixels and encoded from them.
 
 use std::io::Cursor;
 
-use png::{ColorType, Decoder, Transformations};
+use png::{BitDepth, ColorType, Decoder, Encoder, Transformations};
 use star_core::{EngineError, EngineResult, Image};
 
 /// Opacity of the pixels of images without an alpha channel.
@@ -29,6 +29,25 @@ pub fn decode_png(bytes: &[u8]) -> EngineResult<Image> {
     samples.truncate(frame.buffer_size());
     let pixels = to_rgba(&samples, frame.color_type)?;
     Image::from_rgba8(frame.width, frame.height, pixels)
+}
+
+/// Encodes `image` as a PNG image: 8 bits per channel with alpha, so every
+/// pixel is kept as it is, and [`decode_png`] gives back the same image.
+///
+/// # Errors
+///
+/// Returns [`EngineError::Asset`] if the encoder refuses the image.
+pub fn encode_png(image: &Image) -> EngineResult<Vec<u8>> {
+    let failed =
+        |error: png::EncodingError| EngineError::Asset(format!("cannot write the PNG: {error}"));
+    let mut bytes = Vec::new();
+    let mut encoder = Encoder::new(&mut bytes, image.width(), image.height());
+    encoder.set_color(ColorType::Rgba);
+    encoder.set_depth(BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(failed)?;
+    writer.write_image_data(image.pixels()).map_err(failed)?;
+    writer.finish().map_err(failed)?;
+    Ok(bytes)
 }
 
 /// Converts 8-bit `samples` of `color_type` to red, green, blue and alpha.
@@ -79,8 +98,6 @@ pub(crate) mod test_support {
 
 #[cfg(test)]
 mod tests {
-    use png::{BitDepth, Encoder};
-
     use super::*;
 
     /// A `width` x 1 PNG image of `color_type` made of `samples`.
@@ -156,6 +173,29 @@ mod tests {
             decode_png(&png).unwrap().pixels(),
             [0, 0, 255, 128, 255, 0, 0, 255]
         );
+    }
+
+    #[test]
+    fn encoded_images_decode_to_the_same_pixels() {
+        let mut image = Image::from_rgba8(3, 2, vec![0; 3 * 2 * 4]).unwrap();
+        image.set_pixel(0, 0, [255, 0, 0, 255]);
+        image.set_pixel(2, 1, [10, 20, 30, 40]);
+
+        let png = encode_png(&image).unwrap();
+
+        assert_eq!(decode_png(&png).unwrap(), image);
+    }
+
+    #[test]
+    fn painted_images_keep_the_pixels_they_did_not_paint() {
+        let png = encode(2, ColorType::Rgb, BitDepth::Eight, &[1, 2, 3, 4, 5, 6]);
+        let mut image = decode_png(&png).unwrap();
+
+        image.set_pixel(1, 0, [9, 9, 9, 0]);
+        let saved = decode_png(&encode_png(&image).unwrap()).unwrap();
+
+        assert_eq!(saved.pixel(0, 0), Some([1, 2, 3, 255]));
+        assert_eq!(saved.pixel(1, 0), Some([9, 9, 9, 0]));
     }
 
     #[test]
