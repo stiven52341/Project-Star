@@ -1712,6 +1712,24 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             number (`v * 2.0`, `2.0 * v`), `-v`, and `+=`, `-=`, `*=`,
             `/=`, each giving a new vector; conformance program
             `vector_operators`. `==` waits for `equals` (below).
+      - [ ] `equals`, `to_string()` and `copy()` on every class (owner's
+            request of 2026-12-06; agreed then, all the recommended
+            options), each part compiled and interpreted:
+        - [ ] E1. `equals`: each root class has `func equals(other: Root)
+              -> bool`, overridable (subclasses keep the root's parameter
+              type and use `is`); by default the same object. `a == b`
+              between objects calls `a.equals(b)` (`null` is handled
+              first: `null == null` is true, one `null` is false), `!=`
+              is its opposite, and lists compare elements with it. `Vec2`,
+              `Vec3` and `Color` compare their components.
+        - [ ] E2. `to_string()`: by default the class and its public
+              fields (`Enemy(health: 3, name: "Ana")`); engine nodes show
+              their class and name (`Sprite("hero")`); overridable.
+        - [ ] E3. `copy()`: by default a shallow copy (fields copied,
+              objects and lists in them shared), overridable. A node's
+              copy is out of the tree, with copies of its children (to add
+              with `add_child`); a `Body` copies its shape and settings,
+              not its contacts; `Game` has no `copy()`.
       - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
             `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
             `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants
