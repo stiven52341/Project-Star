@@ -1575,7 +1575,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 `@circle`, and kept by scenes loaded by scripts.
           - [x] D3b. `Sprite(name, texture)` takes the filter, size and
                 anchor of its image's settings when made in a game.
-      - [ ] B. Slices: an image cut into named rectangles of any size, by
+      - [x] B. Slices: an image cut into named rectangles of any size, by
             hand, by a grid with margin and spacing, or found by
             transparency; regions and frames may name them. The owner
             chose (2026-11-30): slices are kept in the image's `.image`
@@ -1626,7 +1626,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               owner's request: until B2, slices are written by hand in the
               `.image` file. Choosing one in the region window is left for
               B2.
-        - [ ] B4. Clips of `.frames` name slices instead of cells, for
+        - [x] B4. Clips of `.frames` name slices instead of cells, for
               sheets of cells of different sizes: the file, the frames
               editor and the runtime. Split with the owner (2026-12-05),
               one part at a time; each clip chooses cells or slices (a
@@ -1635,9 +1635,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 or `slices = ["swing_1", ...]` (names of the image's
                 slices), never both (`star_scene::ClipFrames`). The names
                 are not checked against the image's settings, which may
-                change while the file stays. Until B4c, the frames tab
-                lists their slices and removes them, but clicks on cells do
-                not add to them.
+                change while the file stays.
           - [x] B4b. The runtime, compiled and interpreted (one
                 implementation, `star_script_runtime::animations`): a clip
                 of slices gives the sprite each frame's `slice`, shown
@@ -1649,11 +1647,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 reader of `.frames` reads the image's settings only for
                 files with clips of slices. Game `slice_clip_game`, played
                 compiled (`engine_game`) and interpreted (`window`).
-          - [ ] B4c. The editor: each clip of the frames tab chooses
-                “Cells” or “Slices”; with slices, the image's slices drawn
-                with their names and added by a click, and the preview
+          - [x] B4c. The editor: each clip of the frames tab chooses
+                “Cells” or “Slices” (changing it empties its frames); with
+                slices, the image's slices drawn with their names on the
+                slices tab's canvas and added by a click, and the preview
                 plays them; the inspector shows a sprite the first slice of
-                its clip.
+                its clip, sized as the game sizes it.
       - [ ] C. Painting pixels: pencil, eraser, fill, picker and color, with
             undo, saved to the same PNG.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

@@ -1,10 +1,12 @@
 //! The frames editor: a `.frames` file of the assets folder, open in a tab
 //! of the central area (decision 78). The middle shows its image cut into
-//! cells, where clicking a cell adds it to the clip selected; the
-//! inspector lists the clips, with their speed, loop, frames and a
+//! cells, or by its slices for a clip of slices (decision 88), where
+//! clicking a cell or a slice adds it to the clip selected; the inspector
+//! lists the clips, with what they show, their speed, loop, frames and a
 //! preview.
 
 mod sheet;
+mod slice_sheet;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,6 +15,7 @@ use eframe::egui;
 use star_engine::prelude::AssetPath;
 use star_engine::star_scene::{ClipFrames, DEFAULT_CLIP_SPEED, FrameClip, SpriteFrames};
 
+use crate::image_canvas::ImageCanvas;
 use crate::image_texture::load_image_texture;
 use crate::style::ERROR_COLOR;
 use crate::texts;
@@ -41,6 +44,8 @@ pub(crate) struct FramesTab {
     selected: usize,
     /// The image loaded for the sheet, and from where.
     image: Option<(AssetPath, Option<egui::TextureHandle>)>,
+    /// How the image is shown for clips of slices.
+    canvas: ImageCanvas,
     /// Whether it changed since it was opened or saved.
     unsaved: bool,
     /// Why the last save failed, until one works.
@@ -59,6 +64,7 @@ impl FramesTab {
             content,
             selected: 0,
             image: None,
+            canvas: ImageCanvas::default(),
             unsaved: false,
             save_error: None,
         }
@@ -133,15 +139,29 @@ impl FramesTab {
         }
         let clip = frames.clips.get(self.selected);
         match clip {
+            Some(clip) if matches!(clip.frames, ClipFrames::Slices(_)) => {
+                ui.weak(texts::current().slice_sheet_hint(&clip.name))
+            }
             Some(clip) => ui.weak(texts::current().sheet_hint(&clip.name)),
             None => ui.weak(texts::current().no_clip_hint()),
         };
         ui.separator();
         let image = loaded_image(&mut self.image, &self.assets, &frames.texture, ui.ctx());
-        if let Some(cell) = sheet::show_sheet(ui, image, frames, clip)
+        let picked = match clip.map(|clip| &clip.frames) {
+            Some(ClipFrames::Slices(names)) => {
+                let shown = ShownImage {
+                    assets: &self.assets,
+                    texture: &frames.texture,
+                    image,
+                };
+                show_slices(ui, &mut self.canvas, &shown, names).map(Picked::Slice)
+            }
+            _ => sheet::show_sheet(ui, image, frames, clip).map(Picked::Cell),
+        };
+        if let Some(picked) = picked
             && let Some(clip) = frames.clips.get_mut(self.selected)
         {
-            self.unsaved |= add_cell(&mut clip.frames, cell);
+            self.unsaved |= add_frame(&mut clip.frames, picked);
         }
     }
 
@@ -172,8 +192,15 @@ impl FramesTab {
         self.unsaved |= edit.changed;
         let image = loaded_image(&mut self.image, &self.assets, &frames.texture, ui.ctx());
         if let Some(clip) = frames.clips.get(self.selected) {
+            // Only clips of slices need the image's settings.
+            let slices = match clip.frames {
+                ClipFrames::Slices(_) => {
+                    slice_sheet::image_slices(&self.assets, &frames.texture).unwrap_or_default()
+                }
+                ClipFrames::Cells(_) => Vec::new(),
+            };
             ui.separator();
-            sheet::show_preview(ui, image, frames, clip);
+            sheet::show_preview(ui, image, frames, clip, &slices);
         }
         if edit.delete {
             frames.clips.remove(self.selected);
@@ -181,6 +208,39 @@ impl FramesTab {
             self.unsaved = true;
         }
     }
+}
+
+/// The image of a `.frames` file: where it is, and its texture if it
+/// could be loaded.
+struct ShownImage<'tab> {
+    assets: &'tab Path,
+    texture: &'tab AssetPath,
+    image: Option<&'tab egui::TextureHandle>,
+}
+
+/// The image by its slices, those of the clip (`names`) marked, or why
+/// they cannot be shown. Returns the name of the slice clicked.
+fn show_slices(
+    ui: &mut egui::Ui,
+    canvas: &mut ImageCanvas,
+    shown: &ShownImage<'_>,
+    names: &[String],
+) -> Option<String> {
+    let slices = match slice_sheet::image_slices(shown.assets, shown.texture) {
+        Ok(slices) => slices,
+        Err(error) => {
+            ui.colored_label(
+                ERROR_COLOR,
+                texts::current().image_slices_unreadable(&error),
+            );
+            return None;
+        }
+    };
+    if slices.is_empty() {
+        ui.weak(texts::current().image_has_no_slices());
+    }
+    let image = shown.image?;
+    slice_sheet::show_slice_sheet(ui, canvas, image, &slices, names)
 }
 
 /// The image of the sheet and how many cells it is cut into. Returns
@@ -235,6 +295,9 @@ fn edit_clip(ui: &mut egui::Ui, clip: &mut FrameClip) -> ClipEdit {
             ui.label(texts.name);
             changed |= ui.text_edit_singleline(&mut clip.name).changed();
             ui.end_row();
+            ui.label(texts.clip_shows());
+            changed |= kind_choice(ui, &mut clip.frames);
+            ui.end_row();
             ui.label(texts.clip_speed());
             let speed = egui::DragValue::new(&mut clip.speed)
                 .range(MIN_CLIP_SPEED..=MAX_CLIP_SPEED)
@@ -275,15 +338,62 @@ fn edit_clip(ui: &mut egui::Ui, clip: &mut FrameClip) -> ClipEdit {
     ClipEdit { changed, delete }
 }
 
-/// Adds the clicked `cell` to a clip of cells. Clips of slices take slices
-/// clicked on the image from step B4c of the sprite editor (decision 88).
-fn add_cell(frames: &mut ClipFrames, cell: u32) -> bool {
-    match frames {
-        ClipFrames::Cells(cells) => {
+/// Whether the clip shows cells or slices. Changing it empties the
+/// clip's frames: a cell and a slice are not the same part of the image.
+/// Returns whether it changed.
+fn kind_choice(ui: &mut egui::Ui, frames: &mut ClipFrames) -> bool {
+    let texts = texts::current();
+    let shows_slices = matches!(frames, ClipFrames::Slices(_));
+    let mut chosen = shows_slices;
+    ui.horizontal(|ui| {
+        for (slices, label) in [(false, texts.clip_cells()), (true, texts.clip_slices())] {
+            let mut option = ui.selectable_label(chosen == slices, label);
+            if slices != shows_slices && !frames.is_empty() {
+                option = option.on_hover_text(texts.clip_kind_hint());
+            }
+            if option.clicked() {
+                chosen = slices;
+            }
+        }
+    });
+    if chosen == shows_slices {
+        return false;
+    }
+    *frames = empty_frames(chosen);
+    true
+}
+
+/// No frames, of slices or of cells.
+const fn empty_frames(slices: bool) -> ClipFrames {
+    if slices {
+        ClipFrames::Slices(Vec::new())
+    } else {
+        ClipFrames::Cells(Vec::new())
+    }
+}
+
+/// A part of the image clicked in the middle of the tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Picked {
+    /// A cell of the sheet.
+    Cell(u32),
+    /// A slice of the image, by name.
+    Slice(String),
+}
+
+/// Adds what was clicked to a clip of its kind. Returns whether it was
+/// added.
+fn add_frame(frames: &mut ClipFrames, picked: Picked) -> bool {
+    match (frames, picked) {
+        (ClipFrames::Cells(cells), Picked::Cell(cell)) => {
             cells.push(cell);
             true
         }
-        ClipFrames::Slices(_) => false,
+        (ClipFrames::Slices(slices), Picked::Slice(slice)) => {
+            slices.push(slice);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -376,7 +486,7 @@ mod tests {
         assert_eq!(tab.title(), "hero.frames");
 
         if let Ok(frames) = &mut tab.content {
-            assert!(add_cell(&mut frames.clips[0].frames, 6));
+            assert!(add_frame(&mut frames.clips[0].frames, Picked::Cell(6)));
         }
         tab.unsaved = true;
         assert!(tab.title().starts_with("hero.frames "));
@@ -409,15 +519,24 @@ mod tests {
     }
 
     #[test]
-    fn clicked_cells_join_clips_of_cells_only() {
+    fn clicked_parts_join_clips_of_their_kind_only() {
         let mut cells = ClipFrames::Cells(vec![1]);
         let mut slices = ClipFrames::Slices(vec!["swing".to_owned()]);
+        let lunge = || Picked::Slice("lunge".to_owned());
 
-        assert!(add_cell(&mut cells, 2));
-        assert!(!add_cell(&mut slices, 2));
+        assert!(add_frame(&mut cells, Picked::Cell(2)));
+        assert!(!add_frame(&mut cells, lunge()));
+        assert!(add_frame(&mut slices, lunge()));
+        assert!(!add_frame(&mut slices, Picked::Cell(2)));
 
         assert_eq!(frame_labels(&cells), ["1", "2"]);
-        assert_eq!(frame_labels(&slices), ["swing"]);
+        assert_eq!(frame_labels(&slices), ["swing", "lunge"]);
+    }
+
+    #[test]
+    fn clips_change_kind_without_frames() {
+        assert_eq!(empty_frames(true), ClipFrames::Slices(Vec::new()));
+        assert_eq!(empty_frames(false), ClipFrames::Cells(Vec::new()));
     }
 
     #[test]

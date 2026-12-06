@@ -947,7 +947,16 @@ and rows it is cut into (up to 64 a side), says what is wrong with the file
 (a clip without frames, a cell outside the sheet), and draws the sheet fit
 in the space left, with its grid, the number of each cell and the cells of
 the clip selected marked; clicking a cell adds it to that clip
-(`sheet.rs`, whose geometry has tests). The inspector lists the clips
+(`sheet.rs`, whose geometry has tests). A clip may show slices instead
+(decision 88, “Shows: Cells / Slices” in the inspector, which empties its
+frames): the middle then draws the image on the slices tab's canvas
+(`image_canvas.rs`, zoomed and moved), its slices outlined with their
+names and those of the clip filled, and clicking a slice adds it
+(`slice_sheet.rs`); the slices are read from the image's settings as they
+are drawn, so the ones cut in the slices tab show at once. The preview
+plays slices too, and a sprite given a clip of slices in its inspector
+shows the first slice, sized by the image's pixels per unit, as the game
+will. The inspector lists the clips
 (“New clip” names them `clip1`, `clip2`…) and edits the selected one: name,
 speed, loop, its frames (each removed with its ×) and a preview that plays
 it, always looping. It saves only valid files, through

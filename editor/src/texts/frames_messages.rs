@@ -60,6 +60,52 @@ impl Texts {
         }
     }
 
+    /// Under the image, while the clip of slices `clip` is selected.
+    pub(crate) fn slice_sheet_hint(&self, clip: &str) -> String {
+        match self.language {
+            Language::English => {
+                format!("Click a slice to add it to the clip \"{clip}\".")
+            }
+            Language::Spanish => {
+                format!("Haz clic en un slice para añadirlo al clip «{clip}».")
+            }
+        }
+    }
+
+    pub(crate) const fn image_has_no_slices(&self) -> &'static str {
+        self.pick(
+            "The image has no slices yet: double-click it in the assets panel to cut them.",
+            "La imagen aún no tiene slices: haz doble clic en ella en el panel de assets para cortarlos.",
+        )
+    }
+
+    pub(crate) fn image_slices_unreadable(&self, reason: &str) -> String {
+        match self.language {
+            Language::English => format!("Could not read the image's slices: {reason}"),
+            Language::Spanish => format!("No se pudieron leer los slices de la imagen: {reason}"),
+        }
+    }
+
+    /// What a clip shows: cells or slices.
+    pub(crate) const fn clip_shows(&self) -> &'static str {
+        self.pick("Shows", "Muestra")
+    }
+
+    pub(crate) const fn clip_cells(&self) -> &'static str {
+        self.pick("Cells", "Celdas")
+    }
+
+    pub(crate) const fn clip_slices(&self) -> &'static str {
+        self.pick("Slices", "Slices")
+    }
+
+    pub(crate) const fn clip_kind_hint(&self) -> &'static str {
+        self.pick(
+            "Changing what the clip shows empties its frames.",
+            "Cambiar lo que muestra el clip vacía sus fotogramas.",
+        )
+    }
+
     pub(crate) fn frames_unreadable(&self, reason: &str) -> String {
         match self.language {
             Language::English => format!("Could not open the animations: {reason}"),

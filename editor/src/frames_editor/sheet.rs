@@ -4,7 +4,9 @@
 
 use eframe::egui;
 use star_engine::star_render::{SpriteSheet, TextureRegion};
-use star_engine::star_scene::{ClipFrames, FrameClip, SpriteFrames};
+use star_engine::star_scene::{ClipFrames, FrameClip, ImageSlice, SpriteFrames};
+
+use super::slice_sheet::slice_uv;
 
 use crate::texts;
 
@@ -103,29 +105,46 @@ fn paint_grid(painter: &egui::Painter, sheet: egui::Rect, columns: u16, rows: u1
     }
 }
 
-/// The clip `clip` playing, one cell after another at its speed, in a small
-/// square; always looping, so a short clip can be watched.
+/// The clip `clip` playing, one cell or slice (of `slices`, the image's)
+/// after another at its speed, in a small square; always looping, so a
+/// short clip can be watched.
 pub(super) fn show_preview(
     ui: &mut egui::Ui,
     image: Option<&egui::TextureHandle>,
     frames: &SpriteFrames,
     clip: &FrameClip,
+    slices: &[ImageSlice],
 ) {
     ui.label(texts::current().clip_preview());
     let (space, _) = ui.allocate_exact_size(egui::Vec2::splat(PREVIEW_SIDE), egui::Sense::hover());
     let painter = ui.painter_at(space);
     painter.rect_filled(space, 0.0, PREVIEW_BACKGROUND);
-    let (Some(texture), Some(frame)) = (image, frame_at(clip, ui.input(|input| input.time))) else {
+    let seconds = ui.input(|input| input.time);
+    let Some(texture) = image else {
         return;
     };
-    let uv = cell_uv(frames.columns, frames.rows, frame);
+    let Some(index) = frame_index(clip.frames.len(), clip.speed, seconds) else {
+        return;
+    };
+    let shown = match &clip.frames {
+        ClipFrames::Cells(cells) => cells
+            .get(index)
+            .map(|&cell| cell_uv(frames.columns, frames.rows, cell)),
+        ClipFrames::Slices(names) => names
+            .get(index)
+            .and_then(|name| slice_uv(texture, slices, name)),
+    };
+    // A slice the image does not have shows nothing, but the clip goes on.
+    ui.ctx().request_repaint();
+    let Some(uv) = shown else {
+        return;
+    };
     let size = texture.size_vec2() * uv.size();
     painter.image(texture.id(), fit(size, space), uv, egui::Color32::WHITE);
-    ui.ctx().request_repaint();
 }
 
-/// The cells `clip` shows; none if it shows slices, which this tab draws
-/// from step B4c of the sprite editor (decision 88).
+/// The cells `clip` shows; none if it shows slices (drawn by
+/// `slice_sheet`).
 fn clip_cells(clip: &FrameClip) -> &[u32] {
     match &clip.frames {
         ClipFrames::Cells(cells) => cells,
@@ -133,10 +152,9 @@ fn clip_cells(clip: &FrameClip) -> &[u32] {
     }
 }
 
-/// The cell `clip` shows `seconds` after it started, going round it.
-fn frame_at(clip: &FrameClip, seconds: f64) -> Option<u32> {
-    let cells = clip_cells(clip);
-    let count = cells.len();
+/// Which of `count` frames shown at `speed` frames per second is shown
+/// `seconds` after they started, going round them; `None` without frames.
+fn frame_index(count: usize, speed: f32, seconds: f64) -> Option<usize> {
     if count == 0 {
         return None;
     }
@@ -145,8 +163,8 @@ fn frame_at(clip: &FrameClip, seconds: f64) -> Option<u32> {
         clippy::cast_sign_loss,
         reason = "the editor's clock and the speed are positive, and the frame is rounded down on purpose"
     )]
-    let shown = (seconds * f64::from(clip.speed)).floor() as usize;
-    cells.get(shown % count).copied()
+    let shown = (seconds * f64::from(speed)).floor() as usize;
+    Some(shown % count)
 }
 
 /// `size` scaled to fit `space` keeping its shape, centered in it.
@@ -251,17 +269,22 @@ mod tests {
 
     #[test]
     fn previews_go_round_their_clip_at_its_speed() {
-        let run = clip(&[4, 5, 6]);
         let step = 1.0 / f64::from(DEFAULT_CLIP_SPEED);
 
-        let shown: Vec<Option<u32>> = (0..4)
-            .map(|index| frame_at(&run, (f64::from(index) + 0.5) * step))
+        let shown: Vec<Option<usize>> = (0..4)
+            .map(|index| frame_index(3, DEFAULT_CLIP_SPEED, (f64::from(index) + 0.5) * step))
             .collect();
 
-        assert_eq!(shown, [Some(4), Some(5), Some(6), Some(4)]);
-        assert_eq!(frame_at(&clip(&[]), 1.0), None);
-        let mut slices = clip(&[]);
-        slices.frames = ClipFrames::Slices(vec!["swing".to_owned()]);
-        assert_eq!(frame_at(&slices, 1.0), None);
+        assert_eq!(shown, [Some(0), Some(1), Some(2), Some(0)]);
+        assert_eq!(frame_index(0, DEFAULT_CLIP_SPEED, 1.0), None);
+    }
+
+    #[test]
+    fn only_clips_of_cells_mark_cells() {
+        let mut swing = clip(&[]);
+        swing.frames = ClipFrames::Slices(vec!["swing".to_owned()]);
+
+        assert_eq!(clip_cells(&clip(&[4, 5])), [4, 5]);
+        assert_eq!(clip_cells(&swing), [0_u32; 0]);
     }
 }
