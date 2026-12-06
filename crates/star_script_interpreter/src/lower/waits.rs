@@ -50,6 +50,7 @@ fn mark(expression: &mut Expression) -> bool {
         Expression::Convert { value, .. }
         | Expression::Negate(value)
         | Expression::Not(value)
+        | Expression::NotNull(value)
         | Expression::Print(value)
         | Expression::IsInstance { value, .. }
         | Expression::Downcast { value, .. }

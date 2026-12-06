@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use star_script::semantic::BuiltinMethod;
 use star_script_runtime::calls::CallGuard;
-use star_script_runtime::try_index;
+use star_script_runtime::{try_index, try_not_null};
 
 use crate::error::RunError;
 use crate::host::GameObject;
@@ -605,6 +605,7 @@ impl Machine {
             }
             Expression::Negate(value) => numbers::negate(&self.evaluate(value, frame)?)?,
             Expression::Not(value) => Value::Bool(!self.condition(value, frame)?),
+            Expression::NotNull(value) => not_null(self.evaluate(value, frame)?)?,
             Expression::Arithmetic {
                 operator,
                 left,
@@ -672,10 +673,7 @@ impl Machine {
                 call,
             } => self.engine_call(*method, arguments, *call, frame)?,
             Expression::List(elements) => Value::list(self.evaluate_all(elements, frame)?),
-            Expression::Index { list, index } => {
-                let list = self.evaluate(list, frame)?;
-                element(list_elements(&list)?, &self.evaluate(index, frame)?)?
-            }
+            Expression::Index { list, index } => self.element_at(list, index, frame)?,
             Expression::Coalesce(value, fallback) => match self.evaluate(value, frame)? {
                 Value::Null => self.evaluate(fallback, frame)?,
                 value => value,
@@ -694,6 +692,17 @@ impl Machine {
                 return Err(RunError::Internal(WAIT_OUTSIDE_COROUTINE));
             }
         })
+    }
+
+    /// `list[index]`: an element of a list, a runtime error outside it.
+    fn element_at(
+        &self,
+        list: &Expression,
+        index: &Expression,
+        frame: &Frame,
+    ) -> Result<Value, RunError> {
+        let list = self.evaluate(list, frame)?;
+        element(list_elements(&list)?, &self.evaluate(index, frame)?)
     }
 
     /// A method of a basic type or list; with `?.`, `null` without
@@ -788,6 +797,12 @@ fn leave_loop(flow: Flow) -> Option<Flow> {
 }
 
 /// The object a value refers to.
+/// `value!`: the value, or the runtime error of a `null`.
+fn not_null(value: Value) -> Result<Value, RunError> {
+    let present = Some(value).filter(|value| !matches!(value, Value::Null));
+    Ok(try_not_null(present)?)
+}
+
 fn object_of(value: &Value) -> Result<&Object<dyn Any>, RunError> {
     value.object().ok_or(RunError::Internal(
         "member of something that is not an object",

@@ -1685,22 +1685,23 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
 - [ ] **Owner's requests (2026-12-05)**, done one by one, each with a
       plan agreed with the owner first:
   - To fix:
-    - [ ] Checking a field with `!= null` is not enough today:
-          `if self.body != null { self.body.apply_impulse() }` reports
-          “this value is Body? and may be null”. Narrowing only covers
-          constants, parameters and `for` variables (see “Null safety” in
-          `starscript.md`), so fields must be copied into a `const` first.
-          The owner wants a checked field (and a checked `var`) to count
-          as not `null` inside the check. To design: when it stays safe
-          (a call or an assignment between the check and the use could
-          set it back to `null`). Compiled and interpreted, with a
-          conformance program.
+    - [ ] The `!= null` fix and `!`, in two parts (2026-12-05):
+      - [x] a. A postfix `!` (`self.body!.apply_impulse()`), as in
+            TypeScript: the value without its `null`; a `null` there stops
+            the game with a runtime error, compiled
+            (`star_script_runtime::not_null`) and interpreted, with the
+            conformance programs `null_assertions` and
+            `null_assertion_fault`. On a value never `null` it is an error,
+            as `?.` is. Decision 89.
+      - [ ] b. A checked field or `var` counts as not `null` inside the
+            check: `if self.body != null { self.body.apply_impulse() }`.
+            Narrowing covers only constants, parameters and `for`
+            variables today (see “Null safety” in `starscript.md`), so
+            fields must be copied into a `const` first. To agree with the
+            owner: what undoes the check (an assignment to it, a call that
+            could change it, an `await`), and what happens if it is `null`
+            all the same (the runtime error of `!`).
   - To add:
-    - [ ] A postfix `!` in StarScript (`self.body!.apply_impulse()`), as in
-          TypeScript, telling the compiler a value is not `null`. It
-          reverses the rule “there is no trust me operator”, so it needs a
-          decision: what happens when it is `null` while playing (a
-          runtime error, the same compiled and interpreted).
     - [ ] `Vec2` and `Vec3` as StarScript types (fields, operators,
           methods such as length and normalized), compiled and
           interpreted.

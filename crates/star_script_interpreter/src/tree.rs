@@ -706,6 +706,8 @@ pub(crate) enum Expression {
     Negate(Box<Expression>),
     /// `!value`.
     Not(Box<Expression>),
+    /// `value!`: the value, a runtime error if it is `null`.
+    NotNull(Box<Expression>),
     /// `left operator right` between numbers of one type, or `+` of texts.
     Arithmetic {
         operator: Arithmetic,

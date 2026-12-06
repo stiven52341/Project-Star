@@ -474,3 +474,11 @@ fn awaited_parallel_functions_run_on_other_threads_with_copies() {
     // Inside a parallel function, others are called directly.
     assert!(code.contains("return crate::classes::P::Methods::g(n);"));
 }
+
+#[test]
+fn not_null_values_are_checked_while_running() {
+    let code = rust(
+        "class Main {\n static func main() {\n var lives: int? = 3\n Debug.print((lives! + 1).to_string())\n }\n}",
+    );
+    assert!(code.contains("::star_script_runtime::not_null("), "{code}");
+}

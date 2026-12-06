@@ -97,6 +97,9 @@ pub enum ExprKind {
     /// `await value`: waits until the value, a call of something that
     /// waits, is ready.
     Await(Box<Expr>),
+    /// `value!`: the value, which the programmer says is not `null`; it is a
+    /// runtime error if it is.
+    NotNull(Box<Expr>),
 }
 
 impl fmt::Display for Expr {
@@ -138,6 +141,7 @@ impl fmt::Display for Expr {
                 write_each(formatter, elements)
             }
             ExprKind::Await(value) => write!(formatter, "(await {value})"),
+            ExprKind::NotNull(value) => write!(formatter, "(not-null {value})"),
         }
     }
 }

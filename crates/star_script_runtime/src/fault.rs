@@ -99,6 +99,21 @@ pub fn proven<T>(value: Option<T>) -> T {
     }
 }
 
+/// `value!`: the value, which the program says is not `null` here.
+#[track_caller]
+pub fn not_null<T>(value: Option<T>) -> T {
+    try_not_null(value).unwrap_or_else(|error| error.stop())
+}
+
+/// [`not_null`] that returns its error instead of stopping the game.
+///
+/// # Errors
+///
+/// When `value` is `null`.
+pub fn try_not_null<T>(value: Option<T>) -> Result<T, RuntimeError> {
+    value.ok_or_else(|| RuntimeError::new("a value marked with `!` is `null`"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +134,24 @@ mod tests {
     #[should_panic(expected = "StarScript runtime error: internal compiler error")]
     fn proven_null_is_a_fault() {
         proven::<i64>(None);
+    }
+
+    #[test]
+    fn not_null_values_are_returned() {
+        assert_eq!(not_null(Some("hola")), "hola");
+        assert_eq!(try_not_null(Some(3)), Ok(3));
+    }
+
+    #[test]
+    fn not_null_returns_its_error() {
+        let error = try_not_null::<i32>(None).map_err(|error| error.message().to_owned());
+        assert_eq!(error, Err("a value marked with `!` is `null`".to_owned()));
+    }
+
+    #[test]
+    #[should_panic(expected = "StarScript runtime error: a value marked with `!` is `null`")]
+    fn not_null_of_null_is_a_fault() {
+        not_null::<i32>(None);
     }
 
     #[test]

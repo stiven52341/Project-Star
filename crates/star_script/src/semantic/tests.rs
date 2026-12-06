@@ -132,6 +132,33 @@ fn logical_operators_narrow_their_right_side() {
 }
 
 #[test]
+fn not_null_removes_the_null_of_a_value() {
+    assert_valid_body("e!.hit()");
+    assert_valid_body("const enemy: Enemy = e!");
+    assert_valid_body("var health: int = e!.health");
+    assert_valid_body("var maybe: int? = n\nvar sure: int = maybe! + 1");
+}
+
+#[test]
+fn not_null_is_only_for_values_that_may_be_null() {
+    assert_eq!(
+        body_errors("var h = n! + 1"),
+        [Kind::NeverNull("int".into())]
+    );
+    assert_eq!(
+        body_errors("var a = Enemy()\na!.hit()"),
+        [Kind::NeverNull("Enemy".into())]
+    );
+    assert_eq!(
+        body_errors("var h = null!"),
+        [Kind::InvalidOperand {
+            operator: "!",
+            operand: "null".into()
+        }]
+    );
+}
+
+#[test]
 fn null_operations_on_values_that_are_never_null_are_reported() {
     assert_eq!(
         body_errors("var a = Enemy()\na?.hit()"),

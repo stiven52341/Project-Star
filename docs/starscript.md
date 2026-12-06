@@ -113,7 +113,7 @@ letters (`10px`) is an error.
 | Comparison | `==` `!=` `<` `<=` `>` `>=` |
 | Logical | `&&` `\|\|` `!` |
 | Assignment | `=` `+=` `-=` `*=` `/=` `%=` |
-| Null safety | `?` (nullable type) `?.` (safe access) `??` (default value) |
+| Null safety | `?` (nullable type) `?.` (safe access) `??` (default value) `!` after a value (not `null`) |
 | Others | `.` `..` `,` `:` `;` `->` `( )` `{ }` `[ ]` `@` (decorator) |
 
 ## 2. Syntax (final)
@@ -212,7 +212,7 @@ Operator precedence, from lowest to highest:
 | 8 | `*` `/` `%` |
 | 9 | `as` |
 | 10 | unary `-` `!` |
-| 11 | call `f()`, member `a.b` / `a?.b`, index `a[i]` |
+| 11 | call `f()`, member `a.b` / `a?.b`, index `a[i]`, not-null `a!` |
 
 ## 3. Types and semantics (final)
 
@@ -274,11 +274,12 @@ through `b`. Numbers, `bool` and `string` are copied.
 ### Null safety
 
 A StarScript program **never fails because of an unexpected `null`**: the
-compiler prevents it.
+compiler prevents it, unless the program says with `!` that a value is not
+`null` (see below).
 
 - `Enemy` is never `null`. Only `Enemy?` can be, and only it can be assigned
   `null`.
-- `.` cannot be used on an `Enemy?`. There are three alternatives:
+- `.` cannot be used on an `Enemy?`. There are four alternatives:
   - `target?.hit()`: if `target` is `null`, it does nothing. `target?.health`
     is an `int?`.
   - `target?.name ?? "nobody"`: the value, or the one on the right if it is
@@ -296,8 +297,14 @@ compiler prevents it.
   variables. A `var` or a field could become `null` again between the check
   and the use, so they are first copied into a `const`. The error message
   explains it.
-- There is no "trust me" operator (`!!`): it would open the door to failures
-  while playing.
+  - `target!.hit()`: `!` after a value says it is not `null` there, so
+    `target!` is an `Enemy`. The compiler trusts it; if it is `null` while
+    playing, the game stops with a runtime error (“a value marked with
+    `!` is `null`”), compiled or interpreted. It is meant for what the
+    program knows and the compiler cannot see; prefer the other three
+    where they fit. `!` binds like `.`: `a.b!.c()` is `(a.b)!.c()`, and
+    `!a!` is `!(a!)`. On a value that is never `null` it is an error, as
+    `?.` and `??` are (decision 89).
 - Using `?.`, `??` or `== null` on something that is never `null` is an
   error: that code is unnecessary and usually hides a confusion.
 
@@ -434,7 +441,7 @@ class Player extends Node {
 - `float.to_string()` and `double.to_string()` always show a decimal:
   `2.0`, not `2`.
 - **Runtime errors**: reading outside a list (`list[5]` with two elements),
-  dividing an integer by zero or nesting more than 1000 calls (a function
+  dividing an integer by zero, a `null` marked with `!`, or nesting more than 1000 calls (a function
   that calls itself without end; `async` methods and constructors are not
   counted) **stops the game** with a clear message (`StarScript runtime
   error: index 5 is out of range for a list of length 2`). They cannot be

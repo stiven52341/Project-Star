@@ -449,11 +449,11 @@ impl fmt::Display for SemanticErrorKind {
             }
             Self::PossiblyNull(found) => write!(
                 formatter,
-                "this value is `{found}` and may be `null`; use `?.`, `??` or check it with `!= null` first"
+                "this value is `{found}` and may be `null`; use `?.`, `??`, check it with `!= null` first, or write `!` after it if it cannot be `null` there"
             ),
             Self::PossiblyNullVariable(name) => write!(
                 formatter,
-                "`{name}` may be `null`; a `var` can change after being checked, so copy it into a `const` and check that, or use `?.` or `??`"
+                "`{name}` may be `null`; a `var` can change after being checked, so copy it into a `const` and check that, or use `?.`, `??` or `!`"
             ),
             Self::NeverNull(found) => {
                 write!(formatter, "this value is `{found}`, so it is never `null`")

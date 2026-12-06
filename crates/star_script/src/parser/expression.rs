@@ -169,7 +169,8 @@ impl Parser<'_> {
         Ok(self.expression_node(ExprKind::Await(Box::new(value)), span))
     }
 
-    /// A primary expression followed by calls, member accesses and indexing.
+    /// A primary expression followed by calls, member accesses, indexing
+    /// and `!`.
     fn postfix(&mut self) -> ParseResult<Expr> {
         let mut expression = self.primary()?;
         loop {
@@ -199,6 +200,10 @@ impl Parser<'_> {
                         object: Box::new(expression),
                         index: Box::new(index),
                     }
+                }
+                TokenKind::Bang => {
+                    self.advance();
+                    ExprKind::NotNull(Box::new(expression))
                 }
                 _ => return Ok(expression),
             };

@@ -14,8 +14,8 @@ use std::rc::Rc;
 use star_script_runtime::{Task, tasks};
 
 use super::{
-    Flow, Frame, Machine, builtins, element, engine, leave_loop, list_elements, numbers, position,
-    store,
+    Flow, Frame, Machine, builtins, element, engine, leave_loop, list_elements, not_null, numbers,
+    position, store,
 };
 use crate::error::RunError;
 use crate::play;
@@ -455,6 +455,7 @@ impl Machine {
                 }
                 Expression::Negate(value) => numbers::negate(&self.value(value, frame).await?)?,
                 Expression::Not(value) => Value::Bool(!self.condition_waiting(value, frame).await?),
+                Expression::NotNull(value) => not_null(self.value(value, frame).await?)?,
                 Expression::Arithmetic {
                     operator,
                     left,

@@ -93,6 +93,7 @@ impl Body<'_> {
                 value: Box::new(self.expression(value)?),
                 class: self.class_named(&type_ref.to_string(), expression)?,
             }),
+            ExprKind::NotNull(value) => Ok(Expression::NotNull(Box::new(self.expression(value)?))),
             ExprKind::Await(value) => match self.expression(value)? {
                 Expression::Start(coroutine) => Ok(Expression::Await(coroutine)),
                 _ => Err(LowerError::internal(

@@ -97,6 +97,14 @@ fn unary_operators_bind_tightest() {
 }
 
 #[test]
+fn not_null_binds_like_a_member_access() {
+    assert_eq!(expression("a!.b"), "(. (not-null a) b)");
+    assert_eq!(expression("a.b!.c()"), "(call (. (not-null (. a b)) c))");
+    assert_eq!(expression("!a!"), "(! (not-null a))");
+    assert_eq!(expression("a! != b"), "(!= (not-null a) b)");
+}
+
+#[test]
 fn casts_bind_tighter_than_multiplication() {
     assert_eq!(
         expression("lives as float * 2.0"),

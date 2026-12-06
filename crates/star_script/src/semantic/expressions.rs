@@ -73,6 +73,7 @@ impl Checker<'_> {
             ExprKind::Index { object, index } => self.index(object, index),
             ExprKind::Array(elements) => self.array(elements, expected, span),
             ExprKind::Await(value) => self.await_value(value, span),
+            ExprKind::NotNull(value) => self.not_null(value, expected),
         };
         (ty, None)
     }
@@ -367,6 +368,29 @@ impl Checker<'_> {
         let ty = self.literal(value, expected, true, span);
         self.analysis.record(literal, ty.clone(), None);
         ty
+    }
+
+    /// `value!`: the value without its `null`, on a value that may be `null`.
+    fn not_null(&mut self, value: &Expr, expected: Option<&Type>) -> Type {
+        let expected = expected.cloned().map(Type::nullable);
+        let found = self.expression(value, expected.as_ref());
+        match found {
+            Type::Error => Type::Error,
+            Type::Null => {
+                let kind = SemanticErrorKind::InvalidOperand {
+                    operator: NOT_NULL_SYMBOL,
+                    operand: self.type_name(&found),
+                };
+                self.error(kind, value.span);
+                Type::Error
+            }
+            nullable if nullable.is_nullable() => nullable.non_null(),
+            never_null => {
+                let kind = SemanticErrorKind::NeverNull(self.type_name(&never_null));
+                self.error(kind, value.span);
+                never_null
+            }
+        }
     }
 
     fn unary(&mut self, operator: UnaryOperator, operand: &Expr, expected: Option<&Type>) -> Type {
@@ -681,6 +705,9 @@ fn other_literal_type(literal: &Literal) -> Type {
         Literal::Null => Type::Null,
     }
 }
+
+/// How `value!` is written, for its errors.
+const NOT_NULL_SYMBOL: &str = "!";
 
 /// How many number types a value may take: an integer literal (`3`, `-3`)
 /// takes any, a decimal one `float` or `double`, anything else its own.

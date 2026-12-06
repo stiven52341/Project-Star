@@ -40,6 +40,9 @@ impl Body<'_> {
             )),
             ExprKind::Array(elements) => self.array(expression, elements),
             ExprKind::Await(value) => Ok(format!("({}).await", self.expression(value)?)),
+            ExprKind::NotNull(value) => {
+                Ok(format!("{RUNTIME}::not_null({})", self.expression(value)?))
+            }
         }
     }
 
