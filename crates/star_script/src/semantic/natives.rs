@@ -101,8 +101,9 @@ const ENGINE_ROOT_CLASSES: [&str; 8] = [
 ];
 
 /// The engine classes without a base whose objects can be copied (games
-/// cannot; nodes not yet).
-const COPIED_ENGINE_CLASSES: [&str; 6] = [
+/// cannot).
+const COPIED_ENGINE_CLASSES: [&str; 7] = [
+    NODE_CLASS,
     COLOR_CLASS,
     BODY_CLASS,
     SOUND_CLASS,

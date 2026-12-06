@@ -98,6 +98,34 @@ impl<H: Host> SpriteFields<H> {
         sprite
     }
 
+    /// `copy()`'s fields of the sprite: the same values now, its own color,
+    /// and the clip it plays, at the same time.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            texture: Field::new(self.texture.get()),
+            width: Field::new(self.width.get()),
+            height: Field::new(self.height.get()),
+            layer: Field::new(self.layer.get()),
+            pixelated: Field::new(self.pixelated.get()),
+            columns: Field::new(self.columns.get()),
+            rows: Field::new(self.rows.get()),
+            frame: Field::new(self.frame.get()),
+            frames: Field::new(self.frames.get()),
+            region_x: Field::new(self.region_x.get()),
+            region_y: Field::new(self.region_y.get()),
+            region_width: Field::new(self.region_width.get()),
+            region_height: Field::new(self.region_height.get()),
+            slice: Field::new(self.slice.get()),
+            anchor_x: Field::new(self.anchor_x.get()),
+            anchor_y: Field::new(self.anchor_y.get()),
+            animation: Field::new(self.animation.get()),
+            color: Field::new(copied_color::<H>(&self.color.get())),
+            playing: Cell::new(self.playing.get()),
+            clip_time: Cell::new(self.clip_time.get()),
+        }
+    }
+
     /// Gives the sprite how its image's settings start it.
     fn start_as(&self, start: ImageStart) {
         self.pixelated.set(start.pixelated);
@@ -121,6 +149,15 @@ pub struct Camera2dFields {
 }
 
 impl Camera2dFields {
+    /// `copy()`'s fields of the camera: the same values now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            view_height: Field::new(self.view_height.get()),
+            main: Field::new(self.main.get()),
+        }
+    }
+
     /// Showing 2 units of height, not the main camera.
     #[must_use]
     pub const fn new() -> Self {
@@ -174,6 +211,19 @@ impl<H: Host> LightFields<H> {
         Self::new(kind, LIGHT_3D_RANGE)
     }
 
+    /// `copy()`'s fields of the light: the same values now, its own color.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            kind: Field::new(self.kind.get()),
+            intensity: Field::new(self.intensity.get()),
+            range: Field::new(self.range.get()),
+            angle: Field::new(self.angle.get()),
+            blend: Field::new(self.blend.get()),
+            color: Field::new(copied_color::<H>(&self.color.get())),
+        }
+    }
+
     fn new(kind: String, range: f32) -> Self {
         Self {
             kind: Field::new(kind),
@@ -216,6 +266,23 @@ const MESH_ROUGHNESS: f32 = 0.5;
 const MESH_RADIUS: f32 = 0.5;
 
 impl<H: Host> MeshFields<H> {
+    /// `copy()`'s fields of the mesh: the same values now, its own color.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            shape: Field::new(self.shape.get()),
+            width: Field::new(self.width.get()),
+            height: Field::new(self.height.get()),
+            depth: Field::new(self.depth.get()),
+            radius: Field::new(self.radius.get()),
+            metallic: Field::new(self.metallic.get()),
+            roughness: Field::new(self.roughness.get()),
+            texture: Field::new(self.texture.get()),
+            pixelated: Field::new(self.pixelated.get()),
+            color: Field::new(copied_color::<H>(&self.color.get())),
+        }
+    }
+
     /// A white `shape` of 1 by 1 by 1, without an image.
     #[must_use]
     pub fn new(shape: String) -> Self {
@@ -244,6 +311,15 @@ pub struct Camera3dFields {
 }
 
 impl Camera3dFields {
+    /// `copy()`'s fields of the camera: the same values now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            fov: Field::new(self.fov.get()),
+            main: Field::new(self.main.get()),
+        }
+    }
+
     /// Seeing 60 degrees, not the main camera.
     #[must_use]
     pub const fn new() -> Self {
@@ -267,6 +343,14 @@ pub struct ModelFields {
 }
 
 impl ModelFields {
+    /// `copy()`'s fields of the model: the same file.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            file: Field::new(self.file.get()),
+        }
+    }
+
     /// A model of the file at `file`.
     #[must_use]
     pub const fn new(file: String) -> Self {
@@ -286,6 +370,14 @@ pub struct BoneFields {
 }
 
 impl BoneFields {
+    /// `copy()`'s fields of the bone: the same length now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            length: Field::new(self.length.get()),
+        }
+    }
+
     /// A bone of the length bones start with.
     #[must_use]
     pub const fn new() -> Self {
@@ -345,6 +437,23 @@ pub struct AnimatorFields {
 }
 
 impl AnimatorFields {
+    /// `copy()`'s fields of the animator: the same files, and the animation
+    /// it plays at the same time; its state machine starts again, as when
+    /// it enters a game.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            animations: Field::new(self.animations.get()),
+            states: Field::new(self.states.get()),
+            animation: Field::new(self.animation.get()),
+            machine: RefCell::new(MachineRun::new()),
+            shown_clips: Cell::new(self.shown_clips.get()),
+            playing: Cell::new(self.playing.get()),
+            time: Cell::new(self.time.get()),
+            shown: Cell::new(self.shown.get()),
+        }
+    }
+
     /// An animator without animations, playing nothing.
     #[must_use]
     pub const fn new() -> Self {
@@ -365,6 +474,13 @@ impl Default for AnimatorFields {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A new color with the channels of `color`: a node's copy does not share
+/// its colors with the node.
+fn copied_color<H: Host>(color: &H::Color) -> H::Color {
+    let [r, g, b, a] = H::channels(color);
+    H::color(r, g, b, a)
 }
 
 fn white<H: Host>() -> H::Color {

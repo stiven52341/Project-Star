@@ -1,0 +1,7 @@
+Hero("Hero") 5 2.0 true
+2 hand Sprite("Sword") Spawned
+2 true false
+1 2 0.0
+Body(kind: "dynamic", shape: "circle") 0.5 false
+2
+2

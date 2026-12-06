@@ -4,17 +4,20 @@
 
 use std::rc::Rc;
 
+use star_script_runtime::nodes;
 use star_script_runtime::try_copy_of_class;
 
 use super::Machine;
 use crate::error::RunError;
-use crate::tree::ClassRef;
+use crate::host::{Interpreted, NodeObject};
+use crate::tree::{ClassRef, EngineCall, EngineMethod};
 use crate::value::{Object, Value};
 
 impl Machine {
     /// The `copy()` an object gets unless its class writes its own.
-    pub(super) fn default_copy(object: &Value) -> Result<Value, RunError> {
+    pub(super) fn default_copy(&self, object: &Value) -> Result<Value, RunError> {
         Ok(match object {
+            Value::Node(node) => self.node_copy(node)?,
             Value::Object(object) => Value::Object(Rc::new(copied(object, ())?)),
             Value::Color(color) => Value::Color(Rc::new(copied(color, color.engine.copy())?)),
             Value::Vec2(vector) => Value::Vec2(Rc::new(copied(vector, vector.engine.copy())?)),
@@ -30,6 +33,21 @@ impl Machine {
                 ));
             }
         })
+    }
+
+    /// A copy of `node` out of any tree, with a copy of each child (made by
+    /// the child's own `copy()`).
+    fn node_copy(&self, node: &Rc<NodeObject>) -> Result<Value, RunError> {
+        let copy = Rc::new(copied(node, node.engine.copy())?);
+        let children: Vec<Rc<NodeObject>> = node.engine.node.children().clone();
+        for child in children {
+            let call = EngineCall::Object { null_safe: false };
+            match self.engine(EngineMethod::Copy, call, vec![Value::Node(child)])? {
+                Value::Node(child) => nodes::add_child::<Interpreted>(&copy, child),
+                _ => return Err(RunError::Internal("`copy` of a node that gives no node")),
+            }
+        }
+        Ok(Value::Node(copy))
     }
 
     /// `copy`, what a call of `copy()` gave, if it is of `class` (named

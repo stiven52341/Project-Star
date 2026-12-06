@@ -242,7 +242,7 @@ impl Machine {
             (EngineMethod::ToText, [object]) => {
                 return Ok(Value::String(Arc::from(self.default_text(object)?)));
             }
-            (EngineMethod::Copy, [object]) => return Self::default_copy(object),
+            (EngineMethod::Copy, [object]) => return self.default_copy(object),
             _ => {}
         }
         engine::call(method, &arguments)
@@ -784,7 +784,7 @@ impl Machine {
     /// default `copy()` and `to_string()`, and the check of a copy's class.
     fn object_method(&self, expression: &Expression, frame: &Frame) -> Result<Value, RunError> {
         match expression {
-            Expression::DefaultCopy(object) => Self::default_copy(&self.evaluate(object, frame)?),
+            Expression::DefaultCopy(object) => self.default_copy(&self.evaluate(object, frame)?),
             Expression::CopyOfClass { copy, class, name } => {
                 self.copy_of_class(self.evaluate(copy, frame)?, *class, name)
             }

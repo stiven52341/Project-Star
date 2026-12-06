@@ -80,7 +80,36 @@ pub(crate) enum ClassParts {
     SoundPlayer(SoundPlayerFields),
 }
 
+impl ClassParts {
+    /// The same fields copied, for a node's `copy()`.
+    fn copy(&self) -> Self {
+        match self {
+            Self::Node => Self::Node,
+            Self::Camera2D(fields) => Self::Camera2D(Rc::new(fields.copy())),
+            Self::Sprite(fields) => Self::Sprite(fields.copy()),
+            Self::Light2D(fields) => Self::Light2D(fields.copy()),
+            Self::Mesh(fields) => Self::Mesh(fields.copy()),
+            Self::Light(fields) => Self::Light(fields.copy()),
+            Self::Camera3D(fields) => Self::Camera3D(Rc::new(fields.copy())),
+            Self::Animator(fields) => Self::Animator(fields.copy()),
+            Self::Bone2D(fields) => Self::Bone2D(fields.copy()),
+            Self::Model(fields) => Self::Model(fields.copy()),
+            Self::SoundPlayer(fields) => Self::SoundPlayer(fields.copy()),
+        }
+    }
+}
+
 impl NodeParts {
+    /// `copy()`'s fields of the node: those of each of its classes copied,
+    /// out of any tree (its children are copied apart).
+    pub(crate) fn copy(&self) -> Self {
+        Self {
+            node: self.node.copy(),
+            node_3d: self.node_3d.as_ref().map(|fields| Rc::new(fields.copy())),
+            class: self.class.copy(),
+        }
+    }
+
     /// The fields of a new 2D node called `name`, with those of its
     /// class.
     pub(crate) fn new(name: String, class: ClassParts) -> Self {
@@ -317,6 +346,22 @@ impl Host for Interpreted {
             .map(|tag| Value::String(Arc::from(tag)))
             .collect();
         Tags(Rc::new(RefCell::new(elements)))
+    }
+
+    fn tag_names(tags: &Self::Tags) -> Vec<String> {
+        // The interpreter never runs the runtime while it holds a list.
+        tags.0.try_borrow().map_or_else(
+            |_| Vec::new(),
+            |elements| {
+                elements
+                    .iter()
+                    .filter_map(|element| match element {
+                        Value::String(tag) => Some(tag.to_string()),
+                        _ => None,
+                    })
+                    .collect()
+            },
+        )
     }
 
     fn has_tag(tags: &Self::Tags, tag: &str) -> bool {

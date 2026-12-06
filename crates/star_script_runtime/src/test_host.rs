@@ -171,6 +171,10 @@ impl Host for TestHost {
         List::from_vec(tags)
     }
 
+    fn tag_names(tags: &Self::Tags) -> Vec<String> {
+        tags.snapshot()
+    }
+
     fn has_tag(tags: &Self::Tags, tag: &str) -> bool {
         tags.any(|own| own == tag)
     }

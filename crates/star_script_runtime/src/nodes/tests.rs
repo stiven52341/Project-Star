@@ -177,3 +177,26 @@ fn nodes_3d_move_and_look_in_3d() {
 
     assert!(near(eye.node_3d.yaw.get(), -FRAC_PI_2));
 }
+
+#[test]
+fn copies_of_node_fields_have_their_own_tags_and_body_and_no_tree() {
+    let node = NodeFields::<TestHost>::new("hero".to_owned());
+    node.x.set(2.0);
+    node.tags.set(List::from_vec(vec!["player".to_owned()]));
+    node.body
+        .set(Some(Rc::new(BodyFields::circle("dynamic".to_owned(), 0.5))));
+
+    let copy = node.copy();
+    copy.tags.get().push("copy".to_owned());
+
+    assert_eq!(copy.name.get(), "hero");
+    assert!((copy.x.get() - 2.0).abs() < f32::EPSILON);
+    assert_ne!(copy.id(), node.id());
+    assert_eq!(node.tags.get().length(), 1);
+    let (Some(original), Some(copied)) = (node.body.get(), copy.body.get()) else {
+        panic!("both have a body");
+    };
+    assert!(!Rc::ptr_eq(&original, &copied));
+    assert!((copied.radius.get() - 0.5).abs() < f32::EPSILON);
+    assert!(copy.children().is_empty());
+}

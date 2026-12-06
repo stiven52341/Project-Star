@@ -1712,7 +1712,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             number (`v * 2.0`, `2.0 * v`), `-v`, and `+=`, `-=`, `*=`,
             `/=`, each giving a new vector; conformance program
             `vector_operators`. `==` compares components since E1.
-      - [ ] `equals`, `to_string()` and `copy()` on every class (owner's
+      - [x] `equals`, `to_string()` and `copy()` on every class (owner's
             request of 2026-12-06; agreed then, all the recommended
             options), each part compiled and interpreted:
         - [x] E1. `equals` (decision 92; conformance program `equality`): each root class has `func equals(other: Root)
@@ -1725,7 +1725,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] E2. `to_string()` (conformance program `object_texts`): by default the class and its public
               fields (`Enemy(health: 3, name: "Ana")`); engine nodes show
               their class and name (`Sprite("hero")`); overridable.
-        - [ ] E3. `copy()`: by default a shallow copy (fields copied,
+        - [x] E3. `copy()`: by default a shallow copy (fields copied,
               objects and lists in them shared), overridable. A node's
               copy is out of the tree, with copies of its children (to add
               with `add_child`); a `Body` copies its shape and settings,
@@ -1733,8 +1733,9 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           - [x] E3a. The program's classes, `Color`, `Body`, `Sound`
                 and `TweenOptions` (conformance programs `copies` and
                 `copy_fault`); `x.copy()` is of the class of `x`.
-          - [ ] E3b. Nodes: out of the tree, with copies of their
-                children, and of their body.
+          - [x] E3b. Nodes: out of the tree, with copies of their
+                children, and of their body (conformance program
+                `node_copies`).
       - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
             `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
             `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants

@@ -24,7 +24,7 @@ struct Method {
 }
 
 /// The methods of `Node`, which every node class implements.
-const NODE_METHODS: [Method; 25] = [
+const NODE_METHODS: [Method; 26] = [
     Method {
         name: "equals",
         parameters: "other: crate::classes::Node::Ref",
@@ -36,6 +36,12 @@ const NODE_METHODS: [Method; 25] = [
         parameters: "",
         arguments: "",
         returns: " -> ::std::string::String",
+    },
+    Method {
+        name: "copy",
+        parameters: "",
+        arguments: "",
+        returns: " -> crate::classes::Node::Ref",
     },
     Method {
         name: "start",
@@ -742,6 +748,16 @@ fn instance(out: &mut Writer, class: &NodeClass) {
                 signature(method),
                 method.name,
                 method.arguments
+            ));
+        }
+        if *member == "Node" {
+            let copies: Vec<String> = hierarchy
+                .iter()
+                .map(|part| format!("{part}: self.{part}.copy()"))
+                .collect();
+            out.line(&format!(
+                "fn duplicate_(self: ::std::rc::Rc<Self>) -> {CLASSES}::Node::Ref {{ ::std::rc::Rc::new(Instance {{ {} }}) }}",
+                copies.join(", ")
             ));
         }
         out.close("}");

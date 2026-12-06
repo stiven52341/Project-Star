@@ -40,6 +40,23 @@ pub struct SoundPlayerFields {
 }
 
 impl SoundPlayerFields {
+    /// `copy()`'s fields of the player: the same values now, playing
+    /// nothing yet.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            sound: Field::new(self.sound.get()),
+            volume: Field::new(self.volume.get()),
+            looping: Field::new(self.looping.get()),
+            play_on_start: Field::new(self.play_on_start.get()),
+            group: Field::new(self.group.get()),
+            spatial: Field::new(self.spatial.get()),
+            near: Field::new(self.near.get()),
+            far: Field::new(self.far.get()),
+            voice: Cell::new(None),
+        }
+    }
+
     /// A player of `sound`, as recorded, once, from the start.
     #[must_use]
     pub const fn new(sound: String) -> Self {

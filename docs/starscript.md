@@ -495,7 +495,12 @@ class Player extends Node {
   the game with a runtime error. Engine objects: `Vec2`, `Vec3`, `Color`
   and `TweenOptions` copy their values; a `Sound` its sound and settings,
   not its playings; a `Body` its shape and settings, at rest and touching
-  nothing. Games have no `copy()`; nodes do not have it yet.
+  nothing. Games have no `copy()`. A **node**'s copy is out of any tree,
+  with a copy of each child (made by the child's own `copy()`), its own
+  tags, colors and body, and the clips it plays at the same point; it
+  starts like a new node when it is added with `add_child` (an animator's
+  state machine starts again). The fields of a class of the program are
+  copied as every object's, shallow.
 - Integers **wrap around** on overflow (`2147483647 + 1` gives the minimum
   `int`), the same in debug and release builds. `as` between integer types
   keeps the lowest bits: `70000 as short` is `4464`.

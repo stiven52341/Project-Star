@@ -92,6 +92,8 @@ pub trait Host: Sized + 'static {
     fn with_bone<R>(node: &Self::Node, read: impl FnOnce(&BoneFields) -> R) -> Option<R>;
     /// A new list of tags holding `tags`.
     fn new_tags(tags: Vec<String>) -> Self::Tags;
+    /// The tags of `tags`, in order.
+    fn tag_names(tags: &Self::Tags) -> Vec<String>;
     /// Whether `tags` holds `tag`.
     fn has_tag(tags: &Self::Tags, tag: &str) -> bool;
     /// The fields of the body `body`.
@@ -212,6 +214,28 @@ impl<H: Host> NodeFields<H> {
         }
     }
 
+    /// `copy()`'s fields of the node: the same public values now, its own
+    /// tags and a copy of its body, out of any tree and not started, with a
+    /// new number. Its children are copied apart.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        let copy = Self::new(self.name.get());
+        copy.x.set(self.x.get());
+        copy.y.set(self.y.get());
+        copy.rotation.set(self.rotation.get());
+        copy.scale_x.set(self.scale_x.get());
+        copy.scale_y.set(self.scale_y.get());
+        copy.visible.set(self.visible.get());
+        let body = self
+            .body
+            .get()
+            .map(|body| H::new_body(H::body(&body).copy()));
+        copy.body.set(body);
+        let tags = self.tags.read(|tags| H::tag_names(tags));
+        copy.tags.set(H::new_tags(tags));
+        copy
+    }
+
     /// The node's own number.
     #[must_use]
     pub const fn id(&self) -> u64 {
@@ -254,6 +278,17 @@ pub struct Node3dFields {
 }
 
 impl Node3dFields {
+    /// `copy()`'s fields of the 3D node: the same values now.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            z: Field::new(self.z.get()),
+            pitch: Field::new(self.pitch.get()),
+            yaw: Field::new(self.yaw.get()),
+            scale_z: Field::new(self.scale_z.get()),
+        }
+    }
+
     /// At depth 0, not turned, not scaled.
     #[must_use]
     pub const fn new() -> Self {

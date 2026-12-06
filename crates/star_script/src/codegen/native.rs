@@ -603,6 +603,9 @@ pub mod Node {
     /// What the engine calls and what subclasses may run their own version of.
     pub trait Object: crate::AnyObject + HasFields {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref;
+        /// The node's own fields copied, as its class: the start of `copy()`.
+        fn duplicate_(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
         fn start(self: ::std::rc::Rc<Self>);
         fn update(self: ::std::rc::Rc<Self>, delta: f32);
@@ -637,6 +640,17 @@ pub mod Node {
         /// `func equals`: whether `other` is the same node.
         pub fn equals(this_: &Ref, other: Ref) -> bool {
             ::star_script_runtime::same_object(this_, &other)
+        }
+
+        /// `func copy`: a copy of the node out of any tree, with copies of
+        /// its children (each its own `copy()`).
+        pub fn copy(this_: &Ref) -> Ref {
+            let copy_ = Object::duplicate_(::std::rc::Rc::clone(this_));
+            let children_: ::std::vec::Vec<Ref> = HasFields::fields(&**this_).children().clone();
+            for child_ in children_ {
+                ::star_script_runtime::nodes::add_child::<crate::classes::Host_>(&copy_, Object::copy(child_));
+            }
+            copy_
         }
 
         /// `func to_string`: how the object is written.
@@ -808,6 +822,8 @@ pub mod Node {
 
     impl Object for Instance {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
+        fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
+        fn duplicate_(self: ::std::rc::Rc<Self>) -> Ref { ::std::rc::Rc::new(Instance { Node: self.Node.copy() }) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
         fn start(self: ::std::rc::Rc<Self>) { Methods::start(&(self as Ref)) }
         fn update(self: ::std::rc::Rc<Self>, delta: f32) { Methods::update(&(self as Ref), delta) }
@@ -956,6 +972,10 @@ impl ::star_script_runtime::nodes::Host for Host_ {
 
     fn new_tags(tags: ::std::vec::Vec<::std::string::String>) -> Self::Tags {
         ::star_script_runtime::List::from_vec(tags)
+    }
+
+    fn tag_names(tags: &Self::Tags) -> ::std::vec::Vec<::std::string::String> {
+        tags.snapshot()
     }
 
     fn has_tag(tags: &Self::Tags, tag: &str) -> bool {

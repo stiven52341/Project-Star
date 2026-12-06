@@ -834,6 +834,9 @@ impl Context<'_> {
             .iter()
             .map(|ancestor| {
                 let member = self.member_name(*ancestor);
+                if classes.class(*ancestor).origin == ClassOrigin::Native {
+                    return format!("{member}: self.{member}.copy()");
+                }
                 let fields: Vec<String> = classes
                     .class(*ancestor)
                     .fields
@@ -887,7 +890,7 @@ impl Context<'_> {
             ));
         }
         let root = classes.class(ancestor);
-        if root.base.is_none() && root.origin != ClassOrigin::Native {
+        if root.base.is_none() && (root.origin != ClassOrigin::Native || root.name == NODE_CLASS) {
             out.line(&format!(
                 "fn duplicate_(self: {RC}<Self>) -> {}::Ref {{ {RC}::new({}) }}",
                 self.class_path(ancestor),
