@@ -13,6 +13,20 @@ impl Texts {
         self.pick("Paint", "Pintar")
     }
 
+    /// The entry of the assets panel's “Create” menu that makes an image.
+    pub(crate) const fn new_image(&self) -> &'static str {
+        self.pick("Image…", "Imagen…")
+    }
+
+    pub(crate) const fn name_of_new_image(&self) -> &'static str {
+        self.pick("New image:", "Imagen nueva:")
+    }
+
+    /// Before the width and height of a new image.
+    pub(crate) const fn image_size(&self) -> &'static str {
+        self.pick("Size (pixels)", "Tamaño (píxeles)")
+    }
+
     pub(crate) const fn paint_hint(&self) -> &'static str {
         self.pick(
             "Hold the left button to paint; the wheel zooms and the right button moves the image. Save writes the image.",

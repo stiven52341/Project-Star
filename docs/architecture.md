@@ -1058,6 +1058,10 @@ undoing back to the pixels saved leaves nothing to save. The workspace
 sends Undo and Redo to the document shown through the `Undoable` trait
 (`undo.rs`): the scene, or an image's tab while it paints (its slices keep
 no steps).
+An image to paint is made in the assets panel with Create > Image…: the
+panel's row names it and takes its width and height (32 x 32 at first, up
+to 4096 a side), `workspace/asset_files.rs` writes a clear PNG (never over
+a file), and its tab opens in the painting mode.
 
 Keyframe animations (`.anim`, decision 79) are created by the assets
 panel (Create > Keyframe animations) with an example written in comments.

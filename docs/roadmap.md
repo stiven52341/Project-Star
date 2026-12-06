@@ -1449,7 +1449,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         room for them behind `Frame`).
   - [ ] 17i Profiling in the editor: frame time, draws, triangles and
         memory, so the right technique can be chosen.
-- [ ] **Owner's requests (2026-11-26)**, done one by one, each with a
+- [x] **Owner's requests (2026-11-26)**, done one by one, each with a
       plan agreed with the owner first:
   - To fix:
     - [x] 3D collision shapes follow their node: a `Body3D` on a simple
@@ -1533,7 +1533,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [x] d. 2D and 3D sound: players sound quieter with their distance
             to the camera (between a near and a far distance), and from
             the left or the right.
-    - [ ] A sprite editor (after Godot's). Plan agreed with the owner
+    - [x] A sprite editor (after Godot's). Plan agreed with the owner
           (2026-11-27, decision 88): four parts, done one by one, in this
           order:
       - [x] A. Regions: the part of an image a sprite shows, in pixels.
@@ -1653,7 +1653,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 slices tab's canvas and added by a click, and the preview
                 plays them; the inspector shows a sprite the first slice of
                 its clip, sized as the game sizes it.
-      - [ ] C. Painting pixels: pencil, eraser, fill, picker and color, with
+      - [x] C. Painting pixels: pencil, eraser, fill, picker and color, with
             undo, saved to the same PNG. Split with the owner (2026-12-05),
             one part at a time (where it is painted, JPEG images, the
             brush's size and a “New image…” are asked before C2):
@@ -1677,6 +1677,9 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] C4. Fill (the pixels of exactly the color clicked, joined by
               their sides) and picker (gives back the pencil; Alt+click
               picks with any tool); a fill is one step to undo.
-        - [ ] C5. “New image…” in the assets panel: a clear PNG of a width
-              and a height, opened to paint.
+        - [x] C5. “New image…” in the assets panel: a clear PNG of a width
+              and a height, opened to paint. Create > Image… names it in
+              the panel's row, with its size (32 x 32 at first, up to 4096
+              a side); it never overwrites a file, and its tab opens in the
+              painting mode.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

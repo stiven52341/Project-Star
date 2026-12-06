@@ -156,6 +156,15 @@ impl Documents {
         self.show_or_open(path, |path| Tab::Slices(SlicesTab::open(assets, path)));
     }
 
+    /// Shows the tab of the image at `path` of the `assets` folder,
+    /// opening it if needed, in its painting mode.
+    pub(crate) fn open_to_paint(&mut self, assets: &Path, path: String) {
+        self.show_or_open(path, |path| Tab::Slices(SlicesTab::open(assets, path)));
+        if let ActiveDocument::Slices(tab) = self.active() {
+            tab.start_painting();
+        }
+    }
+
     /// The texts of the open scripts, by their path inside the assets
     /// folder, saved or not.
     pub(crate) fn open_texts(&self) -> OpenTexts {
@@ -434,6 +443,18 @@ mod tests {
         assert!(!documents.any_unsaved());
         documents.forget("sprites");
         assert!(documents.tabs.is_empty());
+    }
+
+    #[test]
+    fn new_images_open_in_the_tab_of_the_image() {
+        let assets = TestDirectory::new("documents_paint");
+        let mut documents = Documents::new();
+
+        documents.open_slices(assets.path(), "sprites/coins.png".to_owned());
+        documents.open_to_paint(assets.path(), "sprites/coins.png".to_owned());
+
+        assert_eq!(documents.tabs.len(), 1);
+        assert!(matches!(documents.active(), ActiveDocument::Slices(_)));
     }
 
     fn documents_with(paths: &[&str]) -> (TestDirectory, Documents) {

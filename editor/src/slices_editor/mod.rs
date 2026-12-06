@@ -95,6 +95,11 @@ impl SlicesTab {
         }
     }
 
+    /// Switches to the painting mode, as a new image opens.
+    pub(crate) const fn start_painting(&mut self) {
+        self.mode = Mode::Paint;
+    }
+
     /// Where the image is inside the assets folder.
     pub(crate) fn path(&self) -> &str {
         &self.path
@@ -524,6 +529,16 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    #[test]
+    fn tabs_start_on_their_slices_and_switch_to_painting() {
+        let mut tab = SlicesTab::open(Path::new("assets"), "coins.png".to_owned());
+        assert_eq!(tab.mode, Mode::Slices);
+
+        tab.start_painting();
+
+        assert_eq!(tab.mode, Mode::Paint);
+    }
     use crate::project::TestDirectory;
 
     fn slice(name: &str) -> ImageSlice {

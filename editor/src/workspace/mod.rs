@@ -649,6 +649,9 @@ impl EditorWindow {
                 Some(AssetEvent::Opened(OpenedAsset::Slices(path))) => {
                     self.documents.open_slices(self.assets.directory(), path);
                 }
+                Some(AssetEvent::Opened(OpenedAsset::Painting(path))) => {
+                    self.documents.open_to_paint(self.assets.directory(), path);
+                }
                 Some(AssetEvent::Listen(path)) => {
                     self.audio.listen(self.assets.directory(), &path);
                 }

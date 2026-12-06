@@ -36,6 +36,8 @@ pub(crate) enum OpenedAsset {
     Sound(String),
     /// An image, whose slices open.
     Slices(String),
+    /// An image, opened to paint.
+    Painting(String),
 }
 
 impl OpenedAsset {
@@ -401,6 +403,11 @@ impl AssetsPanel {
                     None
                 }
             }
+            Outcome::CreatedImage(path) => {
+                self.selected = Some(path.clone());
+                // Made to be painted: it opens painting.
+                Some(AssetEvent::Opened(OpenedAsset::Painting(path)))
+            }
             Outcome::Renamed { from, to } => {
                 if let Some(moved) = self
                     .main_scene
@@ -732,6 +739,9 @@ fn create_menu(ui: &mut egui::Ui, dimension: ProjectDimension, choice: &mut Opti
             if ui.button(texts.new_asset_name(kind)).clicked() {
                 *choice = Some(MenuChoice::Act(Choice::Create(kind)));
             }
+        }
+        if ui.button(texts.new_image()).clicked() {
+            *choice = Some(MenuChoice::Act(Choice::CreateImage));
         }
         ui.menu_button(texts.blueprint_from_template, |ui| {
             for template in BlueprintTemplate::of(dimension) {

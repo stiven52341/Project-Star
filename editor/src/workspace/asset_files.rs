@@ -8,6 +8,8 @@ use std::io;
 use std::path::Path;
 
 use star_engine::prelude::SceneOutline;
+use star_engine::star_assets::encode_png;
+use star_engine::star_core::Image;
 use star_engine::star_scene::IMAGE_SETTINGS_EXTENSION;
 
 use super::project_classes::is_class_taken;
@@ -21,6 +23,11 @@ use crate::project::{
 /// The scene new scenes start from: a root, placed in the project's space.
 const NEW_SCENE_2D: &str = "format = 1\n[[node]]\nname = \"Root\"\nposition = [0.0, 0.0]\n";
 const NEW_SCENE_3D: &str = "format = 1\n[[node]]\nname = \"Root\"\n[node.transform_3d]\n";
+/// The extension of the images the panel creates: PNG, which the
+/// painting mode writes without losing anything.
+pub(super) const NEW_IMAGE_EXTENSION: &str = ".png";
+/// Bytes of one pixel of a new image: red, green, blue and alpha.
+const NEW_IMAGE_PIXEL_BYTES: usize = 4;
 /// Characters a name may have besides letters and digits.
 const NAME_SYMBOLS: [char; 3] = [' ', '-', '_'];
 
@@ -171,9 +178,52 @@ pub(super) fn create_frames(
     Ok(path)
 }
 
+/// Creates a clear PNG image `size` pixels big (width, height) called
+/// `name` in `folder` of the `assets` folder, and returns its path. It
+/// never overwrites anything.
+///
+/// # Errors
+///
+/// Fails if the name is not valid, a file is already called so, the size
+/// has no pixels or is too big to hold, or the disk refuses.
+pub(super) fn create_image(
+    assets: &Path,
+    folder: &str,
+    name: &str,
+    size: [u32; 2],
+) -> Result<String, AssetFileError> {
+    let name = name.trim();
+    let stem = name.strip_suffix(NEW_IMAGE_EXTENSION).unwrap_or(name);
+    check_name(stem)?;
+    let path = join(folder, &format!("{stem}{NEW_IMAGE_EXTENSION}"));
+    let target = assets.join(&path);
+    if target.exists() {
+        return Err(AssetFileError::AlreadyExists(path));
+    }
+    write_new(&target, &clear_png(size)?)?;
+    Ok(path)
+}
+
+/// The bytes of a PNG image `size` pixels big, every pixel clear.
+fn clear_png([width, height]: [u32; 2]) -> io::Result<Vec<u8>> {
+    let too_big = || io::Error::other(format!("a {width}x{height} image is too big"));
+    let pixels = usize::try_from(width)
+        .ok()
+        .zip(usize::try_from(height).ok())
+        .and_then(|(width, height)| {
+            width
+                .checked_mul(height)?
+                .checked_mul(NEW_IMAGE_PIXEL_BYTES)
+        })
+        .ok_or_else(too_big)?;
+    Image::from_rgba8(width, height, vec![0; pixels])
+        .and_then(|image| encode_png(&image))
+        .map_err(|error| io::Error::other(error.to_string()))
+}
+
 /// Writes `contents` to a new file at `target`, making its folder if
 /// needed; fails rather than overwrite a file.
-fn write_new(target: &Path, contents: &str) -> io::Result<()> {
+fn write_new(target: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -181,7 +231,7 @@ fn write_new(target: &Path, contents: &str) -> io::Result<()> {
         .write(true)
         .create_new(true)
         .open(target)?;
-    io::Write::write_all(&mut file, contents.as_bytes())
+    io::Write::write_all(&mut file, contents.as_ref())
 }
 
 /// Adds to the project the input actions `template` reads, if it lacks
@@ -444,6 +494,38 @@ mod tests {
             create_frames(assets.path(), "levels", "hero.frames", "sprites/hero.png"),
             Err(AssetFileError::AlreadyExists(_))
         ));
+    }
+
+    #[test]
+    fn new_images_are_clear_pngs_of_their_size_and_never_overwrite() {
+        let assets = assets("asset_files_image");
+
+        let path = create_image(assets.path(), "levels", "tiles", [24, 8]).unwrap();
+
+        assert_eq!(path, "levels/tiles.png");
+        let bytes = fs::read(assets.path().join(&path)).unwrap();
+        let image = star_engine::star_assets::decode_png(&bytes).unwrap();
+        assert_eq!((image.width(), image.height()), (24, 8));
+        assert!(image.pixels().iter().all(|&byte| byte == 0));
+        assert!(matches!(
+            create_image(assets.path(), "levels", "tiles.png", [24, 8]),
+            Err(AssetFileError::AlreadyExists(_))
+        ));
+    }
+
+    #[test]
+    fn images_need_pixels_and_a_valid_name() {
+        let assets = assets("asset_files_image_refused");
+
+        assert!(matches!(
+            create_image(assets.path(), "levels", "empty", [0, 8]),
+            Err(AssetFileError::Io(_))
+        ));
+        assert!(matches!(
+            create_image(assets.path(), "levels", "a/b", [8, 8]),
+            Err(AssetFileError::InvalidName)
+        ));
+        assert!(!assets.path().join("levels/empty.png").exists());
     }
 
     #[test]

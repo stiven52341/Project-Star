@@ -6,10 +6,20 @@ use std::path::Path;
 
 use eframe::egui;
 
-use super::asset_files::{AssetFileError, NewAsset, create, create_frames, delete, rename};
+use super::asset_files::{
+    AssetFileError, NewAsset, create, create_frames, create_image, delete, rename,
+};
 use crate::project::ProjectDimension;
 use crate::style::ERROR_COLOR;
 use crate::texts;
+
+/// The size new images start with, in pixels: a common tile of pixel art.
+const NEW_IMAGE_SIZE: [u32; 2] = [32, 32];
+/// The widest and tallest image the panel creates, in pixels: what every
+/// GPU the engine runs on takes as one texture.
+const MAX_NEW_IMAGE_SIDE: u32 = 4096;
+/// The name new images are given until the user changes it.
+const NEW_IMAGE_NAME: &str = "NewImage";
 
 /// A file or folder of the panel a menu acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +35,8 @@ pub(super) enum Choice {
     Create(NewAsset),
     /// A `.frames` file of the image at this path.
     CreateFrames(String),
+    /// A clear PNG image, to paint.
+    CreateImage,
     Rename(Target),
     Delete(Target),
 }
@@ -32,7 +44,12 @@ pub(super) enum Choice {
 /// What changed on disk.
 pub(super) enum Outcome {
     Created(String),
-    Renamed { from: String, to: String },
+    /// A new image, to paint.
+    CreatedImage(String),
+    Renamed {
+        from: String,
+        to: String,
+    },
     Deleted(String),
 }
 
@@ -58,6 +75,8 @@ enum Purpose {
     Create(NewAsset),
     /// A `.frames` file of the image at this path.
     CreateFrames(String),
+    /// A clear PNG image of this width and height, in pixels.
+    CreateImage([u32; 2]),
     Rename(Target),
 }
 
@@ -89,6 +108,10 @@ impl AssetActions {
                 let name = image_stem(&image).to_owned();
                 (Purpose::CreateFrames(image), name)
             }
+            Choice::CreateImage => (
+                Purpose::CreateImage(NEW_IMAGE_SIZE),
+                NEW_IMAGE_NAME.to_owned(),
+            ),
             Choice::Rename(target) => {
                 let name = stem(&target).to_owned();
                 (Purpose::Rename(target), name)
@@ -128,6 +151,7 @@ impl AssetActions {
         let (label, confirm) = match &naming.purpose {
             Purpose::Create(kind) => (texts.name_of_new(*kind), texts.create),
             Purpose::CreateFrames(_) => (texts.name_of_new_animations(), texts.create),
+            Purpose::CreateImage(_) => (texts.name_of_new_image(), texts.create),
             Purpose::Rename(_) => (texts.rename_to, texts.rename),
         };
         let mut submit = false;
@@ -138,6 +162,9 @@ impl AssetActions {
             if naming.focus {
                 field.request_focus();
                 naming.focus = false;
+            }
+            if let Purpose::CreateImage(size) = &mut naming.purpose {
+                image_size_fields(ui, size);
             }
             let entered =
                 field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -161,6 +188,9 @@ impl AssetActions {
             }
             Purpose::CreateFrames(image) => {
                 create_frames(assets, folder, &naming.name, image).map(Outcome::Created)
+            }
+            Purpose::CreateImage(size) => {
+                create_image(assets, folder, &naming.name, *size).map(Outcome::CreatedImage)
             }
             Purpose::Rename(target) => rename(assets, &target.path, &naming.name, target.is_folder)
                 .map(|to| Outcome::Renamed {
@@ -237,6 +267,15 @@ fn stem(target: &Target) -> &str {
         .map_or(target.name.as_str(), |(stem, _)| stem)
 }
 
+/// The width and height of a new image, in pixels.
+fn image_size_fields(ui: &mut egui::Ui, size: &mut [u32; 2]) {
+    let [width, height] = size;
+    ui.label(texts::current().image_size());
+    ui.add(egui::DragValue::new(width).range(1..=MAX_NEW_IMAGE_SIDE));
+    ui.label("×");
+    ui.add(egui::DragValue::new(height).range(1..=MAX_NEW_IMAGE_SIDE));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,6 +298,20 @@ mod tests {
             actions.naming.map(|naming| naming.name),
             Some("hero".to_owned())
         );
+    }
+
+    #[test]
+    fn new_images_start_named_and_sized_for_a_tile() {
+        let mut actions = AssetActions::new(ProjectDimension::TwoD);
+
+        actions.choose(Choice::CreateImage);
+
+        let naming = actions.naming.expect("the row is open");
+        assert_eq!(naming.name, NEW_IMAGE_NAME);
+        assert!(matches!(
+            naming.purpose,
+            Purpose::CreateImage(NEW_IMAGE_SIZE)
+        ));
     }
 
     #[test]
