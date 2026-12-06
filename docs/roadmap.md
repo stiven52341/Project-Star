@@ -1674,7 +1674,9 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               through the Edit menu and its keys, which now act on the
               document shown (`Undoable`: the scene, or an image's tab
               while it paints).
-        - [ ] C4. Fill (the touching pixels of the same color) and picker.
+        - [x] C4. Fill (the pixels of exactly the color clicked, joined by
+              their sides) and picker (gives back the pencil; Alt+click
+              picks with any tool); a fill is one step to undo.
         - [ ] C5. “New image…” in the assets panel: a clear PNG of a width
               and a height, opened to paint.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

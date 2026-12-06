@@ -1040,7 +1040,11 @@ button paints with the pencil (a color with alpha, chosen with egui's
 color button) or clears with the eraser, a square brush 1 to 16 pixels
 wide outlined under the pointer; each frame paints the line from the
 pixel of the last frame, so quick strokes have no gaps
-(`slices_editor/brush.rs`, Bresenham's line). The canvas's texture takes
+(`slices_editor/brush.rs`, Bresenham's line). The fill paints the pixels
+of exactly the color clicked joined to it by their sides
+(`slices_editor/fill.rs`), once per click, as one step to undo; the picker
+takes the color of the pixel clicked and gives back the pencil, and
+Alt+click picks with any tool. The canvas's texture takes
 the new pixels at once, and “Grid…” and “Automatic…” cut them, saved or
 not. Save writes the image with `star_assets::encode_png` (as well as the
 slices, if they changed). The view of the scene watches the files of the

@@ -1,6 +1,7 @@
 //! The painting mode of an image's tab (decision 88, part C): a pencil
-//! and an eraser of a square brush, and the color they paint, on the
-//! image's own pixels. A copy of them is read the first time the mode is
+//! and an eraser of a square brush, a fill, a picker of colors (also
+//! Alt+click with any tool), and the color they paint, on the image's own
+//! pixels. A copy of them is read the first time the mode is
 //! used, and written back to the same file with “Save”; only PNG images
 //! are painted, as JPEG would lose quality each time it is written. Each
 //! stroke is undone and redone at once (`paint_history`).
@@ -15,6 +16,7 @@ use star_engine::star_core::{Image, Rgba8};
 use star_engine::star_render::PixelRegion;
 
 use super::brush::{MAX_BRUSH, PixelPoint, brush_start, paint_line, stamp};
+use super::fill::flood_fill;
 use super::paint_history::PaintHistory;
 use crate::image_canvas::CanvasFrame;
 use crate::texts;
@@ -36,6 +38,17 @@ pub(super) enum Tool {
     Pencil,
     /// Leaves the pixels clear.
     Eraser,
+    /// Paints the pixels of one color joined to the one clicked.
+    Fill,
+    /// Takes the color of the pixel clicked, then gives back the pencil.
+    Picker,
+}
+
+impl Tool {
+    /// Whether it paints with the brush, as wide as chosen.
+    const fn uses_brush(self) -> bool {
+        matches!(self, Self::Pencil | Self::Eraser)
+    }
 }
 
 /// The painting mode of a tab: its tools, and the image's pixels once
@@ -123,22 +136,25 @@ impl Painting {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.tool, Tool::Pencil, texts.pencil());
             ui.selectable_value(&mut self.tool, Tool::Eraser, texts.eraser());
+            ui.selectable_value(&mut self.tool, Tool::Fill, texts.fill());
+            ui.selectable_value(&mut self.tool, Tool::Picker, texts.picker())
+                .on_hover_text(texts.picker_hint());
             ui.separator();
             ui.label(texts.paint_color());
             ui.color_edit_button_srgba_unmultiplied(&mut self.color);
             ui.separator();
             ui.label(texts.brush_size());
-            ui.add(
-                egui::DragValue::new(&mut self.brush)
-                    .range(1..=MAX_BRUSH)
-                    .suffix(" px"),
-            );
+            let brush = egui::DragValue::new(&mut self.brush)
+                .range(1..=MAX_BRUSH)
+                .suffix(" px");
+            ui.add_enabled(self.tool.uses_brush(), brush);
         });
     }
 
     /// Paints where the primary button is held on the canvas, from where
-    /// it was last frame, and outlines the brush under the pointer.
-    /// Returns the pixels if they changed, to show them.
+    /// it was last frame (the fill and the picker act once, when it is
+    /// pressed), and outlines the brush under the pointer. Returns the
+    /// pixels if they changed, to show them.
     pub(super) fn paint(&mut self, ui: &egui::Ui, frame: &CanvasFrame) -> Option<&Image> {
         let pointer = frame
             .response
@@ -146,7 +162,12 @@ impl Painting {
             .or_else(|| frame.response.interact_pointer_pos())
             .map(|point| pixel_point(frame.to_pixels(point)));
         if let Some(point) = pointer {
-            paint_outline(ui, frame, point, self.brush);
+            let size = if self.tool.uses_brush() {
+                self.brush
+            } else {
+                1
+            };
+            paint_outline(ui, frame, point, size);
         }
         let held = frame.response.is_pointer_button_down_on()
             && ui.input(|input| input.pointer.primary_down());
@@ -154,20 +175,39 @@ impl Painting {
             self.end_stroke();
             return None;
         };
-        let color = match self.tool {
-            Tool::Pencil => self.color,
-            Tool::Eraser => CLEAR,
-        };
-        let image = self.pixels.as_mut()?.as_mut().ok()?;
         let from = self.last_point.replace(point);
+        let picking = self.tool == Tool::Picker || ui.input(|input| input.modifiers.alt);
+        if picking {
+            if from.is_none() {
+                self.pick(point);
+            }
+            return None;
+        }
+        let image = self.pixels.as_mut()?.as_mut().ok()?;
         if from.is_none() {
             self.stroke_before = Some(image.clone());
         }
-        let changed = match from {
-            Some(from) => paint_line(image, from, point, self.brush, color),
-            None => stamp(image, point, self.brush, color),
+        let changed = match (self.tool, from) {
+            (Tool::Fill, None) => fill_at(image, point, self.color),
+            (Tool::Fill | Tool::Picker, _) => false,
+            (Tool::Pencil, Some(from)) => paint_line(image, from, point, self.brush, self.color),
+            (Tool::Pencil, None) => stamp(image, point, self.brush, self.color),
+            (Tool::Eraser, Some(from)) => paint_line(image, from, point, self.brush, CLEAR),
+            (Tool::Eraser, None) => stamp(image, point, self.brush, CLEAR),
         };
         changed.then_some(&*image)
+    }
+
+    /// Takes the color of the pixel at `point`, if it is on the image, and
+    /// gives back the pencil if the picker took it.
+    fn pick(&mut self, point: PixelPoint) {
+        let picked = self.painted().and_then(|image| pixel_at(image, point));
+        if let Some(color) = picked {
+            self.color = color;
+            if self.tool == Tool::Picker {
+                self.tool = Tool::Pencil;
+            }
+        }
     }
 
     /// Ends the stroke going on, if one is, keeping it as a step to undo.
@@ -212,6 +252,20 @@ fn read_pixels(assets: &Path, path: &str) -> Result<Image, String> {
     AssetFolder::new(assets)
         .load_image(&image)
         .map_err(|error| error.to_string())
+}
+
+/// The color of the pixel at `point` of `image`, if it is on it.
+fn pixel_at(image: &Image, [x, y]: PixelPoint) -> Option<Rgba8> {
+    image.pixel(u32::try_from(x).ok()?, u32::try_from(y).ok()?)
+}
+
+/// Fills from the pixel at `point`, if it is on `image`. Returns whether
+/// a pixel changed.
+fn fill_at(image: &mut Image, [x, y]: PixelPoint, color: Rgba8) -> bool {
+    match (u32::try_from(x), u32::try_from(y)) {
+        (Ok(x), Ok(y)) => flood_fill(image, [x, y], color),
+        _ => false,
+    }
 }
 
 /// The pixel under `point`, in pixels of the image (with fractions).
@@ -346,6 +400,45 @@ mod tests {
         assert!(painting.undo().is_some());
 
         assert!(!painting.is_unsaved());
+    }
+
+    #[test]
+    fn the_picker_takes_a_color_and_gives_back_the_pencil() {
+        let assets = assets("picker");
+        let pixels = [[0; 4], [1, 2, 3, 128]].concat();
+        write_png(
+            &assets,
+            "hero.png",
+            &Image::from_rgba8(2, 1, pixels).expect("image"),
+        );
+        let mut painting = Painting::default();
+        assert_eq!(painting.prepare(&assets, "hero.png"), None);
+        painting.tool = Tool::Picker;
+
+        painting.pick([5, 0]);
+        assert_eq!(
+            (painting.color, painting.tool),
+            (DEFAULT_COLOR, Tool::Picker)
+        );
+        painting.pick([1, 0]);
+
+        assert_eq!(
+            (painting.color, painting.tool),
+            ([1, 2, 3, 128], Tool::Pencil)
+        );
+        painting.tool = Tool::Fill;
+        painting.pick([0, 0]);
+        assert_eq!((painting.color, painting.tool), ([0; 4], Tool::Fill));
+    }
+
+    #[test]
+    fn fills_start_only_on_the_image() {
+        let mut image = Image::from_rgba8(2, 1, vec![0; 8]).expect("image");
+
+        assert!(!fill_at(&mut image, [-1, 0], [9; 4]));
+        assert!(fill_at(&mut image, [1, 0], [9; 4]));
+
+        assert_eq!(image.pixel(0, 0), Some([9; 4]));
     }
 
     #[test]

@@ -28,6 +28,21 @@ impl Texts {
         self.pick("Eraser", "Borrador")
     }
 
+    pub(crate) const fn fill(&self) -> &'static str {
+        self.pick("Fill", "Relleno")
+    }
+
+    pub(crate) const fn picker(&self) -> &'static str {
+        self.pick("Picker", "Cuentagotas")
+    }
+
+    pub(crate) const fn picker_hint(&self) -> &'static str {
+        self.pick(
+            "Click a pixel to take its color. Alt+click takes it with any tool.",
+            "Haz clic en un píxel para tomar su color. Alt+clic lo toma con cualquier herramienta.",
+        )
+    }
+
     pub(crate) const fn paint_color(&self) -> &'static str {
         self.pick("Color", "Color")
     }

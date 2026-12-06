@@ -9,6 +9,7 @@
 
 mod brush;
 mod canvas;
+mod fill;
 mod generator;
 mod handles;
 mod paint_history;
