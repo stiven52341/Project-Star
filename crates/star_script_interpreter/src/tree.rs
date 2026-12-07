@@ -419,6 +419,8 @@ pub(crate) enum EngineMethod {
     Strength,
     /// `Input.axis(negative, positive)`.
     Axis,
+    /// `Input.vector(left, right, up, down)`.
+    InputVector,
     /// `Input.pointer_x()`.
     PointerX,
     /// `Input.pointer_y()`.

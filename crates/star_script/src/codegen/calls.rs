@@ -265,13 +265,24 @@ impl Body<'_> {
     /// `Input.is_down(action)` reads the field `is_down` of the action's
     /// state; the same for `just_pressed` and `just_released`. Action names
     /// written as text are passed as they are: the game loop never allocates
-    /// memory to ask for an action. `axis` is a function of the runtime,
-    /// and the pointer's methods read a field of the pointer's state.
+    /// memory to ask for an action. `axis` and `vector` are functions of
+    /// the runtime, and the pointer's methods read a field of the pointer's
+    /// state.
     fn input_call(&self, callee: &Expr, method: &str, arguments: &[Expr]) -> Result<String> {
         if let Some(field) = pointer_field(method) {
             return Ok(format!("{RUNTIME}::input::pointer().{field}"));
         }
         match arguments {
+            [left, right, up, down] => {
+                let actions = [left, right, up, down]
+                    .map(|action| self.action_name(action))
+                    .into_iter()
+                    .collect::<Result<Vec<_>>>()?;
+                Ok(format!(
+                    "{{ let [x_, y_] = {RUNTIME}::input::vector({}); crate::classes::Vec2::new(x_, y_) }}",
+                    actions.join(", ")
+                ))
+            }
             [negative, positive] => Ok(format!(
                 "{RUNTIME}::input::axis({}, {})",
                 self.action_name(negative)?,
@@ -281,7 +292,10 @@ impl Body<'_> {
                 "{RUNTIME}::input::action_state({}).{method}",
                 self.action_name(action)?
             )),
-            _ => Err(internal("`Input` takes one or two actions", callee.span)),
+            _ => Err(internal(
+                "`Input` takes one, two or four actions",
+                callee.span,
+            )),
         }
     }
 

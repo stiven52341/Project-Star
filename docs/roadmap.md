@@ -1744,7 +1744,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `DOWN`, `LEFT`, `RIGHT` and those of `Vec3` with `FORWARD`
             (`-z`) and `BACK`, a new vector each time; conformance program
             `vector_methods`.
-      - [ ] V2. Engine properties as vectors (decision 93: each reading
+      - [x] V2. Engine properties as vectors (decision 93: each reading
             gives a new vector, assigning one copies its components into
             the object, and assigning a component of one is an error), in
             parts:
@@ -1759,7 +1759,9 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `set_global_position(v.x, v.y)` reads well.
         - [x] V2c. `velocity` (`Vec2`) and `velocity_3d` (`Vec3`) of
               `Body`; conformance program `body_velocities`.
-        - [ ] V2d. `Input.vector(left, right, up, down) -> Vec2`.
+        - [x] V2d. `Input.vector(left, right, up, down) -> Vec2`
+              (`+y` up, never longer than 1); conformance program
+              `input_vectors`.
       - [ ] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
             inspector.
       - [ ] V4. Vectors in blueprints.

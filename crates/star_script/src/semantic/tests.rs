@@ -1067,6 +1067,17 @@ fn misspelled_actions_are_compile_errors() {
 }
 
 #[test]
+fn the_four_actions_of_a_vector_are_checked() {
+    let source = "class G extends Game {\n override func update(delta: float) {\n \
+                  move = Input.vector(\"jump\", \"jump\", \"up\", \"jump\")\n }\n var move = Vec2.ZERO\n}";
+
+    assert_eq!(
+        errors_with_jump_action(source),
+        [Kind::UnknownAction("up".into())]
+    );
+}
+
+#[test]
 fn both_actions_of_an_axis_are_checked() {
     let source = "class G extends Game {\n override func update(delta: float) {\n \
                   x = Input.axis(\"left\", \"jump\")\n }\n var x = 0.0\n}";

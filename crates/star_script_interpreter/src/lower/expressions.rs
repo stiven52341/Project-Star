@@ -745,6 +745,7 @@ pub(super) fn static_method(class: &str, name: &str) -> Option<EngineMethod> {
         (INPUT_CLASS, "just_released") => EngineMethod::JustReleased,
         (INPUT_CLASS, "strength") => EngineMethod::Strength,
         (INPUT_CLASS, "axis") => EngineMethod::Axis,
+        (INPUT_CLASS, "vector") => EngineMethod::InputVector,
         (INPUT_CLASS, "pointer_x") => EngineMethod::PointerX,
         (INPUT_CLASS, "pointer_y") => EngineMethod::PointerY,
         (INPUT_CLASS, "has_pointer") => EngineMethod::HasPointer,

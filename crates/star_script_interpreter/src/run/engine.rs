@@ -12,7 +12,7 @@ use star_script_runtime::audio::{self, SoundFields};
 use star_script_runtime::bodies::{BodyFields, Contact};
 use star_script_runtime::color::ColorFields;
 use star_script_runtime::game::GameFields;
-use star_script_runtime::input::{action_state, axis, pointer};
+use star_script_runtime::input::{self, action_state, axis, pointer};
 use star_script_runtime::node_classes::{
     AnimatorFields, BoneFields, Camera2dFields, Camera3dFields, LightFields, MeshFields,
     ModelFields, SpriteFields,
@@ -530,6 +530,10 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
         (EngineMethod::Strength, [action]) => Value::Float(action_state(text(action)?).strength),
         (EngineMethod::Axis, [negative, positive]) => {
             Value::Float(axis(text(negative)?, text(positive)?))
+        }
+        (EngineMethod::InputVector, [left, right, up, down]) => {
+            let [x, y] = input::vector(text(left)?, text(right)?, text(up)?, text(down)?);
+            vectors::vec2(Vec2Fields::new(x, y))
         }
         (EngineMethod::PointerX, []) => Value::Float(pointer().x),
         (EngineMethod::PointerY, []) => Value::Float(pointer().y),

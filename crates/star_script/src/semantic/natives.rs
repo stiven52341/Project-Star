@@ -229,6 +229,9 @@ pub(super) const INPUT_ACTION_METHODS: [(&str, Type); 4] = [
 /// The method of `Input` that takes two opposite actions.
 pub(super) const INPUT_AXIS_METHOD: &str = "axis";
 
+/// The method of `Input` that joins four actions into a `Vec2`.
+const INPUT_VECTOR_METHOD: &str = "vector";
+
 /// The methods of `Input` that say where the player points, without arguments.
 pub(super) const INPUT_POINTER_METHODS: [(&str, Type); 3] = [
     ("pointer_x", Type::Float),
@@ -324,6 +327,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     add_vector_classes(classes);
     add_vector_properties(classes);
     add_global_position_methods(classes);
+    add_input_vector_method(classes);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -460,6 +464,17 @@ fn add_global_position_methods(classes: &mut ClassTable) {
         let method = native_method(name, &[], Type::Class(vector), false);
         classes.class_mut(class).methods.push(method);
     }
+}
+
+/// `Input.vector(left, right, up, down) -> Vec2`: the movement four
+/// actions ask for, never longer than 1.
+fn add_input_vector_method(classes: &mut ClassTable) {
+    let (Some(input), Some(vector)) = (classes.find(INPUT_CLASS), classes.find(VEC2_CLASS)) else {
+        return;
+    };
+    let actions = ["left", "right", "up", "down"].map(|action| (action, Type::String));
+    let method = native_method(INPUT_VECTOR_METHOD, &actions, Type::Class(vector), true);
+    classes.class_mut(input).methods.push(method);
 }
 
 /// `Vec2` and `Vec3`, with the methods only one of them has.

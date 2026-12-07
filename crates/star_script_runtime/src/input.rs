@@ -99,6 +99,20 @@ pub fn axis(negative: &str, positive: &str) -> f32 {
     action_state(positive).strength - action_state(negative).strength
 }
 
+/// `Input.vector(left, right, up, down)`: `[x, y]` from the four actions,
+/// with `+y` up as in the world, for moving in every direction. It is
+/// never longer than 1, so moving diagonally is not faster.
+#[must_use]
+pub fn vector(left: &str, right: &str, up: &str, down: &str) -> [f32; 2] {
+    let [x, y] = [axis(left, right), axis(down, up)];
+    let length = x.hypot(y);
+    if length > 1.0 {
+        [x / length, y / length]
+    } else {
+        [x, y]
+    }
+}
+
 /// Sets where the player points this frame, as `(x, y)` in world units, or
 /// `None` if they point nowhere: then the last position is kept.
 pub fn set_pointer(position: Option<(f32, f32)>) {
@@ -134,6 +148,26 @@ mod tests {
         just_released: false,
         strength: 1.0,
     };
+
+    #[test]
+    fn vectors_point_up_and_are_never_longer_than_one() {
+        declare_actions(&["left", "right", "up", "down"]);
+        set_action_state(2, HELD);
+
+        assert_eq!(vector("left", "right", "up", "down"), [0.0, 1.0]);
+
+        set_action_state(1, HELD);
+        let [x, y] = vector("left", "right", "up", "down");
+        assert!((x.hypot(y) - 1.0).abs() < 1e-6 && (x - y).abs() < 1e-6);
+
+        let half = ActionState {
+            strength: 0.5,
+            ..HELD
+        };
+        set_action_state(1, half);
+        set_action_state(2, ActionState::default());
+        assert_eq!(vector("left", "right", "up", "down"), [0.5, 0.0]);
+    }
 
     #[test]
     fn declared_actions_start_released() {
