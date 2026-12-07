@@ -684,50 +684,28 @@ fn node_method(
         (NodeMethod::FindByTag, [tag]) => {
             node_list(&nodes::find_by_tag::<Runtime>(node, text(tag)?))
         }
-        (NodeMethod::GlobalX, []) => Value::Float(nodes::global_position::<Runtime>(node)[0]),
-        (NodeMethod::GlobalY, []) => Value::Float(nodes::global_position::<Runtime>(node)[1]),
-        (NodeMethod::GlobalRotation, []) => Value::Float(nodes::global_rotation::<Runtime>(node)),
-        (NodeMethod::SetGlobalPosition, [x, y]) => {
-            nodes::set_global_position::<Runtime>(node, float(x)?, float(y)?);
-            Value::Null
-        }
-        (NodeMethod::SetGlobalRotation, [angle]) => {
-            nodes::set_global_rotation::<Runtime>(node, float(angle)?);
-            Value::Null
-        }
-        (NodeMethod::Translate, [x, y]) => {
-            nodes::translate::<Runtime>(node, float(x)?, float(y)?);
-            Value::Null
-        }
-        (NodeMethod::TranslateGlobal, [x, y]) => {
-            nodes::translate_global::<Runtime>(node, float(x)?, float(y)?);
-            Value::Null
-        }
         (NodeMethod::StopTweens, []) => {
             tweens::stop::<Runtime>(node);
             Value::Null
         }
-        (NodeMethod::Rotate, [angle]) => {
-            nodes::rotate::<Runtime>(node, float(angle)?);
-            Value::Null
-        }
-        (NodeMethod::GlobalZ, []) => Value::Float(nodes::global_position::<Runtime>(node)[2]),
-        (NodeMethod::LookAt, [x, y, z]) => {
-            nodes::look_at::<Runtime>(node, float(x)?, float(y)?, float(z)?);
-            Value::Null
-        }
-        (NodeMethod::SetGlobalPosition3D, [x, y, z]) => {
-            nodes::set_global_position_3d::<Runtime>(node, [float(x)?, float(y)?, float(z)?]);
-            Value::Null
-        }
-        (NodeMethod::Translate3D, [x, y, z]) => {
-            nodes::translate_3d::<Runtime>(node, float(x)?, float(y)?, float(z)?);
-            Value::Null
-        }
-        (NodeMethod::TranslateGlobal3D, [x, y, z]) => {
-            nodes::translate_global_3d::<Runtime>(node, float(x)?, float(y)?, float(z)?);
-            Value::Null
-        }
+        (
+            NodeMethod::GlobalX
+            | NodeMethod::GlobalY
+            | NodeMethod::GlobalRotation
+            | NodeMethod::GlobalPosition
+            | NodeMethod::GlobalPosition3D
+            | NodeMethod::SetGlobalPosition
+            | NodeMethod::SetGlobalRotation
+            | NodeMethod::Translate
+            | NodeMethod::TranslateGlobal
+            | NodeMethod::Rotate
+            | NodeMethod::GlobalZ
+            | NodeMethod::LookAt
+            | NodeMethod::SetGlobalPosition3D
+            | NodeMethod::Translate3D
+            | NodeMethod::TranslateGlobal3D,
+            _,
+        ) => placement_method(method, node, arguments)?,
         (NodeMethod::Play, [name]) => {
             animations::play::<Runtime>(node, text(name)?);
             Value::Null
@@ -756,6 +734,67 @@ fn node_method(
         ) => animator_method(method, node, arguments)?,
         (NodeMethod::PlayerPlay | NodeMethod::PlayerStop | NodeMethod::PlayerIsPlaying, []) => {
             player_method(method, node)?
+        }
+        _ => return Err(RunError::Internal("method of `Node` with other arguments")),
+    })
+}
+
+/// A method of `Node` or `Node3D` that reads or changes where the node
+/// is, as compiled.
+fn placement_method(
+    method: NodeMethod,
+    node: &Rc<NodeObject>,
+    arguments: &[Value],
+) -> Result<Value, RunError> {
+    type Runtime = Interpreted;
+    Ok(match (method, arguments) {
+        (NodeMethod::GlobalX, []) => Value::Float(nodes::global_position::<Runtime>(node)[0]),
+        (NodeMethod::GlobalY, []) => Value::Float(nodes::global_position::<Runtime>(node)[1]),
+        (NodeMethod::GlobalRotation, []) => Value::Float(nodes::global_rotation::<Runtime>(node)),
+        (NodeMethod::GlobalPosition, []) => {
+            let [x, y, _] = nodes::global_position::<Runtime>(node);
+            vectors::vec2(Vec2Fields::new(x, y))
+        }
+        (NodeMethod::GlobalPosition3D, []) => {
+            let [x, y, z] = nodes::global_position::<Runtime>(node);
+            vectors::vec3(Vec3Fields::new(x, y, z))
+        }
+        (NodeMethod::SetGlobalPosition, [x, y]) => {
+            nodes::set_global_position::<Runtime>(node, float(x)?, float(y)?);
+            Value::Null
+        }
+        (NodeMethod::SetGlobalRotation, [angle]) => {
+            nodes::set_global_rotation::<Runtime>(node, float(angle)?);
+            Value::Null
+        }
+        (NodeMethod::Translate, [x, y]) => {
+            nodes::translate::<Runtime>(node, float(x)?, float(y)?);
+            Value::Null
+        }
+        (NodeMethod::TranslateGlobal, [x, y]) => {
+            nodes::translate_global::<Runtime>(node, float(x)?, float(y)?);
+            Value::Null
+        }
+        (NodeMethod::Rotate, [angle]) => {
+            nodes::rotate::<Runtime>(node, float(angle)?);
+            Value::Null
+        }
+        (NodeMethod::GlobalZ, []) => Value::Float(nodes::global_position::<Runtime>(node)[2]),
+        (NodeMethod::LookAt, [x, y, z]) => {
+            nodes::look_at::<Runtime>(node, float(x)?, float(y)?, float(z)?);
+            Value::Null
+        }
+        (NodeMethod::SetGlobalPosition3D, [x, y, z]) => {
+            nodes::set_global_position_3d::<Runtime>(node, [float(x)?, float(y)?, float(z)?]);
+            Value::Null
+        }
+        (NodeMethod::Translate3D, [x, y, z]) => {
+            nodes::translate_3d::<Runtime>(node, float(x)?, float(y)?, float(z)?);
+            Value::Null
+        }
+        (NodeMethod::TranslateGlobal3D, [x, y, z]) => {
+            nodes::translate_global_3d::<Runtime>(node, float(x)?, float(y)?, float(z)?);
+            Value::Null
         }
         _ => return Err(RunError::Internal("method of `Node` with other arguments")),
     })

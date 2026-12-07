@@ -725,6 +725,7 @@ pub mod Node {
         fn global_x(self: ::std::rc::Rc<Self>) -> f32;
         fn global_y(self: ::std::rc::Rc<Self>) -> f32;
         fn global_rotation(self: ::std::rc::Rc<Self>) -> f32;
+        fn global_position(self: ::std::rc::Rc<Self>) -> crate::classes::Vec2::Ref;
         fn set_global_position(self: ::std::rc::Rc<Self>, x: f32, y: f32);
         fn set_global_rotation(self: ::std::rc::Rc<Self>, angle: f32);
         fn translate(self: ::std::rc::Rc<Self>, x: f32, y: f32);
@@ -822,6 +823,12 @@ pub mod Node {
         /// `func global_rotation`
         pub fn global_rotation(this_: &Ref) -> f32 {
             ::star_script_runtime::nodes::global_rotation::<crate::classes::Host_>(this_)
+        }
+
+        /// `func global_position`
+        pub fn global_position(this_: &Ref) -> crate::classes::Vec2::Ref {
+            let [x, y, _] = ::star_script_runtime::nodes::global_position::<crate::classes::Host_>(this_);
+            crate::classes::Vec2::new(x, y)
         }
 
         /// `func set_global_position`
@@ -943,6 +950,7 @@ pub mod Node {
         fn global_x(self: ::std::rc::Rc<Self>) -> f32 { Methods::global_x(&(self as Ref)) }
         fn global_y(self: ::std::rc::Rc<Self>) -> f32 { Methods::global_y(&(self as Ref)) }
         fn global_rotation(self: ::std::rc::Rc<Self>) -> f32 { Methods::global_rotation(&(self as Ref)) }
+        fn global_position(self: ::std::rc::Rc<Self>) -> crate::classes::Vec2::Ref { Methods::global_position(&(self as Ref)) }
         fn set_global_position(self: ::std::rc::Rc<Self>, x: f32, y: f32) { Methods::set_global_position(&(self as Ref), x, y) }
         fn set_global_rotation(self: ::std::rc::Rc<Self>, angle: f32) { Methods::set_global_rotation(&(self as Ref), angle) }
         fn translate(self: ::std::rc::Rc<Self>, x: f32, y: f32) { Methods::translate(&(self as Ref), x, y) }

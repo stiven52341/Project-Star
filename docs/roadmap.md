@@ -1751,9 +1751,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] V2a. `position` and `scale` (`Vec2`) of `Node`, and
               `position_3d` and `scale_3d` (`Vec3`) of `Node3D`;
               conformance program `vector_properties`.
-        - [ ] V2b. `global_position()` and `global_position_3d()`, and
-              methods of `Node` that take a vector where they take `x`
-              and `y` today.
+        - [x] V2b. `global_position()` (`Vec2`) and
+              `global_position_3d()` (`Vec3`), new vectors each call;
+              conformance program `global_positions`. Methods taking a
+              vector instead of `x` and `y` were left out: StarScript has
+              no overloading, `position += v` already translates, and
+              `set_global_position(v.x, v.y)` reads well.
         - [ ] V2c. `velocity` (`Vec2`) and `velocity_3d` (`Vec3`) of
               `Body`.
         - [ ] V2d. `Input.vector(left, right, up, down) -> Vec2`.

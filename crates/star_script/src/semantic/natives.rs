@@ -317,6 +317,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     add_audio_class(classes);
     add_vector_classes(classes);
     add_vector_properties(classes);
+    add_global_position_methods(classes);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -436,6 +437,22 @@ fn add_vector_properties(classes: &mut ClassTable) {
         };
         let field = native_field(name, Type::Class(vector));
         classes.class_mut(class).fields.push(field);
+    }
+}
+
+/// The methods of nodes that give where they are in the world as a vector:
+/// `global_position()` of `Node` and `global_position_3d()` of `Node3D`.
+fn add_global_position_methods(classes: &mut ClassTable) {
+    let methods = [
+        (NODE_CLASS, "global_position", VEC2_CLASS),
+        (NODE_3D_CLASS, "global_position_3d", VEC3_CLASS),
+    ];
+    for (class, name, vector) in methods {
+        let (Some(class), Some(vector)) = (classes.find(class), classes.find(vector)) else {
+            continue;
+        };
+        let method = native_method(name, &[], Type::Class(vector), false);
+        classes.class_mut(class).methods.push(method);
     }
 }
 

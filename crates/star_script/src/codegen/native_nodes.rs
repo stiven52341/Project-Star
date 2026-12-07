@@ -24,7 +24,7 @@ struct Method {
 }
 
 /// The methods of `Node`, which every node class implements.
-const NODE_METHODS: [Method; 26] = [
+const NODE_METHODS: [Method; 27] = [
     Method {
         name: "equals",
         parameters: "other: crate::classes::Node::Ref",
@@ -122,6 +122,12 @@ const NODE_METHODS: [Method; 26] = [
         returns: " -> f32",
     },
     Method {
+        name: "global_position",
+        parameters: "",
+        arguments: "",
+        returns: " -> crate::classes::Vec2::Ref",
+    },
+    Method {
         name: "set_global_position",
         parameters: "x: f32, y: f32",
         arguments: "x, y",
@@ -184,7 +190,7 @@ const NODE_METHODS: [Method; 26] = [
 ];
 
 /// The methods `Node3D` adds.
-const NODE_3D_METHODS: [Method; 5] = [
+const NODE_3D_METHODS: [Method; 6] = [
     Method {
         name: "look_at",
         parameters: "x: f32, y: f32, z: f32",
@@ -196,6 +202,12 @@ const NODE_3D_METHODS: [Method; 5] = [
         parameters: "",
         arguments: "",
         returns: " -> f32",
+    },
+    Method {
+        name: "global_position_3d",
+        parameters: "",
+        arguments: "",
+        returns: " -> crate::classes::Vec3::Ref",
     },
     Method {
         name: "set_global_position_3d",
@@ -220,6 +232,11 @@ const NODE_3D_METHODS: [Method; 5] = [
 /// `func global_z`: how deep the node is in the world.
 const GLOBAL_Z_BODY: &str = "let node_ = crate::AnyObject::Node(::std::rc::Rc::clone(this_));
 node_.map_or(0.0, |node_| ::star_script_runtime::nodes::global_position::<crate::classes::Host_>(&node_)[2])";
+
+/// `func global_position_3d`: where the node is in the world.
+const GLOBAL_POSITION_3D_BODY: &str = "let node_ = crate::AnyObject::Node(::std::rc::Rc::clone(this_));
+let [x, y, z] = node_.map_or([0.0; 3], |node_| ::star_script_runtime::nodes::global_position::<crate::classes::Host_>(&node_));
+crate::classes::Vec3::new(x, y, z)";
 
 /// `func set_global_position_3d`: places the node at a point of the world.
 const SET_GLOBAL_POSITION_3D_BODY: &str =
@@ -489,6 +506,7 @@ const NODE_3D: NodeClass = NodeClass {
     bodies: &[
         LOOK_AT_BODY,
         GLOBAL_Z_BODY,
+        GLOBAL_POSITION_3D_BODY,
         SET_GLOBAL_POSITION_3D_BODY,
         TRANSLATE_3D_BODY,
         TRANSLATE_GLOBAL_3D_BODY,

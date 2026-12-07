@@ -1838,6 +1838,20 @@ fn nodes_have_vector_properties_whose_components_cannot_be_assigned() {
 }
 
 #[test]
+fn nodes_give_their_global_position_as_a_vector() {
+    assert_valid_body(
+        "const node = Node3D(\"a\")\nconst flat: Vec2 = node.global_position()\nconst deep: Vec3 = node.global_position_3d()",
+    );
+    assert_eq!(
+        body_errors("const node = Node(\"a\")\nconst deep = node.global_position_3d()"),
+        [Kind::UnknownMember {
+            owner: "Node".into(),
+            name: "global_position_3d".into()
+        }]
+    );
+}
+
+#[test]
 fn vectors_only_combine_with_their_kind_and_numbers() {
     let invalid = |left: &str, operator: &'static str, right: &str| Kind::InvalidOperands {
         operator,
