@@ -482,6 +482,10 @@ pub(crate) enum VectorProperty {
     Position3D,
     /// `scale_3d` of `Node3D`: `scale_x`, `scale_y` and `scale_z`.
     Scale3D,
+    /// `velocity` of `Body`: `velocity_x` and `velocity_y`.
+    Velocity,
+    /// `velocity_3d` of `Body`: `velocity_x`, `velocity_y` and `velocity_z`.
+    Velocity3D,
 }
 
 impl VectorProperty {
@@ -495,6 +499,12 @@ impl VectorProperty {
                 EngineField::ScaleX,
                 EngineField::ScaleY,
                 EngineField::ScaleZ,
+            ],
+            Self::Velocity => &[EngineField::VelocityX, EngineField::VelocityY],
+            Self::Velocity3D => &[
+                EngineField::VelocityX,
+                EngineField::VelocityY,
+                EngineField::VelocityZ,
             ],
         }
     }

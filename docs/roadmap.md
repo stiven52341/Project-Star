@@ -1757,8 +1757,8 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               vector instead of `x` and `y` were left out: StarScript has
               no overloading, `position += v` already translates, and
               `set_global_position(v.x, v.y)` reads well.
-        - [ ] V2c. `velocity` (`Vec2`) and `velocity_3d` (`Vec3`) of
-              `Body`.
+        - [x] V2c. `velocity` (`Vec2`) and `velocity_3d` (`Vec3`) of
+              `Body`; conformance program `body_velocities`.
         - [ ] V2d. `Input.vector(left, right, up, down) -> Vec2`.
       - [ ] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
             inspector.

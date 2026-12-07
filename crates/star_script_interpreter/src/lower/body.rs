@@ -479,6 +479,8 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Body", "velocity_x") => EngineField::VelocityX,
         ("Body", "velocity_y") => EngineField::VelocityY,
         ("Body", "velocity_z") => EngineField::VelocityZ,
+        ("Body", "velocity") => EngineField::Vector(VectorProperty::Velocity),
+        ("Body", "velocity_3d") => EngineField::Vector(VectorProperty::Velocity3D),
         ("Body", "fixed_rotation") => EngineField::FixedRotation,
         ("Body", "sensor") => EngineField::Sensor,
         ("Sound" | "SoundPlayer", "volume") => EngineField::Volume,

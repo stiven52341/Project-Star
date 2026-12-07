@@ -123,7 +123,7 @@ pub fn vector_constant(class: &str, name: &str) -> Option<&'static [f32]> {
 /// The fields of engine classes that are vectors made of other `float`
 /// fields of the object (decision 93): reading one gives a new vector with
 /// their values, and assigning one copies its components into them.
-const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 4] = [
+const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 6] = [
     (NODE_CLASS, "position", &["x", "y"]),
     (NODE_CLASS, "scale", &["scale_x", "scale_y"]),
     (NODE_3D_CLASS, "position_3d", &["x", "y", "z"]),
@@ -131,6 +131,12 @@ const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 4] = [
         NODE_3D_CLASS,
         "scale_3d",
         &["scale_x", "scale_y", "scale_z"],
+    ),
+    (BODY_CLASS, "velocity", &["velocity_x", "velocity_y"]),
+    (
+        BODY_CLASS,
+        "velocity_3d",
+        &["velocity_x", "velocity_y", "velocity_z"],
     ),
 ];
 

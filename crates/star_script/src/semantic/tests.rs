@@ -1852,6 +1852,17 @@ fn nodes_give_their_global_position_as_a_vector() {
 }
 
 #[test]
+fn bodies_have_velocities_as_vectors() {
+    assert_valid_body(
+        "const body = Body.circle(\"dynamic\", 0.5)\nbody.velocity += Vec2.UP\nbody.velocity_3d = Vec3.ZERO\nconst fast: float = body.velocity.length()",
+    );
+    assert_eq!(
+        body_errors("const body = Body.circle(\"dynamic\", 0.5)\nbody.velocity.y = 1.0"),
+        [Kind::AssignToCopiedVector("velocity".into())]
+    );
+}
+
+#[test]
 fn vectors_only_combine_with_their_kind_and_numbers() {
     let invalid = |left: &str, operator: &'static str, right: &str| Kind::InvalidOperands {
         operator,
