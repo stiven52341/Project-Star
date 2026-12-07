@@ -42,6 +42,7 @@ pub use natives::{
     NODE_3D_CLASS, NODE_CLASS, PRINT_METHOD, SCENE_CLASS, SOUND_CLASS, SOUND_PLAYER_CLASS,
     SPRITE_CLASS, TO_STRING_METHOD, TWEEN_OPTIONS_CLASS, VEC2_CLASS, VEC3_CLASS, basic_type,
     builtin_method, builtin_methods, is_debug_print, is_printable, vector_constant,
+    vector_property,
 };
 pub use object_methods::copied_class;
 pub use scene_classes::SceneClassError;

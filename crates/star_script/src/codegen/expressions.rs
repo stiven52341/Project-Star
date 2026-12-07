@@ -109,6 +109,10 @@ impl Body<'_> {
         match self.context.resolution(expression)? {
             Resolution::Local(id) => self.local(id, name, self.context.type_of(expression)?, span),
             Resolution::Field { class, index } => {
+                if let Some(property) = self.vector_property(class, index) {
+                    let of_self = |owner: ClassId| self.own_fields(owner);
+                    return self.read_vector_property(&property, &of_self, span);
+                }
                 let code = format!(
                     "{}.{}.get()",
                     self.own_fields(class),
@@ -179,8 +183,18 @@ impl Body<'_> {
         let Resolution::Field { class, index } = resolution else {
             return Err(internal("member that is not a value", span));
         };
-        let field = self.field_name(class, index, span)?;
         let object_code = self.expression(object)?;
+        if let Some(property) = self.vector_property(class, index) {
+            let holder = if null_safe { "value_" } else { "owner_" };
+            let of_object = |owner: ClassId| self.fields_of(owner, holder);
+            let read = self.read_vector_property(&property, &of_object, span)?;
+            return Ok(if null_safe {
+                format!("({object_code}).map(|value_| {read})")
+            } else {
+                format!("{{ let owner_ = {object_code}; {read} }}")
+            });
+        }
+        let field = self.field_name(class, index, span)?;
         if !null_safe {
             let code = format!("{}.{field}.get()", self.fields_of(class, &object_code));
             return self.narrowed_field(code, expression, class, index);

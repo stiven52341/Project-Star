@@ -3,7 +3,7 @@
 use super::changes::Changes;
 use super::checker::{Checker, ContextKind, FreeCall, NameTarget};
 use super::narrowing::Fact;
-use super::{FoundMember, MemberRef, Resolution, SemanticErrorKind, Type, flow};
+use super::{FoundMember, MemberRef, Resolution, SemanticErrorKind, Type, flow, vector_property};
 use crate::Span;
 use crate::ast::{
     AssignOperator, BinaryOperator, Block, ElseBranch, Expr, ExprKind, IfStatement, Name,
@@ -313,6 +313,11 @@ impl Checker<'_> {
                     return self.assign_through_self(target, object, &name.text);
                 }
                 let ty = self.expression(target, None);
+                if let Some(property) = self.copied_vector(object) {
+                    let kind = SemanticErrorKind::AssignToCopiedVector(property);
+                    self.error(kind, target.span);
+                    return None;
+                }
                 let resolution = self
                     .analysis
                     .expression(target)
@@ -329,6 +334,21 @@ impl Checker<'_> {
             }
             _ => Some(self.expression(target, None)),
         }
+    }
+
+    /// The name of the vector property `object` reads (`position`), if it
+    /// is one: its components cannot be assigned, as it gives a copy.
+    fn copied_vector(&self, object: &Expr) -> Option<String> {
+        let Some(Resolution::Field { class, index }) = self
+            .analysis
+            .expression(object)
+            .and_then(|info| info.resolution)
+        else {
+            return None;
+        };
+        let class = self.analysis.classes.class(class);
+        let field = class.fields.get(index)?;
+        vector_property(&class.name, &field.name).map(|_| field.name.clone())
     }
 
     /// `self.name = value`, which may be how `init` completes the object.

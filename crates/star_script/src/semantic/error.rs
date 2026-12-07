@@ -237,6 +237,9 @@ pub enum SemanticErrorKind {
     NeverNull(String),
     /// `a?.b = value`.
     AssignThroughSafeAccess,
+    /// `node.position.x = value`: the vector property gives a copy, so
+    /// changing it would change nothing (decision 93).
+    AssignToCopiedVector(String),
 
     // --- Context ---
     /// `self`, a field or an instance method where there is no object:
@@ -479,6 +482,10 @@ impl fmt::Display for SemanticErrorKind {
             Self::AssignThroughSafeAccess => {
                 formatter.write_str("cannot assign through `?.`; check the object first")
             }
+            Self::AssignToCopiedVector(property) => write!(
+                formatter,
+                "`{property}` gives a copy of the vector, so changing its components changes nothing; assign a whole vector (`{property} = Vec2(…)`) or the field of the component"
+            ),
             Self::SelfUnavailable => formatter.write_str(
                 "there is no object here: static methods, field values and constants cannot use `self` or fields",
             ),

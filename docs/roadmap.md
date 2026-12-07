@@ -1744,9 +1744,19 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `DOWN`, `LEFT`, `RIGHT` and those of `Vec3` with `FORWARD`
             (`-z`) and `BACK`, a new vector each time; conformance program
             `vector_methods`.
-      - [ ] V2. Engine properties: `position` and `scale` of `Node` and
-            `Node3D`, `global_position()`, `velocity` of `Body`,
-            `Input.vector(left, right, up, down)`.
+      - [ ] V2. Engine properties as vectors (decision 93: each reading
+            gives a new vector, assigning one copies its components into
+            the object, and assigning a component of one is an error), in
+            parts:
+        - [x] V2a. `position` and `scale` (`Vec2`) of `Node`, and
+              `position_3d` and `scale_3d` (`Vec3`) of `Node3D`;
+              conformance program `vector_properties`.
+        - [ ] V2b. `global_position()` and `global_position_3d()`, and
+              methods of `Node` that take a vector where they take `x`
+              and `y` today.
+        - [ ] V2c. `velocity` (`Vec2`) and `velocity_3d` (`Vec3`) of
+              `Body`.
+        - [ ] V2d. `Input.vector(left, right, up, down) -> Vec2`.
       - [ ] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
             inspector.
       - [ ] V4. Vectors in blueprints.

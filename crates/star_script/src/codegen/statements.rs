@@ -240,7 +240,7 @@ impl Body<'_> {
     }
 
     /// The value `target operator value` stores: `value` itself for `=`.
-    fn new_value(
+    pub(super) fn new_value(
         &self,
         operator: AssignOperator,
         ty: &Type,
@@ -284,6 +284,9 @@ impl Body<'_> {
             let value = self.value_as(value, field_type)?;
             out.line(&format!("let {}: {ty} = {value};", setup_field(index)));
             return Ok(());
+        }
+        if let Some(property) = self.vector_property(class, index) {
+            return self.assign_vector_property(out, &property, object, (operator, value), span);
         }
         let field = self.field_name(class, index, span)?;
         out.open("{");

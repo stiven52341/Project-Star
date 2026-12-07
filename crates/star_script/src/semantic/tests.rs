@@ -1809,6 +1809,35 @@ fn vectors_have_methods_and_constants() {
 }
 
 #[test]
+fn nodes_have_vector_properties_whose_components_cannot_be_assigned() {
+    assert_valid_body(
+        "const node = Node3D(\"a\")\nnode.position = Vec2.UP\nnode.scale *= 2\nnode.position_3d += Vec3.FORWARD\nconst length: float = node.scale_3d.length() + node.position.x",
+    );
+    let copied = |property: &str| Kind::AssignToCopiedVector(property.into());
+    assert_eq!(
+        body_errors("const node = Node(\"a\")\nnode.position.x = 1.0"),
+        [copied("position")]
+    );
+    assert_eq!(
+        body_errors("const node = Node3D(\"a\")\nnode.scale_3d.z += 1.0"),
+        [copied("scale_3d")]
+    );
+    assert_eq!(
+        errors(
+            "class Ship extends Node {\n init() { super.init(\"ship\") }\n func f() {\n position.y = 2.0\n self.scale.x = 1.0\n }\n}"
+        ),
+        [copied("position"), copied("scale")]
+    );
+    assert_eq!(
+        body_errors("const node = Node(\"a\")\nnode.position_3d = Vec3.ONE"),
+        [Kind::UnknownMember {
+            owner: "Node".into(),
+            name: "position_3d".into()
+        }]
+    );
+}
+
+#[test]
 fn vectors_only_combine_with_their_kind_and_numbers() {
     let invalid = |left: &str, operator: &'static str, right: &str| Kind::InvalidOperands {
         operator,

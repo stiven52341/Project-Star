@@ -120,6 +120,30 @@ pub fn vector_constant(class: &str, name: &str) -> Option<&'static [f32]> {
         .map(|(_, components)| *components)
 }
 
+/// The fields of engine classes that are vectors made of other `float`
+/// fields of the object (decision 93): reading one gives a new vector with
+/// their values, and assigning one copies its components into them.
+const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 4] = [
+    (NODE_CLASS, "position", &["x", "y"]),
+    (NODE_CLASS, "scale", &["scale_x", "scale_y"]),
+    (NODE_3D_CLASS, "position_3d", &["x", "y", "z"]),
+    (
+        NODE_3D_CLASS,
+        "scale_3d",
+        &["scale_x", "scale_y", "scale_z"],
+    ),
+];
+
+/// The `float` fields that the field `field` of the engine class `class`
+/// is a vector of (`position` of `Node`: `x` and `y`), if it is one.
+#[must_use]
+pub fn vector_property(class: &str, field: &str) -> Option<&'static [&'static str]> {
+    VECTOR_PROPERTIES
+        .iter()
+        .find(|(owner, name, _)| *owner == class && *name == field)
+        .map(|(_, _, components)| *components)
+}
+
 /// The method every class has that `==` runs (decision 92).
 pub const EQUALS_METHOD: &str = "equals";
 
@@ -292,6 +316,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     add_sound_class(classes);
     add_audio_class(classes);
     add_vector_classes(classes);
+    add_vector_properties(classes);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -395,6 +420,23 @@ fn add_color_class(classes: &mut ClassTable) -> ClassId {
         .collect();
     color.constructor = Some(native_constructor(&channels));
     classes.add(color)
+}
+
+/// The fields of [`VECTOR_PROPERTIES`], of `Vec2` or `Vec3` after their
+/// number of components.
+fn add_vector_properties(classes: &mut ClassTable) {
+    for (class, name, components) in VECTOR_PROPERTIES {
+        let vector = if components.len() == 2 {
+            VEC2_CLASS
+        } else {
+            VEC3_CLASS
+        };
+        let (Some(class), Some(vector)) = (classes.find(class), classes.find(vector)) else {
+            continue;
+        };
+        let field = native_field(name, Type::Class(vector));
+        classes.class_mut(class).fields.push(field);
+    }
 }
 
 /// `Vec2` and `Vec3`, with the methods only one of them has.

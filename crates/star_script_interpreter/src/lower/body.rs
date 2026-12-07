@@ -11,7 +11,9 @@ use star_script::semantic::{Analysis, ClassId, ClassOrigin, LocalId, Resolution,
 
 use super::Tables;
 use crate::error::LowerError;
-use crate::tree::{Arithmetic, EngineField, Expression, FieldRef, Function, Literal, Statement};
+use crate::tree::{
+    Arithmetic, EngineField, Expression, FieldRef, Function, Literal, Statement, VectorProperty,
+};
 
 /// What `self` is in the code being lowered.
 pub(super) enum Receiver {
@@ -425,6 +427,10 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Node", "scale_y") => EngineField::ScaleY,
         ("Node", "tags") => EngineField::Tags,
         ("Node", "visible") => EngineField::Visible,
+        ("Node", "position") => EngineField::Vector(VectorProperty::Position),
+        ("Node", "scale") => EngineField::Vector(VectorProperty::Scale),
+        ("Node3D", "position_3d") => EngineField::Vector(VectorProperty::Position3D),
+        ("Node3D", "scale_3d") => EngineField::Vector(VectorProperty::Scale3D),
         ("Animator", "animations") => EngineField::Animations,
         ("Animator", "states") => EngineField::States,
         ("Bone2D", "length") => EngineField::Length,

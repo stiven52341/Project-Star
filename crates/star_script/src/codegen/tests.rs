@@ -536,6 +536,19 @@ fn vector_constants_are_new_vectors_and_methods_go_through_the_object() {
 }
 
 #[test]
+fn vector_properties_read_and_write_the_node_s_fields() {
+    let code = rust(
+        "class Main {\n static func main() {\n const node = Node(\"a\")\n node.position += Vec2.UP\n }\n}",
+    );
+    assert!(
+        code.contains("crate::classes::Vec2::new(crate::classes::Node::HasFields::fields(&*(owner_)).x.get(), crate::classes::Node::HasFields::fields(&*(owner_)).y.get())"),
+        "{code}"
+    );
+    assert!(code.contains(".x.set(components_[0]);"), "{code}");
+    assert!(code.contains(".y.set(components_[1]);"), "{code}");
+}
+
+#[test]
 fn vector_arithmetic_calls_the_vector_module() {
     let code = rust(
         "class Main {\n static func main() {\n var a = Vec2(1.0, 2.0)\n a += a * 2\n const b = -(0.5 * a) / 2.0 - a\n }\n}",

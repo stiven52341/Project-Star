@@ -32,7 +32,7 @@ use crate::host::{
 use crate::play;
 use crate::tree::{
     BodyMethod, BodyShape, ClassRef, EngineClass, EngineField, EngineMethod, FieldRef, NodeMethod,
-    SoundMethod, TweenGoal,
+    SoundMethod, TweenGoal, VectorProperty,
 };
 use crate::value::{Object, Value};
 
@@ -61,6 +61,9 @@ enum Slot<'a> {
 pub(super) fn read_field(object: &Value, field: FieldRef) -> Result<Value, RunError> {
     let field = match field {
         FieldRef::Script(position) => return object_of(object)?.field(position),
+        FieldRef::Engine(EngineField::Vector(property)) => {
+            return read_vector_property(object, property);
+        }
         FieldRef::Engine(field) => field,
     };
     Ok(match slot(object, field)? {
@@ -80,6 +83,9 @@ pub(super) fn read_field(object: &Value, field: FieldRef) -> Result<Value, RunEr
 pub(super) fn write_field(object: &Value, field: FieldRef, value: Value) -> Result<(), RunError> {
     let field = match field {
         FieldRef::Script(position) => return object_of(object)?.set_field(position, value),
+        FieldRef::Engine(EngineField::Vector(property)) => {
+            return write_vector_property(object, property, &value);
+        }
         FieldRef::Engine(field) => field,
     };
     match (slot(object, field)?, value) {
@@ -104,6 +110,51 @@ pub(super) fn write_field(object: &Value, field: FieldRef, value: Value) -> Resu
         (Slot::Body(body), Value::Null) => body.set(None),
         (Slot::Body(body), Value::Body(value)) => body.set(Some(value)),
         _ => return Err(WRONG_FIELD_VALUE),
+    }
+    Ok(())
+}
+
+/// A new vector with the values of the fields `property` is made of.
+fn read_vector_property(object: &Value, property: VectorProperty) -> Result<Value, RunError> {
+    let mut components = [0.0; 3];
+    for (component, field) in components.iter_mut().zip(property.components()) {
+        let Slot::Float(number) = slot(object, *field)? else {
+            return Err(MISSING_ENGINE_FIELD);
+        };
+        *component = number.get();
+    }
+    Ok(match property.components().len() {
+        2 => vectors::vec2(Vec2Fields::new(components[0], components[1])),
+        _ => vectors::vec3(Vec3Fields::new(components[0], components[1], components[2])),
+    })
+}
+
+/// Copies the components of `vector` into the fields `property` is made of.
+fn write_vector_property(
+    object: &Value,
+    property: VectorProperty,
+    vector: &Value,
+) -> Result<(), RunError> {
+    let mut components = [0.0; 3];
+    let count = match vector {
+        Value::Vec2(vector) => {
+            components[..2].copy_from_slice(&vector.engine.components());
+            2
+        }
+        Value::Vec3(vector) => {
+            components.copy_from_slice(&vector.engine.components());
+            3
+        }
+        _ => return Err(WRONG_FIELD_VALUE),
+    };
+    if count != property.components().len() {
+        return Err(WRONG_FIELD_VALUE);
+    }
+    for (component, field) in components.iter().zip(property.components()) {
+        let Slot::Float(number) = slot(object, *field)? else {
+            return Err(MISSING_ENGINE_FIELD);
+        };
+        number.set(*component);
     }
     Ok(())
 }

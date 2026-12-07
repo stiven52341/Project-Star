@@ -287,6 +287,9 @@ pub(crate) enum FieldRef {
 /// A field of an engine class, which the runtime keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EngineField {
+    /// A field that is a vector of other fields (decision 93): read, a
+    /// new vector with their values; written, its components go to them.
+    Vector(VectorProperty),
     /// `r`, `g`, `b` and `a` of `Color`.
     Red,
     Green,
@@ -466,6 +469,35 @@ pub(crate) enum EngineMethod {
     /// `Audio.group_volume(group)` and `Audio.set_group_volume(group, volume)`.
     GroupVolume,
     SetGroupVolume,
+}
+
+/// A field of an engine class that is a vector of its `float` fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VectorProperty {
+    /// `position` of `Node`: `x` and `y`.
+    Position,
+    /// `scale` of `Node`: `scale_x` and `scale_y`.
+    Scale,
+    /// `position_3d` of `Node3D`: `x`, `y` and `z`.
+    Position3D,
+    /// `scale_3d` of `Node3D`: `scale_x`, `scale_y` and `scale_z`.
+    Scale3D,
+}
+
+impl VectorProperty {
+    /// The fields it is made of, in the order of the vector's components.
+    pub(crate) const fn components(self) -> &'static [EngineField] {
+        match self {
+            Self::Position => &[EngineField::X, EngineField::Y],
+            Self::Scale => &[EngineField::ScaleX, EngineField::ScaleY],
+            Self::Position3D => &[EngineField::X, EngineField::Y, EngineField::Z],
+            Self::Scale3D => &[
+                EngineField::ScaleX,
+                EngineField::ScaleY,
+                EngineField::ScaleZ,
+            ],
+        }
+    }
 }
 
 /// A method of `Vec2` or `Vec3` that the runtime's fields of vectors run.

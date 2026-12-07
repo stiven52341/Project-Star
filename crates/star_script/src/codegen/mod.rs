@@ -26,6 +26,7 @@ mod native_nodes;
 mod program;
 mod scene_fields;
 mod statements;
+mod vector_properties;
 mod writer;
 
 use std::error::Error;
