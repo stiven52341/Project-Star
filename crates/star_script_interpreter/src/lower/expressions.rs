@@ -6,7 +6,8 @@ use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
     BuiltinMethod, COPY_METHOD, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId,
-    MethodInfo, Resolution, TO_STRING_METHOD, Type, copied_class, is_debug_print,
+    MethodInfo, Resolution, TO_STRING_METHOD, Type, VEC2_CLASS, VEC3_CLASS, copied_class,
+    is_debug_print, vector_constant,
 };
 
 use super::Member;
@@ -15,7 +16,7 @@ use crate::error::LowerError;
 use crate::tree::{
     self, Arithmetic, BodyMethod, BodyShape, ClassRef, Comparison, Coroutine, EngineCall,
     EngineMethod, Expression, MethodTarget, NodeMethod, NumberType, Recheck, SoundMethod,
-    TweenGoal,
+    TweenGoal, VectorMethod,
 };
 
 /// The engine class with the game's clock.
@@ -268,6 +269,9 @@ impl Body<'_> {
         index: usize,
         expression: &Expr,
     ) -> Result<Expression, LowerError> {
+        if self.analysis.classes().class(class).origin == ClassOrigin::Native {
+            return self.engine_constant(class, index, expression);
+        }
         let function = self
             .tables
             .functions
@@ -277,6 +281,33 @@ impl Body<'_> {
         Ok(Expression::Call {
             function,
             arguments: Vec::new(),
+        })
+    }
+
+    /// A constant of an engine class (`Vec2.UP`): a new vector with its
+    /// components, as compiled.
+    fn engine_constant(
+        &self,
+        class: ClassId,
+        index: usize,
+        expression: &Expr,
+    ) -> Result<Expression, LowerError> {
+        let info = self.analysis.classes().class(class);
+        let components = info
+            .constants
+            .get(index)
+            .and_then(|constant| vector_constant(&info.name, &constant.name))
+            .ok_or_else(|| LowerError::internal("unknown engine constant", expression.span))?;
+        let constructor = self
+            .tables
+            .constructor(class)
+            .ok_or_else(|| LowerError::internal("vector without a constructor", expression.span))?;
+        Ok(Expression::Construct {
+            constructor,
+            arguments: components
+                .iter()
+                .map(|component| Expression::Constant(tree::Literal::Float(*component)))
+                .collect(),
         })
     }
 
@@ -759,6 +790,7 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
         (SOUND_CLASS, "play") => EngineMethod::Sound(SoundMethod::Play),
         (SOUND_CLASS, "stop") => EngineMethod::Sound(SoundMethod::Stop),
         (SOUND_CLASS, "is_playing") => EngineMethod::Sound(SoundMethod::IsPlaying),
+        (VEC2_CLASS | VEC3_CLASS, name) => EngineMethod::Vector(VectorMethod::named(name)?),
         _ => return None,
     })
 }

@@ -6,7 +6,7 @@ use super::statements::Body;
 use super::{Result, internal};
 use crate::Span;
 use crate::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
-use crate::semantic::{ClassId, LocalId, Resolution, Type};
+use crate::semantic::{ClassId, ClassOrigin, LocalId, Resolution, Type, vector_constant};
 
 impl Body<'_> {
     /// The Rust code of `expression`, a value of the type analysis recorded.
@@ -81,21 +81,25 @@ impl Body<'_> {
             .ok_or_else(|| internal("unknown field", span))
     }
 
-    /// The value of a constant: `crate::classes::Player::Methods::MAX_LIVES()`.
+    /// The value of a constant: `crate::classes::Player::Methods::MAX_LIVES()`,
+    /// or, for one of a vector class, a new vector (`Vec2::new(0.0, 1.0)`).
     pub(super) fn constant(&self, class: ClassId, index: usize, span: Span) -> Result<String> {
-        let constant = self
-            .context
-            .analysis
-            .classes()
-            .class(class)
+        let info = self.context.analysis.classes().class(class);
+        let constant = info
             .constants
             .get(index)
             .ok_or_else(|| internal("unknown constant", span))?;
-        Ok(format!(
-            "{}::Methods::{}()",
-            self.context.class_path(class),
-            ident(&constant.name)
-        ))
+        let path = self.context.class_path(class);
+        if info.origin == ClassOrigin::Native {
+            let components = vector_constant(&info.name, &constant.name)
+                .ok_or_else(|| internal("unknown engine constant", span))?;
+            let components: Vec<String> = components
+                .iter()
+                .map(|component| format!("{component:?}_f32"))
+                .collect();
+            return Ok(format!("{path}::new({})", components.join(", ")));
+        }
+        Ok(format!("{path}::Methods::{}()", ident(&constant.name)))
     }
 
     // --- Names and members ---

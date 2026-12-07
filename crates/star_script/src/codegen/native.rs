@@ -242,6 +242,14 @@ pub mod Vec2 {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
         fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
+        fn length(self: ::std::rc::Rc<Self>) -> f32;
+        fn length_squared(self: ::std::rc::Rc<Self>) -> f32;
+        fn normalized(self: ::std::rc::Rc<Self>) -> Ref;
+        fn dot(self: ::std::rc::Rc<Self>, other: Ref) -> f32;
+        fn distance_to(self: ::std::rc::Rc<Self>, other: Ref) -> f32;
+        fn lerp(self: ::std::rc::Rc<Self>, to: Ref, weight: f32) -> Ref;
+        fn angle(self: ::std::rc::Rc<Self>) -> f32;
+        fn rotated(self: ::std::rc::Rc<Self>, angle: f32) -> Ref;
     }
 
     /// The methods of a vector: what `star_script_runtime::vectors` does
@@ -263,6 +271,46 @@ pub mod Vec2 {
         pub fn to_string(this_: &Ref) -> ::std::string::String {
             HasFields::fields(&**this_).to_text()
         }
+
+        /// `func length`
+        pub fn length(this_: &Ref) -> f32 {
+            HasFields::fields(&**this_).length()
+        }
+
+        /// `func length_squared`
+        pub fn length_squared(this_: &Ref) -> f32 {
+            HasFields::fields(&**this_).length_squared()
+        }
+
+        /// `func normalized`
+        pub fn normalized(this_: &Ref) -> Ref {
+            of_(HasFields::fields(&**this_).normalized())
+        }
+
+        /// `func dot`
+        pub fn dot(this_: &Ref, other: Ref) -> f32 {
+            HasFields::fields(&**this_).dot(HasFields::fields(&*other))
+        }
+
+        /// `func distance_to`
+        pub fn distance_to(this_: &Ref, other: Ref) -> f32 {
+            HasFields::fields(&**this_).distance_to(HasFields::fields(&*other))
+        }
+
+        /// `func lerp`
+        pub fn lerp(this_: &Ref, to: Ref, weight: f32) -> Ref {
+            of_(HasFields::fields(&**this_).lerp(HasFields::fields(&*to), weight))
+        }
+
+        /// `func angle`
+        pub fn angle(this_: &Ref) -> f32 {
+            HasFields::fields(&**this_).angle()
+        }
+
+        /// `func rotated`
+        pub fn rotated(this_: &Ref, angle: f32) -> Ref {
+            of_(HasFields::fields(&**this_).rotated(angle))
+        }
     }
 
     /// An object created as this class.
@@ -283,6 +331,14 @@ pub mod Vec2 {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
         fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
+        fn length(self: ::std::rc::Rc<Self>) -> f32 { Methods::length(&(self as Ref)) }
+        fn length_squared(self: ::std::rc::Rc<Self>) -> f32 { Methods::length_squared(&(self as Ref)) }
+        fn normalized(self: ::std::rc::Rc<Self>) -> Ref { Methods::normalized(&(self as Ref)) }
+        fn dot(self: ::std::rc::Rc<Self>, other: Ref) -> f32 { Methods::dot(&(self as Ref), other) }
+        fn distance_to(self: ::std::rc::Rc<Self>, other: Ref) -> f32 { Methods::distance_to(&(self as Ref), other) }
+        fn lerp(self: ::std::rc::Rc<Self>, to: Ref, weight: f32) -> Ref { Methods::lerp(&(self as Ref), to, weight) }
+        fn angle(self: ::std::rc::Rc<Self>) -> f32 { Methods::angle(&(self as Ref)) }
+        fn rotated(self: ::std::rc::Rc<Self>, angle: f32) -> Ref { Methods::rotated(&(self as Ref), angle) }
     }
 
     /// `==` and `to_string()` of objects of this class: the version of
@@ -351,6 +407,13 @@ pub mod Vec3 {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool;
         fn copy(self: ::std::rc::Rc<Self>) -> Ref;
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String;
+        fn length(self: ::std::rc::Rc<Self>) -> f32;
+        fn length_squared(self: ::std::rc::Rc<Self>) -> f32;
+        fn normalized(self: ::std::rc::Rc<Self>) -> Ref;
+        fn dot(self: ::std::rc::Rc<Self>, other: Ref) -> f32;
+        fn distance_to(self: ::std::rc::Rc<Self>, other: Ref) -> f32;
+        fn lerp(self: ::std::rc::Rc<Self>, to: Ref, weight: f32) -> Ref;
+        fn cross(self: ::std::rc::Rc<Self>, other: Ref) -> Ref;
     }
 
     /// The methods of a vector: what `star_script_runtime::vectors` does
@@ -372,6 +435,41 @@ pub mod Vec3 {
         pub fn to_string(this_: &Ref) -> ::std::string::String {
             HasFields::fields(&**this_).to_text()
         }
+
+        /// `func length`
+        pub fn length(this_: &Ref) -> f32 {
+            HasFields::fields(&**this_).length()
+        }
+
+        /// `func length_squared`
+        pub fn length_squared(this_: &Ref) -> f32 {
+            HasFields::fields(&**this_).length_squared()
+        }
+
+        /// `func normalized`
+        pub fn normalized(this_: &Ref) -> Ref {
+            of_(HasFields::fields(&**this_).normalized())
+        }
+
+        /// `func dot`
+        pub fn dot(this_: &Ref, other: Ref) -> f32 {
+            HasFields::fields(&**this_).dot(HasFields::fields(&*other))
+        }
+
+        /// `func distance_to`
+        pub fn distance_to(this_: &Ref, other: Ref) -> f32 {
+            HasFields::fields(&**this_).distance_to(HasFields::fields(&*other))
+        }
+
+        /// `func lerp`
+        pub fn lerp(this_: &Ref, to: Ref, weight: f32) -> Ref {
+            of_(HasFields::fields(&**this_).lerp(HasFields::fields(&*to), weight))
+        }
+
+        /// `func cross`
+        pub fn cross(this_: &Ref, other: Ref) -> Ref {
+            of_(HasFields::fields(&**this_).cross(HasFields::fields(&*other)))
+        }
     }
 
     /// An object created as this class.
@@ -392,6 +490,13 @@ pub mod Vec3 {
         fn equals(self: ::std::rc::Rc<Self>, other: Ref) -> bool { Methods::equals(&(self as Ref), other) }
         fn copy(self: ::std::rc::Rc<Self>) -> Ref { Methods::copy(&(self as Ref)) }
         fn to_string(self: ::std::rc::Rc<Self>) -> ::std::string::String { Methods::to_string(&(self as Ref)) }
+        fn length(self: ::std::rc::Rc<Self>) -> f32 { Methods::length(&(self as Ref)) }
+        fn length_squared(self: ::std::rc::Rc<Self>) -> f32 { Methods::length_squared(&(self as Ref)) }
+        fn normalized(self: ::std::rc::Rc<Self>) -> Ref { Methods::normalized(&(self as Ref)) }
+        fn dot(self: ::std::rc::Rc<Self>, other: Ref) -> f32 { Methods::dot(&(self as Ref), other) }
+        fn distance_to(self: ::std::rc::Rc<Self>, other: Ref) -> f32 { Methods::distance_to(&(self as Ref), other) }
+        fn lerp(self: ::std::rc::Rc<Self>, to: Ref, weight: f32) -> Ref { Methods::lerp(&(self as Ref), to, weight) }
+        fn cross(self: ::std::rc::Rc<Self>, other: Ref) -> Ref { Methods::cross(&(self as Ref), other) }
     }
 
     /// `==` and `to_string()` of objects of this class: the version of

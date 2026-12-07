@@ -24,7 +24,7 @@ use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 use star_script_runtime::{Field, List};
 use star_script_runtime::{animations, machines, tracks};
 
-use super::object_of;
+use super::{object_of, vectors};
 use crate::error::RunError;
 use crate::host::{
     BodyObject, CameraRef, ClassParts, GameObject, Interpreted, NodeObject, NodeParts, Tags,
@@ -513,6 +513,9 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
             body_method(method, &body.engine, arguments)?
         }
         (EngineMethod::Equals, [object, other]) => Value::Bool(object.star_eq(other)?),
+        (EngineMethod::Vector(method), [vector, arguments @ ..]) => {
+            vectors::method(method, vector, arguments)?
+        }
         (EngineMethod::LoadSound, [path]) => {
             SoundFields::load(text(path)?).map_or(Value::Null, |fields| {
                 Value::Sound(Rc::new(Object::new(

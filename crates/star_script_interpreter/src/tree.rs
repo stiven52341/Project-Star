@@ -455,6 +455,8 @@ pub(crate) enum EngineMethod {
     ToText,
     /// `copy()` of an engine class, with the object first.
     Copy,
+    /// A method of `Vec2` or `Vec3`, with the vector first.
+    Vector(VectorMethod),
     /// `Audio.volume()`.
     Volume,
     /// `Audio.set_volume(volume)`.
@@ -464,6 +466,38 @@ pub(crate) enum EngineMethod {
     /// `Audio.group_volume(group)` and `Audio.set_group_volume(group, volume)`.
     GroupVolume,
     SetGroupVolume,
+}
+
+/// A method of `Vec2` or `Vec3` that the runtime's fields of vectors run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VectorMethod {
+    Length,
+    LengthSquared,
+    Normalized,
+    Dot,
+    DistanceTo,
+    Lerp,
+    Angle,
+    Rotated,
+    Cross,
+}
+
+impl VectorMethod {
+    /// The method of vectors called `name`.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "length" => Self::Length,
+            "length_squared" => Self::LengthSquared,
+            "normalized" => Self::Normalized,
+            "dot" => Self::Dot,
+            "distance_to" => Self::DistanceTo,
+            "lerp" => Self::Lerp,
+            "angle" => Self::Angle,
+            "rotated" => Self::Rotated,
+            "cross" => Self::Cross,
+            _ => return None,
+        })
+    }
 }
 
 /// The shape a static method of `Body` makes a body of.

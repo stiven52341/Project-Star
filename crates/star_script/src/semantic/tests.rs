@@ -1786,6 +1786,29 @@ fn vectors_add_subtract_and_scale() {
 }
 
 #[test]
+fn vectors_have_methods_and_constants() {
+    assert_valid_body(
+        "const a = Vec2.UP\nconst b: float = a.length() + a.length_squared() + a.dot(Vec2.ONE) + a.distance_to(Vec2.ZERO) + a.angle()\nconst c: Vec2 = a.normalized().lerp(Vec2.RIGHT, speed).rotated(1.5)\nconst d: Vec3 = Vec3.FORWARD.cross(Vec3.UP).lerp(Vec3.BACK, 0.5)\nconst total: float = d.length() + d.dot(Vec3.LEFT) + a.ZERO.x",
+    );
+    let unknown = |owner: &str, name: &str| Kind::UnknownMember {
+        owner: owner.into(),
+        name: name.into(),
+    };
+    assert_eq!(
+        body_errors("const a = Vec2.FORWARD"),
+        [unknown("Vec2", "FORWARD")]
+    );
+    assert_eq!(
+        body_errors("const a = Vec2.UP.cross(Vec2.UP)"),
+        [unknown("Vec2", "cross")]
+    );
+    assert_eq!(
+        body_errors("const a = Vec3.UP.angle()"),
+        [unknown("Vec3", "angle")]
+    );
+}
+
+#[test]
 fn vectors_only_combine_with_their_kind_and_numbers() {
     let invalid = |left: &str, operator: &'static str, right: &str| Kind::InvalidOperands {
         operator,

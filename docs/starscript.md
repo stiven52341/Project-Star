@@ -555,8 +555,8 @@ The engine provides them; their names cannot be used for other classes.
 | `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2) |
 | `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `fov: float` (about 1.047 radians: 60°), `main: bool` (`false`) |
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
-| `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string` |
-| `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string` |
+| `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec2`, `dot(other: Vec2) -> float`, `distance_to(other: Vec2) -> float`, `lerp(to: Vec2, weight: float) -> Vec2`, `angle() -> float`, `rotated(angle: float) -> Vec2`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` |
+| `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec3`, `dot(other: Vec3) -> float`, `distance_to(other: Vec3) -> float`, `lerp(to: Vec3, weight: float) -> Vec3`, `cross(other: Vec3) -> Vec3`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `FORWARD`, `BACK` |
 | `Scene` | `static load(path: string) -> Node?`, `static find_by_name(name: string) -> Node?`, `static find_by_tag(tag: string) -> [Node]` |
 | `Sound` | no `init`: `static load(path: string) -> Sound?`; fields `volume: float` (1.0), `looping: bool` (`false`), `group: string` (`""`: the group of sounds it plays in); `play()`, `stop()`, `is_playing() -> bool` |
 | `Audio` | `static volume() -> float`, `static set_volume(volume: float)`; `static group_volume(group: string) -> float`, `static set_group_volume(group: string, volume: float)`: the volume of a group of sounds (music, effects…), which scales the sounds and players of that `group`; groups start as `[audio.groups]` of `project.toml` says, at 1.0 otherwise (decision 87) |
@@ -950,6 +950,19 @@ class Space extends Game {
   const target = start.copy()
   target.x += 3.0       // start is still (1.0, 2.0)
   ```
+- Methods of vectors never change them: `normalized()`, `lerp(to,
+  weight)`, `rotated(angle)` and `cross(other)` give a new vector.
+  `normalized()` of a vector of length 0 is a vector of length 0, not an
+  error. `lerp` goes `weight` of the way to `to` (0 is the vector, 1 is
+  `to`) and does not stop at them: 2 goes as far again. `angle()` is the
+  angle from the positive x axis, in radians counterclockwise from -π to
+  π, as a node's `rotation`; `rotated(angle)` turns counterclockwise.
+  `cross` is right-handed: `Vec3.RIGHT.cross(Vec3.UP)` is `Vec3.BACK`.
+- The constants of vectors are directions as the engine places things:
+  `UP` is `+y`, `RIGHT` is `+x`, and `Vec3.FORWARD` is `-z`, where a 3D
+  node with no rotation looks (`BACK` is `+z`). Each read gives a **new**
+  vector: after `const up = Vec2.UP` and `up.y = 5.0`, `Vec2.UP` is still
+  `(0.0, 1.0)`.
 - Fields of the engine classes are not redeclared by subclasses, and their
   own fields with a default value are assigned after `super.init(…)`.
 - A program in which no class extends `Game` (and none has `static func

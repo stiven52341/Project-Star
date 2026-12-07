@@ -1736,11 +1736,14 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           - [x] E3b. Nodes: out of the tree, with copies of their
                 children, and of their body (conformance program
                 `node_copies`).
-      - [ ] V1c. Methods: `length()`, `length_squared()`, `normalized()`,
-            `dot(v)`, `distance_to(v)`, `lerp(to, t)`; `angle()` and
-            `rotated(angle)` of `Vec2`; `cross(v)` of `Vec3`. Constants
-            `Vec2.ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` and those of
-            `Vec3` (`FORWARD`, `BACK`…), a new vector each time.
+      - [x] V1c. Methods: `length()`, `length_squared()`, `normalized()`
+            (length 0 stays 0), `dot(v)`, `distance_to(v)`,
+            `lerp(to, weight)` (not clamped); `angle()` and
+            `rotated(angle)` of `Vec2` (radians, counterclockwise);
+            `cross(v)` of `Vec3`. Constants `Vec2.ZERO`, `ONE`, `UP`,
+            `DOWN`, `LEFT`, `RIGHT` and those of `Vec3` with `FORWARD`
+            (`-z`) and `BACK`, a new vector each time; conformance program
+            `vector_methods`.
       - [ ] V2. Engine properties: `position` and `scale` of `Node` and
             `Node3D`, `global_position()`, `velocity` of `Body`,
             `Input.vector(left, right, up, down)`.

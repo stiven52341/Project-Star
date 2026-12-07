@@ -41,7 +41,7 @@ pub use natives::{
     EQUALS_METHOD, GAME_CLASS, INPUT_CLASS, LIGHT_2D_CLASS, LIGHT_CLASS, MESH_CLASS, MODEL_CLASS,
     NODE_3D_CLASS, NODE_CLASS, PRINT_METHOD, SCENE_CLASS, SOUND_CLASS, SOUND_PLAYER_CLASS,
     SPRITE_CLASS, TO_STRING_METHOD, TWEEN_OPTIONS_CLASS, VEC2_CLASS, VEC3_CLASS, basic_type,
-    builtin_method, builtin_methods, is_debug_print, is_printable,
+    builtin_method, builtin_methods, is_debug_print, is_printable, vector_constant,
 };
 pub use object_methods::copied_class;
 pub use scene_classes::SceneClassError;

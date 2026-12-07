@@ -2,8 +2,8 @@
 //! methods of basic types and lists.
 
 use super::{
-    ClassId, ClassInfo, ClassOrigin, ClassTable, ConstructorInfo, Execution, FieldInfo,
-    InspectorHints, MethodInfo, ParameterInfo, Type,
+    ClassId, ClassInfo, ClassOrigin, ClassTable, ConstantInfo, ConstructorInfo, Execution,
+    FieldInfo, InspectorHints, MethodInfo, ParameterInfo, Type,
 };
 use crate::Span;
 
@@ -80,6 +80,45 @@ pub const VEC2_CLASS: &str = "Vec2";
 
 /// Name of the engine class of vectors of three `float` components.
 pub const VEC3_CLASS: &str = "Vec3";
+
+/// The constants of `Vec2` and their components: reading one gives a new
+/// vector each time, so changing it changes no other. Up is `+y`.
+const VEC2_CONSTANTS: [(&str, &[f32]); 6] = [
+    ("ZERO", &[0.0, 0.0]),
+    ("ONE", &[1.0, 1.0]),
+    ("UP", &[0.0, 1.0]),
+    ("DOWN", &[0.0, -1.0]),
+    ("LEFT", &[-1.0, 0.0]),
+    ("RIGHT", &[1.0, 0.0]),
+];
+
+/// The constants of `Vec3` and their components, as those of `Vec2`.
+/// Forward is `-z`, where a 3D node with no rotation looks.
+const VEC3_CONSTANTS: [(&str, &[f32]); 8] = [
+    ("ZERO", &[0.0, 0.0, 0.0]),
+    ("ONE", &[1.0, 1.0, 1.0]),
+    ("UP", &[0.0, 1.0, 0.0]),
+    ("DOWN", &[0.0, -1.0, 0.0]),
+    ("LEFT", &[-1.0, 0.0, 0.0]),
+    ("RIGHT", &[1.0, 0.0, 0.0]),
+    ("FORWARD", &[0.0, 0.0, -1.0]),
+    ("BACK", &[0.0, 0.0, 1.0]),
+];
+
+/// The components of the constant `name` of the engine class `class`
+/// (`Vec2.UP`), if it is one of a vector class.
+#[must_use]
+pub fn vector_constant(class: &str, name: &str) -> Option<&'static [f32]> {
+    let constants: &[(&str, &[f32])] = match class {
+        VEC2_CLASS => &VEC2_CONSTANTS,
+        VEC3_CLASS => &VEC3_CONSTANTS,
+        _ => return None,
+    };
+    constants
+        .iter()
+        .find(|(constant, _)| *constant == name)
+        .map(|(_, components)| *components)
+}
 
 /// The method every class has that `==` runs (decision 92).
 pub const EQUALS_METHOD: &str = "equals";
@@ -252,8 +291,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
 
     add_sound_class(classes);
     add_audio_class(classes);
-    add_vector_class(classes, VEC2_CLASS, &["x", "y"]);
-    add_vector_class(classes, VEC3_CLASS, &["x", "y", "z"]);
+    add_vector_classes(classes);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -359,10 +397,36 @@ fn add_color_class(classes: &mut ClassTable) -> ClassId {
     classes.add(color)
 }
 
-/// `Vec2` or `Vec3`: `float` components called `components`. They are
-/// objects, shared like the others; `copy()` makes an independent one
-/// (decision 91).
-fn add_vector_class(classes: &mut ClassTable, name: &str, components: &[&str]) {
+/// `Vec2` and `Vec3`, with the methods only one of them has.
+fn add_vector_classes(classes: &mut ClassTable) {
+    let vec2 = add_vector_class(classes, VEC2_CLASS, &["x", "y"], &VEC2_CONSTANTS);
+    classes.class_mut(vec2).methods.extend([
+        native_method("angle", &[], Type::Float, false),
+        native_method(
+            "rotated",
+            &[("angle", Type::Float)],
+            Type::Class(vec2),
+            false,
+        ),
+    ]);
+    let vec3 = add_vector_class(classes, VEC3_CLASS, &["x", "y", "z"], &VEC3_CONSTANTS);
+    classes.class_mut(vec3).methods.push(native_method(
+        "cross",
+        &[("other", Type::Class(vec3))],
+        Type::Class(vec3),
+        false,
+    ));
+}
+
+/// `Vec2` or `Vec3`: `float` components called `components`, and its
+/// `constants`. They are objects, shared like the others; `copy()` makes
+/// an independent one (decision 91). Its methods common to both kinds.
+fn add_vector_class(
+    classes: &mut ClassTable,
+    name: &str,
+    components: &[&str],
+    constants: &[(&str, &[f32])],
+) -> ClassId {
     let mut vector = ClassInfo::new(name.to_owned(), ClassOrigin::Native);
     let parameters: Vec<(&str, Type)> = components
         .iter()
@@ -374,11 +438,34 @@ fn add_vector_class(classes: &mut ClassTable, name: &str, components: &[&str]) {
         .collect();
     vector.constructor = Some(native_constructor(&parameters));
     let id = classes.add(vector);
+    let vector = Type::Class(id);
     let methods = [
-        native_method(COPY_METHOD, &[], Type::Class(id), false),
+        native_method(COPY_METHOD, &[], vector.clone(), false),
         native_method(TO_STRING_METHOD, &[], Type::String, false),
+        native_method("length", &[], Type::Float, false),
+        native_method("length_squared", &[], Type::Float, false),
+        native_method("normalized", &[], vector.clone(), false),
+        native_method("dot", &[("other", vector.clone())], Type::Float, false),
+        native_method(
+            "distance_to",
+            &[("other", vector.clone())],
+            Type::Float,
+            false,
+        ),
+        native_method(
+            "lerp",
+            &[("to", vector.clone()), ("weight", Type::Float)],
+            vector.clone(),
+            false,
+        ),
     ];
-    classes.class_mut(id).methods.extend(methods);
+    let class = classes.class_mut(id);
+    class.methods.extend(methods);
+    class.constants = constants
+        .iter()
+        .map(|(constant, _)| native_constant(constant, vector.clone()))
+        .collect();
+    id
 }
 
 /// `Node`: an object of the scene tree, placed relative to its parent. The
@@ -911,6 +998,17 @@ fn native_field(name: &str, ty: Type) -> FieldInfo {
         hints: InspectorHints::default(),
         has_initializer: true,
         span: Span::new(0, 0),
+    }
+}
+
+/// A public constant of an engine class, of type `ty`.
+fn native_constant(name: &str, ty: Type) -> ConstantInfo {
+    ConstantInfo {
+        name: name.to_owned(),
+        ty,
+        is_private: false,
+        span: Span::new(0, 0),
+        resolved: true,
     }
 }
 

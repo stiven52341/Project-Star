@@ -1,13 +1,18 @@
-//! Arithmetic with `Vec2` and `Vec3`, done by the runtime's fields of
-//! vectors as in the generated Rust: each operation gives a new vector.
+//! Arithmetic and methods of `Vec2` and `Vec3`, done by the runtime's
+//! fields of vectors as in the generated Rust: each operation gives a new
+//! vector.
 
 use std::rc::Rc;
 
 use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 
 use crate::error::RunError;
-use crate::tree::{Arithmetic, EngineClass};
+use crate::tree::{Arithmetic, EngineClass, VectorMethod};
 use crate::value::{Object, Value};
+
+/// Arguments that are not those of the vector method called: analysis
+/// accepts no other.
+const INVALID_ARGUMENTS: RunError = RunError::Internal("vector method with other arguments");
 
 /// Operands that are not a vector and what it combines with: analysis
 /// accepts no other.
@@ -117,4 +122,60 @@ fn scaled<F>(
         Arithmetic::Divide => Ok(divided(factor)),
         _ => Err(INVALID_OPERANDS),
     }
+}
+
+/// `vector.method(arguments)`.
+pub(super) fn method(
+    method: VectorMethod,
+    vector: &Value,
+    arguments: &[Value],
+) -> Result<Value, RunError> {
+    match vector {
+        Value::Vec2(vector) => vec2_method(method, &vector.engine, arguments),
+        Value::Vec3(vector) => vec3_method(method, &vector.engine, arguments),
+        _ => Err(INVALID_ARGUMENTS),
+    }
+}
+
+fn vec2_method(
+    method: VectorMethod,
+    vector: &Vec2Fields,
+    arguments: &[Value],
+) -> Result<Value, RunError> {
+    Ok(match (method, arguments) {
+        (VectorMethod::Length, []) => Value::Float(vector.length()),
+        (VectorMethod::LengthSquared, []) => Value::Float(vector.length_squared()),
+        (VectorMethod::Normalized, []) => vec2(vector.normalized()),
+        (VectorMethod::Dot, [Value::Vec2(other)]) => Value::Float(vector.dot(&other.engine)),
+        (VectorMethod::DistanceTo, [Value::Vec2(other)]) => {
+            Value::Float(vector.distance_to(&other.engine))
+        }
+        (VectorMethod::Lerp, [Value::Vec2(to), Value::Float(weight)]) => {
+            vec2(vector.lerp(&to.engine, *weight))
+        }
+        (VectorMethod::Angle, []) => Value::Float(vector.angle()),
+        (VectorMethod::Rotated, [Value::Float(angle)]) => vec2(vector.rotated(*angle)),
+        _ => return Err(INVALID_ARGUMENTS),
+    })
+}
+
+fn vec3_method(
+    method: VectorMethod,
+    vector: &Vec3Fields,
+    arguments: &[Value],
+) -> Result<Value, RunError> {
+    Ok(match (method, arguments) {
+        (VectorMethod::Length, []) => Value::Float(vector.length()),
+        (VectorMethod::LengthSquared, []) => Value::Float(vector.length_squared()),
+        (VectorMethod::Normalized, []) => vec3(vector.normalized()),
+        (VectorMethod::Dot, [Value::Vec3(other)]) => Value::Float(vector.dot(&other.engine)),
+        (VectorMethod::DistanceTo, [Value::Vec3(other)]) => {
+            Value::Float(vector.distance_to(&other.engine))
+        }
+        (VectorMethod::Lerp, [Value::Vec3(to), Value::Float(weight)]) => {
+            vec3(vector.lerp(&to.engine, *weight))
+        }
+        (VectorMethod::Cross, [Value::Vec3(other)]) => vec3(vector.cross(&other.engine)),
+        _ => return Err(INVALID_ARGUMENTS),
+    })
 }
