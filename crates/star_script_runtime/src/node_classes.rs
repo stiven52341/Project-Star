@@ -189,6 +189,11 @@ pub struct LightFields<H: Host> {
     pub angle: Field<f32>,
     /// `blend`: how soft the cone's edge is.
     pub blend: Field<f32>,
+    /// `shadows`: whether a `Light` casts shadows (a `Light2D` has none).
+    pub shadows: Field<bool>,
+    /// `shadow_resolution`: how many texels wide a `Light`'s shadow map
+    /// is.
+    pub shadow_resolution: Field<i32>,
 }
 
 /// How far a new `Light2D` reaches, in world units.
@@ -197,6 +202,9 @@ const LIGHT_2D_RANGE: f32 = 3.0;
 const LIGHT_3D_RANGE: f32 = 10.0;
 /// How soft the edge of a new spot's cone is.
 const SPOT_BLEND: f32 = 0.2;
+/// How many texels wide a new light's shadow map is: the engine's default
+/// shadow resolution.
+const SHADOW_RESOLUTION: i32 = 1024;
 
 impl<H: Host> LightFields<H> {
     /// A white `Light2D` of the kind `kind`.
@@ -220,6 +228,8 @@ impl<H: Host> LightFields<H> {
             range: Field::new(self.range.get()),
             angle: Field::new(self.angle.get()),
             blend: Field::new(self.blend.get()),
+            shadows: Field::new(self.shadows.get()),
+            shadow_resolution: Field::new(self.shadow_resolution.get()),
             color: Field::new(copied_color::<H>(&self.color.get())),
         }
     }
@@ -232,6 +242,8 @@ impl<H: Host> LightFields<H> {
             range: Field::new(range),
             angle: Field::new(FRAC_PI_6),
             blend: Field::new(SPOT_BLEND),
+            shadows: Field::new(false),
+            shadow_resolution: Field::new(SHADOW_RESOLUTION),
         }
     }
 }

@@ -790,7 +790,9 @@ fn replace<T: 'static>(world: &mut World, entity: Entity, value: T) -> EngineRes
 mod tests {
     use star_math::Quat;
     use star_physics::{BodyKind, BodySettings, Physics2d, Physics3d, Shape2d, Shape3d};
-    use star_render::{DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, Projection, Sprite};
+    use star_render::{
+        DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, Projection, ShadowResolution, Sprite,
+    };
     use star_scene::{TransformPropagation, step_node_physics, step_node_physics_3d};
 
     use super::*;
@@ -1177,6 +1179,8 @@ mod tests {
             range: 6.0,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
+            shadows: true,
+            shadow_resolution: 512,
         });
 
         frame(&mut mirror, &mut world, &[crate_node, lamp]);
@@ -1197,7 +1201,14 @@ mod tests {
         assert_eq!(file.texture.unwrap().as_str(), "crate.png");
         assert_eq!(file.filter, TextureFilter::Pixelated);
         let light = *world.get::<LightNode>(mirror.entity(2).unwrap()).unwrap();
-        assert!(matches!(light, LightNode::Point { range: 6.0, .. }));
+        assert!(matches!(
+            light,
+            LightNode::Point {
+                range: 6.0,
+                shadow: Some(ShadowResolution::Low),
+                ..
+            }
+        ));
 
         crate_node.mesh = Some(crate_mesh("teapot"));
         lamp.light = None;

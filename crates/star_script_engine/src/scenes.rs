@@ -180,6 +180,8 @@ fn scene_light(light: &ScriptLight<'_>) -> SceneLight {
         range: light.range,
         angle: light.angle,
         blend: light.blend,
+        shadows: light.shadows,
+        shadow_resolution: light.shadow_resolution,
     }
 }
 
@@ -229,6 +231,15 @@ radius = 0.25
 
 [node.fields]
 speed = 3.5
+
+[[node]]
+name = "Sun"
+parent = 0
+
+[node.light]
+kind = "directional"
+shadows = true
+shadow_resolution = 2048
 "#;
 
     /// An asset folder of its own with `scenes/test.scene`.
@@ -244,7 +255,7 @@ speed = 3.5
     fn scenes_are_read_with_their_nodes() {
         let nodes = read_scene(&folder_with_scene("read"), "scenes/test.scene").expect("read");
 
-        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes.len(), 3);
         let ball = &nodes[1];
         assert_eq!(ball.name, "Ball");
         assert_eq!(ball.class.as_deref(), Some("Ball"));
@@ -263,6 +274,8 @@ speed = 3.5
             ("dynamic", "circle")
         );
         assert_eq!(ball.fields.len(), 1);
+        let sun = nodes[2].light.as_ref().expect("light");
+        assert_eq!((sun.shadows, sun.shadow_resolution), (true, 2048));
     }
 
     #[test]

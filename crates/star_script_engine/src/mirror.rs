@@ -281,6 +281,8 @@ fn with_light<H: Host>(
                     range: look.range.get(),
                     angle: look.angle.get(),
                     blend: look.blend.get(),
+                    shadows: look.shadows.get(),
+                    shadow_resolution: look.shadow_resolution.get(),
                 }));
             }
         });

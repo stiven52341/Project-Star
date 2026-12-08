@@ -552,7 +552,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Mesh` (extends `Node3D`) | `init(name: string, shape: string)`; fields `shape: string`, `width`, `height`, `depth` (1.0), `radius` (0.5), `color: Color` (white), `metallic` (0.0), `roughness: float` (0.5), `texture: string` (`""`: none), `pixelated: bool` (`false`) |
 | `Model` (extends `Node3D`) | `init(name: string, file: string)`; field `file: string`: the `.glb` or `.gltf` of the assets it shows, every mesh and material of it, placed and turned as the node (decision 83). A file that cannot be read is a warning, once, and the node shows nothing. A scene's model is a `[node.model]` (`file = "chars/knight.glb"`) |
 | `SoundPlayer` (extends `Node`) | `init(name: string, sound: string)`; fields `sound: string`: the sound file it plays, `volume: float` (1.0), `looping: bool` (`false`), `play_on_start: bool` (`true`), `group: string` (`""`), `spatial: bool` (`false`): whether it is heard from where it is, quieter with its distance to the camera (as loud as it plays within `near: float` (1.0), silent beyond `far: float` (20.0), fading between them) and panned to the side it is on; `play()`: plays its sound from the beginning (stopping the one it played), `stop()`, `is_playing() -> bool`. A player that plays on start plays the frame it starts, before its `start()`; removing it from the tree stops its sound (decision 87) |
-| `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2) |
+| `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2), `shadows: bool` (false), `shadow_resolution: int` (1024) |
 | `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `fov: float` (about 1.047 radians: 60°), `main: bool` (`false`) |
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
 | `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec2`, `dot(other: Vec2) -> float`, `distance_to(other: Vec2) -> float`, `lerp(to: Vec2, weight: float) -> Vec2`, `angle() -> float`, `rotated(angle: float) -> Vec2`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` |
@@ -1199,6 +1199,14 @@ class World3D extends Game {
   how much of the cone, from its edge inwards, fades into the dark, from 0
   (a sharp edge) to 1. `intensity` 1 lights a white
   matte surface facing it fully. At most 16 lights shine in a frame.
+  With `shadows` a light casts shadows of the meshes in its way: the first
+  directional light that casts them, the first 4 spots and the first 2
+  point lights (later ones light without shadows). `shadow_resolution` is
+  how many texels wide its shadow map is: 512, 1024, 2048 or 4096 (others
+  are not shown, while `shadows` is on, and the reason is written once);
+  sharper costs more. It may be chosen before `shadows` is turned on.
+  Scenes keep both (`shadows = true` and `shadow_resolution` in
+  `[node.light]`).
   `ambient` lights everything a little, from no direction.
 - With a `camera_3d` the game is drawn in perspective from where that
   camera is in the world (so it follows its parents), looking along its

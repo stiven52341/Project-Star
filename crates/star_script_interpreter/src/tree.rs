@@ -376,6 +376,9 @@ pub(crate) enum EngineField {
     Range,
     Angle,
     Blend,
+    /// `shadows` and `shadow_resolution` of `Light`.
+    Shadows,
+    ShadowResolution,
     /// The fields of `Body` beyond `kind`, `width` and `height`.
     Shape,
     Radius,

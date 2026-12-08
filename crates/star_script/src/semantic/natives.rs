@@ -973,6 +973,8 @@ fn add_light_class(classes: &mut ClassTable, node_3d: ClassId, color: ClassId) -
         native_field("range", Type::Float),
         native_field("angle", Type::Float),
         native_field("blend", Type::Float),
+        native_field("shadows", Type::Bool),
+        native_field("shadow_resolution", Type::Int),
     ];
     light.constructor = Some(native_constructor(&[
         ("name", Type::String),

@@ -9,7 +9,7 @@ use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec2, Vec3};
 use star_render::{
     Color, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND,
-    MAX_SPOT_ANGLE, MeshShape, TextureFilter,
+    MAX_SPOT_ANGLE, MeshShape, ShadowResolution, TextureFilter,
 };
 use star_scene::{Light2dNode, LightNode, MeshOutline};
 
@@ -136,12 +136,19 @@ pub struct ScriptLight<'a> {
     pub angle: f32,
     /// How much of a spot's cone fades, from 0 to 1.
     pub blend: f32,
+    /// Whether a 3D light casts shadows.
+    pub shadows: bool,
+    /// How many texels wide its shadow map is: 512, 1024, 2048 or 4096.
+    pub shadow_resolution: i32,
 }
 
 impl ScriptLight<'static> {
     /// The script light that a scene's `light` describes.
     #[must_use]
-    pub const fn from_light(light: &LightNode) -> Self {
+    pub fn from_light(light: &LightNode) -> Self {
+        let shadow = light.shadow();
+        let (shadows, shadow_resolution) =
+            (shadow.is_some(), texels_of(shadow.unwrap_or_default()));
         match *light {
             LightNode::Directional {
                 color, intensity, ..
@@ -152,6 +159,8 @@ impl ScriptLight<'static> {
                 range: DEFAULT_RANGE,
                 angle: DEFAULT_SPOT_ANGLE,
                 blend: DEFAULT_SPOT_BLEND,
+                shadows,
+                shadow_resolution,
             },
             LightNode::Point {
                 color,
@@ -165,6 +174,8 @@ impl ScriptLight<'static> {
                 range,
                 angle: DEFAULT_SPOT_ANGLE,
                 blend: DEFAULT_SPOT_BLEND,
+                shadows,
+                shadow_resolution,
             },
             LightNode::Spot {
                 color,
@@ -180,6 +191,8 @@ impl ScriptLight<'static> {
                 range,
                 angle,
                 blend,
+                shadows,
+                shadow_resolution,
             },
         }
     }
@@ -194,17 +207,18 @@ impl ScriptLight<'_> {
     /// spot's angle is not more than 0 and less than a right angle. A
     /// spot's blend is kept from 0 to 1.
     pub fn to_light(&self) -> EngineResult<LightNode> {
+        let shadow = self.shadow()?;
         match self.kind {
             DIRECTIONAL => Ok(LightNode::Directional {
                 color: self.color,
                 intensity: self.intensity,
-                shadow: None,
+                shadow,
             }),
             POINT => Ok(LightNode::Point {
                 color: self.color,
                 intensity: self.intensity,
                 range: self.range,
-                shadow: None,
+                shadow,
             }),
             SPOT if self.angle > 0.0 && self.angle < MAX_SPOT_ANGLE => Ok(LightNode::Spot {
                 color: self.color,
@@ -212,7 +226,7 @@ impl ScriptLight<'_> {
                 range: self.range,
                 angle: self.angle,
                 blend: self.blend.clamp(0.0, 1.0),
-                shadow: None,
+                shadow,
             }),
             SPOT => Err(EngineError::Rendering(format!(
                 "a spot's angle is more than 0 and less than {MAX_SPOT_ANGLE} radians, not {}",
@@ -223,12 +237,30 @@ impl ScriptLight<'_> {
             ))),
         }
     }
+
+    /// The shadow the light casts: none without `shadows`, whatever its
+    /// resolution says, so a script may choose it before turning them on.
+    fn shadow(&self) -> EngineResult<Option<ShadowResolution>> {
+        if !self.shadows {
+            return Ok(None);
+        }
+        u32::try_from(self.shadow_resolution)
+            .ok()
+            .and_then(ShadowResolution::from_texels)
+            .map(Some)
+            .ok_or_else(|| {
+                EngineError::Rendering(format!(
+                    "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {}",
+                    self.shadow_resolution
+                ))
+            })
+    }
 }
 
 impl ScriptLight<'static> {
     /// The script light that a scene's `light_2d` describes.
     #[must_use]
-    pub const fn from_light_2d(light: &Light2dNode) -> Self {
+    pub fn from_light_2d(light: &Light2dNode) -> Self {
         match *light {
             Light2dNode::Point {
                 color,
@@ -241,6 +273,8 @@ impl ScriptLight<'static> {
                 range,
                 angle: DEFAULT_SPOT_ANGLE,
                 blend: DEFAULT_SPOT_BLEND,
+                shadows: false,
+                shadow_resolution: texels_of(ShadowResolution::Medium),
             },
             Light2dNode::Spot {
                 color,
@@ -255,6 +289,8 @@ impl ScriptLight<'static> {
                 range,
                 angle,
                 blend,
+                shadows: false,
+                shadow_resolution: texels_of(ShadowResolution::Medium),
             },
         }
     }
@@ -299,6 +335,12 @@ impl ScriptLight<'_> {
             ))),
         }
     }
+}
+
+/// How StarScript writes `resolution`: its texels, as an `int`.
+fn texels_of(resolution: ShadowResolution) -> i32 {
+    // At most 4096: always an `i32`.
+    i32::try_from(resolution.texels()).unwrap_or(i32::MAX)
 }
 
 /// A StarScript `Camera3D`, as the generated game describes it.
@@ -399,7 +441,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 2.0,
             range: 3.0,
-            shadow: None,
+            shadow: Some(ShadowResolution::Ultra),
         };
         assert_eq!(ScriptLight::from_light(&lamp).to_light().unwrap(), lamp);
     }
@@ -413,6 +455,8 @@ mod tests {
             range: 5.0,
             angle: 0.5,
             blend: 3.0,
+            shadows: false,
+            shadow_resolution: 0,
         };
 
         assert!(matches!(
@@ -449,6 +493,43 @@ mod tests {
             }
         ));
         assert!(ScriptLight { angle: 2.0, ..spot }.to_light().is_err());
+    }
+
+    #[test]
+    fn lights_cast_the_shadows_their_scripts_ask_for() {
+        let sun = ScriptLight {
+            kind: DIRECTIONAL,
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: DEFAULT_RANGE,
+            angle: DEFAULT_SPOT_ANGLE,
+            blend: DEFAULT_SPOT_BLEND,
+            shadows: true,
+            shadow_resolution: 2048,
+        };
+
+        let cast = sun.to_light().unwrap();
+
+        assert_eq!(cast.shadow(), Some(ShadowResolution::High));
+        assert_eq!(ScriptLight::from_light(&cast), sun);
+        let unlit = ScriptLight {
+            shadows: false,
+            shadow_resolution: 7,
+            ..sun
+        };
+        assert_eq!(
+            unlit.to_light().unwrap().shadow(),
+            None,
+            "chosen before turned on"
+        );
+        for broken in [1000, -1] {
+            let error = ScriptLight {
+                shadow_resolution: broken,
+                ..sun
+            }
+            .to_light();
+            assert!(matches!(error, Err(EngineError::Rendering(_))), "{broken}");
+        }
     }
 
     #[test]

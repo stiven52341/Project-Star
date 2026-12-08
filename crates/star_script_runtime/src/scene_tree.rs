@@ -294,6 +294,8 @@ fn show<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
         look.range.set(shone.range);
         look.angle.set(shone.angle);
         look.blend.set(shone.blend);
+        look.shadows.set(shone.shadows);
+        look.shadow_resolution.set(shone.shadow_resolution);
     };
     if let Some(shone) = &node.light {
         H::with_light(object, |look| shine(look, shone))

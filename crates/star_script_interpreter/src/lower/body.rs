@@ -492,6 +492,8 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Light2D" | "Light", "range") => EngineField::Range,
         ("Light2D" | "Light", "angle") => EngineField::Angle,
         ("Light2D" | "Light", "blend") => EngineField::Blend,
+        ("Light", "shadows") => EngineField::Shadows,
+        ("Light", "shadow_resolution") => EngineField::ShadowResolution,
         ("Camera2D", "view_height") => EngineField::ViewHeight,
         ("Camera2D" | "Camera3D", "main") => EngineField::Main,
         ("Camera3D", "fov") => EngineField::Fov,

@@ -338,6 +338,8 @@ fn light_slot(light: &LightFields<Interpreted>, field: EngineField) -> Option<Sl
         EngineField::Range => Slot::Float(&light.range),
         EngineField::Angle => Slot::Float(&light.angle),
         EngineField::Blend => Slot::Float(&light.blend),
+        EngineField::Shadows => Slot::Bool(&light.shadows),
+        EngineField::ShadowResolution => Slot::Int(&light.shadow_resolution),
         _ => return None,
     })
 }

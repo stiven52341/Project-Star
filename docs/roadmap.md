@@ -1820,10 +1820,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] S4a. Scenes and engine: `LightNode`'s `shadow`, written in
               `[node.light]` as `shadows = true` and an optional
               `shadow_resolution` in texels, shone by the renderer.
-        - [ ] S4b. StarScript: `Light.shadows` and
+        - [x] S4b. StarScript: `Light.shadows` and
               `Light.shadow_resolution` (an `int` of texels), compiled and
-              interpreted, with a conformance program; scenes loaded by
-              scripts keep them.
+              interpreted, with a conformance program (`light_shadows`);
+              scenes loaded by scripts keep them. A resolution other than
+              512, 1024, 2048 or 4096 hides the light while `shadows` is
+              on, like a spot's wrong angle.
         - [ ] S4c. The editor: inspector rows, and the scene view drawing
               shadows.
         - [ ] S4d. A project's highest shadow resolution in
