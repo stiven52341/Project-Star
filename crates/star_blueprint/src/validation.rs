@@ -256,6 +256,8 @@ impl<'check> GraphCheck<'check> {
                 }
                 NodeKind::Literal { .. }
                 | NodeKind::Operator { .. }
+                | NodeKind::MakeVec2
+                | NodeKind::MakeVec3
                 | NodeKind::Branch
                 | NodeKind::ForEach
                 | NodeKind::Return => {}

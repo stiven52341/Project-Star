@@ -34,6 +34,14 @@ pub const TARGET: &str = "target";
 pub const LEFT: &str = "left";
 /// The second operand of binary operators.
 pub const RIGHT: &str = "right";
+/// The `x` of the vector a [`NodeKind::MakeVec2`] or [`NodeKind::MakeVec3`]
+/// makes.
+pub const COMPONENT_X: &str = "x";
+/// The `y` of the vector a [`NodeKind::MakeVec2`] or [`NodeKind::MakeVec3`]
+/// makes.
+pub const COMPONENT_Y: &str = "y";
+/// The `z` of the vector a [`NodeKind::MakeVec3`] makes.
+pub const COMPONENT_Z: &str = "z";
 
 /// Whether a pin carries the order things happen in, or a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,6 +173,14 @@ impl Node {
                 vec![Pin::execution_input(), Pin::data_input(VALUE)]
             }
             NodeKind::Return => vec![Pin::execution_input()],
+            NodeKind::MakeVec2 | NodeKind::MakeVec3 => {
+                let components = self.kind.made_vector().map_or(&[][..], |(_, pins)| pins);
+                components
+                    .iter()
+                    .map(|name| Pin::data_input(name))
+                    .chain(std::iter::once(Pin::data_output(RESULT)))
+                    .collect()
+            }
         }
     }
 
@@ -185,9 +201,11 @@ impl Node {
             | NodeKind::ForEach
             | NodeKind::Return => true,
             NodeKind::Call(call) => !call.pure,
-            NodeKind::Literal { .. } | NodeKind::GetVariable { .. } | NodeKind::Operator { .. } => {
-                false
-            }
+            NodeKind::Literal { .. }
+            | NodeKind::GetVariable { .. }
+            | NodeKind::Operator { .. }
+            | NodeKind::MakeVec2
+            | NodeKind::MakeVec3 => false,
         }
     }
 }
@@ -264,6 +282,22 @@ mod tests {
         let pins = node(NodeKind::Call(call)).pins(&graph(&[], None));
 
         assert_eq!(names(&pins), [EXECUTION_INPUT, TARGET, EXECUTION_OUTPUT]);
+    }
+
+    #[test]
+    fn vectors_are_made_of_one_value_per_component() {
+        let flat = node(NodeKind::MakeVec2);
+        let solid = node(NodeKind::MakeVec3);
+
+        assert_eq!(
+            names(&flat.pins(&graph(&[], None))),
+            [COMPONENT_X, COMPONENT_Y, RESULT]
+        );
+        assert_eq!(
+            names(&solid.pins(&graph(&[], None))),
+            [COMPONENT_X, COMPONENT_Y, COMPONENT_Z, RESULT]
+        );
+        assert!(!solid.is_executed());
     }
 
     #[test]

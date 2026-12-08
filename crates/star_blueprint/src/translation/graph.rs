@@ -162,7 +162,9 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
             NodeKind::Entry
             | NodeKind::Literal { .. }
             | NodeKind::GetVariable { .. }
-            | NodeKind::Operator { .. } => None,
+            | NodeKind::Operator { .. }
+            | NodeKind::MakeVec2
+            | NodeKind::MakeVec3 => None,
         }
     }
 
@@ -294,6 +296,7 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
                     self.writer.write(")");
                 }
             }
+            NodeKind::MakeVec2 | NodeKind::MakeVec3 => self.make_vector(id, &node.kind),
             NodeKind::Call(call) if call.pure => self.call(id, call),
             NodeKind::Call(call) => {
                 if !self.is_named(id) {
@@ -313,6 +316,21 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
             | NodeKind::Return => {}
         }
         self.record_node(start, id);
+    }
+
+    /// `Vec2(x, y)`: the vector node `id`, of `kind`, makes of its inputs.
+    fn make_vector(&mut self, id: NodeId, kind: &NodeKind) {
+        let Some((class, components)) = kind.made_vector() else {
+            return;
+        };
+        self.writer.write(&format!("{class}("));
+        for (index, component) in components.iter().enumerate() {
+            if index > 0 {
+                self.writer.write(", ");
+            }
+            self.input(id, component, false);
+        }
+        self.writer.write(")");
     }
 
     /// Whether the value of node `id` has a name here: a call already run,

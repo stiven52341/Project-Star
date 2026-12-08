@@ -1782,9 +1782,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `[x, y, z]`, translated to `Vec2(x, y)`, so variables can be
               `export` vectors; the editor edits their components.
               Conformance program `blueprint_every_node`.
-        - [ ] V4b. A “Make Vec2” / “Make Vec3” node (inputs `x`, `y`,
+        - [x] V4b. A “Make Vec2” / “Make Vec3” node (inputs `x`, `y`,
               `z`, pure), added to `blueprint_every_node`; the constants
-              (`Vec2.UP`…) in the menu as filled-in `literal` nodes.
+              (`Vec2.UP`…) in the menu as filled-in `literal` nodes, both
+              in the `Vec2` and `Vec3` groups of the functions.
               Vectors are split with the `.x`/`.y` nodes already there.
         - [ ] V4c. “Transform” offers `position`, `scale`,
               `global_position()` and their 3D forms; `Body` offers

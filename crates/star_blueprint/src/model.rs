@@ -4,6 +4,7 @@
 //! freely, half-built graphs included, and [`validate`](crate::validate)
 //! says what is still wrong.
 
+use crate::pins::{COMPONENT_X, COMPONENT_Y, COMPONENT_Z};
 use serde::{Deserialize, Serialize};
 
 /// A class written as node graphs. It translates to one StarScript class.
@@ -184,7 +185,33 @@ pub enum NodeKind {
     ForEach,
     /// Ends the method, giving back a value if the method returns one.
     Return,
+    /// Makes a `Vec2` of the values given to its `x` and `y` pins.
+    MakeVec2,
+    /// Makes a `Vec3` of the values given to its `x`, `y` and `z` pins.
+    MakeVec3,
 }
+
+impl NodeKind {
+    /// The vector class a node of this kind makes, and the pins of its
+    /// components in order; `None` if it does not make vectors.
+    #[must_use]
+    pub const fn made_vector(&self) -> Option<(&'static str, &'static [&'static str])> {
+        match self {
+            Self::MakeVec2 => Some((VEC2_CLASS, &VEC2_COMPONENTS)),
+            Self::MakeVec3 => Some((VEC3_CLASS, &VEC3_COMPONENTS)),
+            _ => None,
+        }
+    }
+}
+
+/// StarScript's class of vectors of two components.
+const VEC2_CLASS: &str = "Vec2";
+/// StarScript's class of vectors of three components.
+const VEC3_CLASS: &str = "Vec3";
+/// The pins of the components of a `Vec2`, in order.
+const VEC2_COMPONENTS: [&str; 2] = [COMPONENT_X, COMPONENT_Y];
+/// The pins of the components of a `Vec3`, in order.
+const VEC3_COMPONENTS: [&str; 3] = [COMPONENT_X, COMPONENT_Y, COMPONENT_Z];
 
 /// A call of a method, as a [`NodeKind::Call`] node makes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

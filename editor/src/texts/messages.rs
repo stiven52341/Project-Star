@@ -87,6 +87,13 @@ impl Texts {
             NodeKind::Branch => self.node_branch.to_owned(),
             NodeKind::ForEach => self.node_for_each.to_owned(),
             NodeKind::Return => self.node_return.to_owned(),
+            NodeKind::MakeVec2 | NodeKind::MakeVec3 => {
+                let class = kind.made_vector().map_or("", |(class, _)| class);
+                match self.language {
+                    Language::English => format!("Make {class}"),
+                    Language::Spanish => format!("Crear {class}"),
+                }
+            }
         }
     }
 
@@ -102,6 +109,7 @@ impl Texts {
             NodeKind::Branch => self.node_branch,
             NodeKind::ForEach => self.node_for_each,
             NodeKind::Return => self.node_return,
+            NodeKind::MakeVec2 | NodeKind::MakeVec3 => self.pick("Make vector", "Crear vector"),
         }
     }
 
@@ -463,6 +471,8 @@ mod tests {
         assert_eq!(ENGLISH.node_title(&other), ".x");
 
         assert_eq!(ENGLISH.node_title(&literal), "\"jump\"");
+        assert_eq!(ENGLISH.node_title(&NodeKind::MakeVec3), "Make Vec3");
+        assert_eq!(SPANISH.node_title(&NodeKind::MakeVec2), "Crear Vec2");
         assert_eq!(
             SPANISH.node_title(&NodeKind::Literal {
                 value: Literal::Vec2([1.0, -0.5])

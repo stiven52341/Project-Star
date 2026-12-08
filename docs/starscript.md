@@ -1404,6 +1404,7 @@ values.
 | `set_variable` (`variable`, `of_value`) | execution `in`, `target` (if `of_value`), `value` | execution `then` |
 | `call` (`target`, `method`, `arguments`, `returns_value`, `pure`) | execution `in` (not if pure), `target` (if it calls a method of a value), one per argument | execution `then` (not if pure), `result` (if it returns a value) |
 | `operator` (`add`, `subtract`, `multiply`, `divide`, `remainder`, `equal`, `not_equal`, `less`, `less_or_equal`, `greater`, `greater_or_equal`, `and`, `or`, `not`, `negate`) | `left` and `right`, or `value` for `not` and `negate` | `result` |
+| `make_vec2`, `make_vec3` (`Vec2(x, y)`, `Vec3(x, y, z)`) | `x`, `y` and, for `make_vec3`, `z` | `result` |
 | `branch` (an `if`) | execution `in`, `condition` | execution `true`, `false` |
 | `for_each` (a `for` loop) | execution `in`, `list` | execution `body`, `element`, execution `done` |
 | `return` | execution `in`, `value` (if the graph returns one) | — |
@@ -1416,7 +1417,7 @@ A call's `target` is `"self"` (a method of the blueprint), `"value"` (a
 method of the object given to its `target` pin) or `{ class = "Input" }` (a
 static method). A **pure** call (`Input.is_down`) only computes a value: it
 has no execution pins and runs where its value is used, like literals,
-variables and operators.
+variables, operators and the nodes that make vectors.
 
 **Rules** (`validate`):
 

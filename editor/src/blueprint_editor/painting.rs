@@ -249,7 +249,10 @@ const fn header_color(kind: &NodeKind) -> Color32 {
         NodeKind::Branch | NodeKind::ForEach | NodeKind::Return => FLOW_COLOR,
         NodeKind::GetVariable { .. } | NodeKind::SetVariable { .. } => VARIABLE_COLOR,
         NodeKind::Call(_) => CALL_COLOR,
-        NodeKind::Literal { .. } | NodeKind::Operator { .. } => VALUE_COLOR,
+        NodeKind::Literal { .. }
+        | NodeKind::Operator { .. }
+        | NodeKind::MakeVec2
+        | NodeKind::MakeVec3 => VALUE_COLOR,
     }
 }
 

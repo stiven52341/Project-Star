@@ -6,10 +6,10 @@
 
 use std::sync::OnceLock;
 
-use star_blueprint::{Call, CallTarget, NodeKind};
+use star_blueprint::{Call, CallTarget, Literal, NodeKind};
 use star_script::semantic::{
-    ClassId, ClassTable, FieldInfo, MethodInfo, NODE_3D_CLASS, NODE_CLASS, Type, builtin_methods,
-    native_classes,
+    ClassId, ClassTable, FieldInfo, MethodInfo, NODE_3D_CLASS, NODE_CLASS, Type, VEC2_CLASS,
+    VEC3_CLASS, builtin_methods, native_classes, vector_constant,
 };
 
 use crate::texts;
@@ -151,7 +151,7 @@ fn class_group(classes: &ClassTable, id: ClassId, is_one: bool) -> Group {
     let class = classes.class(id);
     let mut group = Group {
         name: class.name.clone(),
-        own: Vec::new(),
+        own: vector_entries(classes, id),
         of_other: Vec::new(),
     };
     for field in class.fields.iter().filter(|field| !field.is_private) {
@@ -180,6 +180,36 @@ fn class_group(classes: &ClassTable, id: ClassId, is_one: bool) -> Group {
         }
     }
     group
+}
+
+/// For a vector class, the node that makes one of its components and its
+/// constants, as filled-in literals; nothing for other classes.
+fn vector_entries(classes: &ClassTable, id: ClassId) -> Vec<ReadyMade> {
+    let class = classes.class(id);
+    let make = match class.name.as_str() {
+        VEC2_CLASS => NodeKind::MakeVec2,
+        VEC3_CLASS => NodeKind::MakeVec3,
+        _ => return Vec::new(),
+    };
+    let constants = class.constants.iter().filter_map(|constant| {
+        let components: Vec<f64> = vector_constant(&class.name, &constant.name)?
+            .iter()
+            .map(|&component| f64::from(component))
+            .collect();
+        let value = match &make {
+            NodeKind::MakeVec2 => Literal::Vec2(components.try_into().ok()?),
+            _ => Literal::Vec3(components.try_into().ok()?),
+        };
+        Some(ReadyMade {
+            label: format!("{}.{}", class.name, constant.name),
+            kind: NodeKind::Literal { value },
+        })
+    });
+    let make_entry = ReadyMade {
+        label: texts::current().node_title(&make),
+        kind: make.clone(),
+    };
+    std::iter::once(make_entry).chain(constants).collect()
 }
 
 /// The methods of a number, called on the value given to `target`.
@@ -380,6 +410,28 @@ mod tests {
 
         assert!(found.iter().all(|(group, _)| *group == "Body"));
         assert_eq!(found.len(), 2);
+    }
+
+    #[test]
+    fn vectors_are_made_or_taken_from_their_constants() {
+        let library = Library::new(None);
+        let flat = group(&library, VEC2_CLASS);
+        let solid = group(&library, VEC3_CLASS);
+
+        assert_eq!(flat.own[0].kind, NodeKind::MakeVec2);
+        assert_eq!(solid.own[0].kind, NodeKind::MakeVec3);
+        let up = flat
+            .own
+            .iter()
+            .find(|entry| entry.label == "Vec2.UP")
+            .expect("the constant UP");
+        assert_eq!(
+            up.kind,
+            NodeKind::Literal {
+                value: Literal::Vec2([0.0, 1.0])
+            }
+        );
+        assert!(labels(&solid.own).contains(&"Vec3.FORWARD"));
     }
 
     #[test]

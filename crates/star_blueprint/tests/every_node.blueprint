@@ -359,3 +359,83 @@ to = { node = 3, pin = "right" }
 [[graph.link]]
 from = { node = 3, pin = "result" }
 to = { node = 2, pin = "value" }
+
+[[graph]]
+name = "lift"
+parameters = [{ name = "height", type = "float" }]
+returns = "Vec3"
+
+[[graph.node]]
+id = 1
+kind = "entry"
+
+[[graph.node]]
+id = 2
+kind = "return"
+
+[[graph.node]]
+id = 3
+kind = "make_vec3"
+
+[[graph.node]]
+id = 4
+kind = "literal"
+value = 0.0
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 4, pin = "value" }
+to = { node = 3, pin = "x" }
+
+[[graph.link]]
+from = { node = 1, pin = "height" }
+to = { node = 3, pin = "y" }
+
+[[graph.link]]
+from = { node = 1, pin = "height" }
+to = { node = 3, pin = "z" }
+
+[[graph.link]]
+from = { node = 3, pin = "result" }
+to = { node = 2, pin = "value" }
+
+[[graph]]
+name = "flat"
+parameters = [{ name = "across", type = "float" }]
+returns = "Vec2"
+
+[[graph.node]]
+id = 1
+kind = "entry"
+
+[[graph.node]]
+id = 2
+kind = "return"
+
+[[graph.node]]
+id = 3
+kind = "make_vec2"
+
+[[graph.node]]
+id = 4
+kind = "literal"
+value = 0.0
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 1, pin = "across" }
+to = { node = 3, pin = "x" }
+
+[[graph.link]]
+from = { node = 4, pin = "value" }
+to = { node = 3, pin = "y" }
+
+[[graph.link]]
+from = { node = 3, pin = "result" }
+to = { node = 2, pin = "value" }
