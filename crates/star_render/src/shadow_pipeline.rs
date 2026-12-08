@@ -3,8 +3,13 @@
 
 use std::num::NonZeroU64;
 
+use star_math::Mat4;
+
+use crate::MAX_SPOT_SHADOWS;
+use crate::bytes::extend_with_f32s;
 use crate::depth::DEPTH_FORMAT;
-use crate::light::LIGHTS_SIZE;
+use crate::mesh_pipeline::slot_stride;
+use crate::shadow::FrameShadows;
 
 /// Pushes what casts a shadow a little away from the light, in steps of
 /// the map's depth precision, so a lit surface does not shade itself
@@ -14,13 +19,34 @@ const CONSTANT_BIAS: i32 = 2;
 /// one texel of the map spans more depth.
 const SLOPE_BIAS: f32 = 2.0;
 
-/// The pipelines that draw shadow casters, plain and skinned.
+/// Where `surface.wgsl` reads the view from the light, in the lights'
+/// group (which the shadow pipelines bind without the maps: a map cannot
+/// be read while it is drawn into).
+const CASTER_VIEW_BINDING: u32 = 4;
+/// Size of one `mat4x4<f32>`.
+const VIEW_SIZE: u32 = 64;
+/// The slot of the sun's view; the spots' follow it, in the order of their
+/// layers.
+pub(crate) const SUN_VIEW: u32 = 0;
+// `MAX_SPOT_SHADOWS` is a handful.
+#[allow(clippy::cast_possible_truncation)]
+const VIEW_SLOTS: u32 = 1 + MAX_SPOT_SHADOWS as u32;
+
+/// The slot of the view of the spot whose shadow is in `layer`.
+pub(crate) const fn spot_view(layer: u32) -> u32 {
+    SUN_VIEW + 1 + layer
+}
+
+/// The pipelines that draw shadow casters, plain and skinned, and the
+/// views from the lights that cast a shadow.
 pub(crate) struct ShadowPipeline {
     plain: wgpu::RenderPipeline,
     skinned: wgpu::RenderPipeline,
-    /// The lights' uniforms alone, which hold the view from the light: the
-    /// map cannot be bound while it is drawn into.
-    lights_bind_group: wgpu::BindGroup,
+    views: wgpu::Buffer,
+    views_bind_group: wgpu::BindGroup,
+    view_stride: u32,
+    /// Reused every frame so uploading views does not allocate.
+    staging: Vec<u8>,
 }
 
 /// What the shadow pipelines share with the 3D draws.
@@ -29,32 +55,46 @@ pub(crate) struct ShadowParts<'a> {
     pub(crate) shader: &'a wgpu::ShaderModule,
     pub(crate) draw_layout: &'a wgpu::BindGroupLayout,
     pub(crate) joints_layout: &'a wgpu::BindGroupLayout,
-    pub(crate) lights_buffer: &'a wgpu::Buffer,
     /// The vertex buffers of plain and skinned meshes.
     pub(crate) vertices: [&'a [Option<wgpu::VertexBufferLayout<'a>>]; 2],
 }
 
 impl ShadowPipeline {
     pub(crate) fn new(device: &wgpu::Device, parts: &ShadowParts<'_>) -> Self {
-        let lights_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("shadow lights"),
+        let view_stride = slot_stride(
+            VIEW_SIZE,
+            device.limits().min_uniform_buffer_offset_alignment,
+        );
+        let view_size = NonZeroU64::new(u64::from(VIEW_SIZE));
+        let views_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("shadow views"),
             entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
+                binding: CASTER_VIEW_BINDING,
                 visibility: wgpu::ShaderStages::VERTEX,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: NonZeroU64::new(LIGHTS_SIZE as u64),
+                    has_dynamic_offset: true,
+                    min_binding_size: view_size,
                 },
                 count: None,
             }],
         });
-        let lights_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("shadow lights"),
-            layout: &lights_layout,
+        let views = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("shadow views"),
+            size: u64::from(view_stride) * u64::from(VIEW_SLOTS),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let views_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("shadow views"),
+            layout: &views_layout,
             entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: parts.lights_buffer.as_entire_binding(),
+                binding: CASTER_VIEW_BINDING,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &views,
+                    offset: 0,
+                    size: view_size,
+                }),
             }],
         });
         let skinned = create_pipeline(
@@ -62,7 +102,7 @@ impl ShadowPipeline {
             parts.shader,
             &[
                 Some(parts.draw_layout),
-                Some(&lights_layout),
+                Some(&views_layout),
                 None,
                 Some(parts.joints_layout),
             ],
@@ -71,21 +111,41 @@ impl ShadowPipeline {
         let plain = create_pipeline(
             device,
             parts.shader,
-            &[Some(parts.draw_layout), Some(&lights_layout)],
+            &[Some(parts.draw_layout), Some(&views_layout)],
             ("vs_shadow", parts.vertices[0]),
         );
         Self {
             plain,
             skinned,
-            lights_bind_group,
+            views,
+            views_bind_group,
+            view_stride,
+            staging: Vec::new(),
         }
     }
 
-    /// Sets the pipeline of a plain or `skinned` caster, with the view from
-    /// the light.
-    pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass<'_>, skinned: bool) {
+    /// Copies the views from the lights that cast `shadows` to the GPU,
+    /// each in its slot.
+    pub(crate) fn upload_views(&mut self, queue: &wgpu::Queue, shadows: &FrameShadows) {
+        let sun = shadows.sun.map(|sun| sun.view_projection);
+        let spots = shadows.spots().map(|spot| Some(spot.view_projection));
+        self.staging.clear();
+        for view in std::iter::once(sun).chain(spots) {
+            let matrix = view.unwrap_or(Mat4::IDENTITY);
+            extend_with_f32s(&mut self.staging, matrix.to_columns().as_flattened());
+            self.staging.resize(
+                self.staging.len() + (self.view_stride - VIEW_SIZE) as usize,
+                0,
+            );
+        }
+        queue.write_buffer(&self.views, 0, &self.staging);
+    }
+
+    /// Sets the pipeline of a plain or `skinned` caster, seen from the light
+    /// whose view is in slot `view`.
+    pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass<'_>, skinned: bool, view: u32) {
         pass.set_pipeline(if skinned { &self.skinned } else { &self.plain });
-        pass.set_bind_group(1, &self.lights_bind_group, &[]);
+        pass.set_bind_group(1, &self.views_bind_group, &[view * self.view_stride]);
     }
 }
 

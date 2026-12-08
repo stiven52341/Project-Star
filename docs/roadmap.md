@@ -1801,7 +1801,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `SUN_SHADOW_DISTANCE`, moving in whole texels, drawn with a
             depth bias and read with 3×3 filtering; skinned meshes cast
             too. The `scene_3d` example casts it.
-      - [ ] S2. Shadows of spot lights.
+      - [x] S2. Shadows of spot lights: `SpotLight::shadow`, up to
+            `MAX_SPOT_SHADOWS` (4) per frame (the first that ask), each in
+            a layer of one depth texture as sharp as the sharpest of them,
+            drawn with perspective over the cone up to the range; the sun
+            keeps its own map. One shadow pass per light, its view chosen
+            by a dynamic offset.
       - [ ] S3. Shadows of point lights (six faces each).
       - [ ] S4. The `Light` node's `shadows` and `shadow_resolution`, in
             scenes, in StarScript (compiled and interpreted, with a

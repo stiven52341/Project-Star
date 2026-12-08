@@ -1,7 +1,4 @@
-//! Shadows of 3D lights: which light casts one, and the view of the world
-//! it is drawn from.
-//!
-//! The sun's shadow is a shadow map: the depth of what the sun reaches,
+//! The sun's shadow: a shadow map, the depth of what the sun reaches,
 //! drawn from the sun into a square texture, and compared with the depth
 //! of every lit point. The map covers what the camera sees up to
 //! [`SUN_SHADOW_DISTANCE`]; cascades, which spend more texels near the
@@ -9,39 +6,8 @@
 
 use star_math::{Mat4, Vec3};
 
+use super::up_for;
 use crate::{Camera, Light, MAX_LIGHTS};
-
-/// How many texels wide a light's shadow map is: more gives sharper
-/// shadows, and costs more memory and drawing time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum ShadowResolution {
-    /// 512 texels: soft and cheap, for small screens and simple games.
-    Low,
-    /// 1024 texels.
-    #[default]
-    Medium,
-    /// 2048 texels.
-    High,
-    /// 4096 texels: the sharpest, for powerful GPUs. GPUs that cannot hold
-    /// a texture this big use the biggest they can.
-    Ultra,
-}
-
-impl ShadowResolution {
-    /// Every resolution, from the lowest.
-    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
-
-    /// How many texels wide (and high) its shadow map is.
-    #[must_use]
-    pub const fn texels(self) -> u32 {
-        match self {
-            Self::Low => 512,
-            Self::Medium => 1024,
-            Self::High => 2048,
-            Self::Ultra => 4096,
-        }
-    }
-}
 
 /// How far from the camera the sun's shadow reaches, in world units: the
 /// map is spread over what the camera sees up to here.
@@ -55,10 +21,6 @@ const CASTER_REACH: f32 = SUN_SHADOW_DISTANCE;
 /// rounding errors while the camera turns do not change it (which would
 /// make the edges of shadows shimmer).
 const SIZE_STEP: f32 = 1.0 / 16.0;
-
-/// Under this, the sun shines (almost) straight up or down, and the view
-/// from it turns around another axis.
-const PARALLEL: f32 = 1e-4;
 
 /// The sun that casts a shadow in a frame, and how it is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -121,12 +83,7 @@ fn fit_sun(direction: Vec3, seen: Mat4, texels: u32) -> Option<(Mat4, f32)> {
         .map(|&corner| (corner - center).length())
         .fold(0.0, f32::max);
     let radius = (farthest / SIZE_STEP).ceil() * SIZE_STEP;
-    let up = if direction.cross(Vec3::UP).length() < PARALLEL {
-        Vec3::new(0.0, 0.0, -1.0)
-    } else {
-        Vec3::UP
-    };
-    let view = Mat4::look_at(Vec3::ZERO, direction, up)?;
+    let view = Mat4::look_at(Vec3::ZERO, direction, up_for(direction))?;
     // Texel counts are far below where `f32` skips whole numbers.
     #[allow(clippy::cast_precision_loss)]
     let texel_size = 2.0 * radius / texels as f32;
@@ -175,7 +132,7 @@ fn view_corners(seen: Mat4) -> Option<[Vec3; 8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Color, DirectionalLight, PointLight};
+    use crate::{Color, DirectionalLight, PointLight, ShadowResolution};
 
     const SQUARE: f32 = 1.0;
     const PLENTY: u32 = 8192;
@@ -195,14 +152,6 @@ mod tests {
     }
 
     const SLANTED: Vec3 = Vec3::new(1.0, -1.0, 0.0);
-
-    #[test]
-    fn resolutions_grow_from_the_lowest() {
-        let texels = ShadowResolution::ALL.map(ShadowResolution::texels);
-
-        assert_eq!(texels, [512, 1024, 2048, 4096]);
-        assert_eq!(ShadowResolution::default(), ShadowResolution::Medium);
-    }
 
     #[test]
     fn the_first_sun_with_a_shadow_casts_it() {

@@ -101,6 +101,7 @@ impl LightNode {
                 range,
                 angle,
                 blend,
+                shadow: None,
             }
             .into(),
         }

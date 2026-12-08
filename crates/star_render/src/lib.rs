@@ -57,7 +57,7 @@ pub use mesh_data::{
 };
 pub use model_mesh::{ModelMeshPart, upload_model};
 pub use renderer::{Renderer, RendererConfig};
-pub use shadow::{SUN_SHADOW_DISTANCE, ShadowResolution};
+pub use shadow::{MAX_SPOT_SHADOWS, SUN_SHADOW_DISTANCE, ShadowResolution};
 pub use skinning::MAX_JOINTS;
 pub use sprite::{PixelRegion, Sprite, SpriteSheet, TextureRegion};
 pub use star_core::Image;

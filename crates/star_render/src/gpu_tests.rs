@@ -478,6 +478,7 @@ fn spots_light_inside_their_cone_only() {
         range: 10.0,
         angle: crate::DEFAULT_SPOT_ANGLE,
         blend: crate::DEFAULT_SPOT_BLEND,
+        shadow: None,
     };
 
     let at_it = lit_center(spot(Vec3::new(0.0, 0.0, -1.0)));
@@ -570,14 +571,22 @@ impl ShadowScene {
 
     /// A frame of the scene, its sun casting a shadow of `resolution`.
     fn frame(&self, resolution: Option<ShadowResolution>) -> Frame {
-        let mut frame = Frame::new();
-        frame.set_camera(Camera::new_3d(Vec3::new(0.0, 4.0, 4.0), Vec3::ZERO));
-        frame.add_light(DirectionalLight {
+        self.frame_lit_by(&[DirectionalLight {
             direction: Vec3::new(1.0, -1.0, 0.0),
             color: Color::WHITE,
             intensity: 1.0,
             shadow: resolution,
-        });
+        }
+        .into()])
+    }
+
+    /// A frame of the ground alone, lit by `lights`.
+    fn frame_lit_by(&self, lights: &[crate::Light]) -> Frame {
+        let mut frame = Frame::new();
+        frame.set_camera(Camera::new_3d(Vec3::new(0.0, 4.0, 4.0), Vec3::ZERO));
+        for &light in lights {
+            frame.add_light(light);
+        }
         frame.draw_mesh_3d(self.ground, MATTE_WHITE, Mat4::IDENTITY);
         frame
     }
@@ -639,6 +648,49 @@ fn skinned_meshes_cast_shadows_where_their_joints_take_them() {
 
     assert_eq!(in_the_way, 0);
     assert!(away > 100, "{away}");
+}
+
+/// A spot above `x` on the ground, shining straight down on it.
+fn spot_over(x: f32, shadow: Option<ShadowResolution>) -> crate::Light {
+    crate::SpotLight {
+        position: Vec3::new(x, 6.0, 0.0),
+        direction: Vec3::new(0.0, -1.0, 0.0),
+        color: Color::WHITE,
+        intensity: 40.0,
+        range: 20.0,
+        angle: crate::DEFAULT_SPOT_ANGLE,
+        blend: crate::DEFAULT_SPOT_BLEND,
+        shadow,
+    }
+    .into()
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn spots_cast_shadows_of_what_stands_in_their_cone() {
+    let mut scene = ShadowScene::new();
+    let small = scene
+        .gpu
+        .scene
+        .create_mesh_3d(&MeshData::cube(Vec3::ONE).unwrap())
+        .unwrap();
+    // Between the spot and the ground at the center of the view.
+    let block = Mat4::from_translation(Vec3::new(0.0, 3.0, 0.0));
+    let elsewhere = spot_over(10.0, Some(ShadowResolution::Low));
+    let mut shaded_by = |spot| {
+        // Another spot casts its shadow first, in the first layer.
+        let mut frame = scene.frame_lit_by(&[elsewhere, spot]);
+        frame.draw_mesh_3d(small, MATTE_WHITE, block);
+        scene.center_and_side(&frame)
+    };
+
+    let (lit, lit_side) = shaded_by(spot_over(0.0, None));
+    let (shaded, side) = shaded_by(spot_over(0.0, Some(ShadowResolution::Medium)));
+
+    assert!(lit > 100, "{lit}");
+    assert_eq!(shaded, 0);
+    assert!(lit_side > 20, "{lit_side}");
+    assert!(lit_side.abs_diff(side) <= 2, "{lit_side} {side}: no acne");
 }
 
 #[test]

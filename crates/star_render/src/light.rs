@@ -8,7 +8,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 use star_math::Vec3;
 
 use crate::bytes::extend_with_f32s;
-use crate::shadow::SunShadow;
+use crate::shadow::{FrameShadows, SHADOWS_SIZE, encode_shadows};
 use crate::{Color, ShadowResolution};
 
 /// The most lights a frame can have, besides its ambient light.
@@ -110,6 +110,11 @@ pub struct SpotLight {
     /// How much of the cone, from its edge inwards, fades into the dark:
     /// 0 is a sharp edge, 1 fades from the very axis.
     pub blend: f32,
+    /// The size of the shadow it casts, if it casts one. Only the first
+    /// [`MAX_SPOT_SHADOWS`](crate::MAX_SPOT_SHADOWS) spots of a frame with
+    /// a shadow cast it; the maps of all of them are as sharp as the
+    /// sharpest one.
+    pub shadow: Option<ShadowResolution>,
 }
 
 /// A light of a frame.
@@ -143,11 +148,12 @@ impl From<PointLight> for Light {
 
 /// Size of the `Lights` struct of `surface.wgsl`: the camera's position,
 /// the ambient light, the counts, [`MAX_LIGHTS`] lights of four
-/// `vec4<f32>` each, and the shadow's view and sizes.
-pub(crate) const LIGHTS_SIZE: usize = 16 * 3 + MAX_LIGHTS * GPU_LIGHT_SIZE + SHADOW_SIZE;
+/// `vec4<f32>` each, and the shadows they cast.
+pub(crate) const LIGHTS_SIZE: usize = 16 * 3 + MAX_LIGHTS * GPU_LIGHT_SIZE + SHADOWS_SIZE;
 const GPU_LIGHT_SIZE: usize = 64;
-/// A `mat4x4<f32>` and a `vec4<f32>`.
-const SHADOW_SIZE: usize = 64 + 16;
+/// Where a spot's light keeps one more than the layer of its shadow (0 for
+/// none): the `z` of its cone.
+const SHADOW_LAYER: usize = 14;
 /// The `w` of a light's position: a direction, a point or a spot.
 const DIRECTION: f32 = 0.0;
 const POINT: f32 = 1.0;
@@ -155,7 +161,7 @@ const SPOT: f32 = 2.0;
 
 /// Writes the lights of a frame as `surface.wgsl` reads them, with their
 /// colors already in the target's space (`to_target_space`), and the
-/// `shadow` one of them casts. Lights that cannot shine (no direction, no
+/// `shadows` they cast. Lights that cannot shine (no direction, no
 /// range, numbers that are not finite) are left out. `lights` holds at most
 /// [`MAX_LIGHTS`].
 pub(crate) fn encode_lights(
@@ -163,7 +169,7 @@ pub(crate) fn encode_lights(
     camera_position: Vec3,
     ambient: AmbientLight,
     lights: &[Light],
-    shadow: Option<&SunShadow>,
+    shadows: &FrameShadows,
     to_target_space: impl Fn(Color) -> Color,
 ) {
     let radiance = |color: Color, intensity: f32| {
@@ -177,14 +183,20 @@ pub(crate) fn encode_lights(
     let count_at = bytes.len();
     bytes.extend_from_slice(&[0; 16]);
     let mut count: u32 = 0;
-    // One more than the shadowed light's place among those written: 0 is
-    // none.
+    // One more than the place of the sun that casts a shadow among those
+    // written: 0 is none.
     let mut shadowed: u32 = 0;
     for (index, light) in lights.iter().take(MAX_LIGHTS).enumerate() {
-        if let Some(values) = gpu_light(light, radiance) {
+        if let Some(mut values) = gpu_light(light, radiance) {
+            if let Some(layer) = shadows.spot_layer(index) {
+                // At most `MAX_SPOT_SHADOWS`, exact as `f32`.
+                #[allow(clippy::cast_precision_loss)]
+                let layer = (layer + 1) as f32;
+                values[SHADOW_LAYER] = layer;
+            }
             extend_with_f32s(bytes, &values);
             count += 1;
-            if shadow.is_some_and(|shadow| shadow.light == index) {
+            if shadows.sun.is_some_and(|sun| sun.light == index) {
                 shadowed = count;
             }
         }
@@ -193,21 +205,7 @@ pub(crate) fn encode_lights(
     bytes[count_at + 4..count_at + 8].copy_from_slice(&shadowed.to_le_bytes());
     let missing = MAX_LIGHTS - count as usize;
     bytes.resize(bytes.len() + missing * GPU_LIGHT_SIZE, 0);
-    encode_shadow(bytes, shadow);
-}
-
-/// The view from the light that casts the shadow, and the width of one
-/// texel of its map: across the map (from 0 to 1) and in the world.
-fn encode_shadow(bytes: &mut Vec<u8>, shadow: Option<&SunShadow>) {
-    let Some(shadow) = shadow else {
-        bytes.resize(bytes.len() + SHADOW_SIZE, 0);
-        return;
-    };
-    extend_with_f32s(bytes, shadow.view_projection.to_columns().as_flattened());
-    // Texel counts are far below where `f32` skips whole numbers.
-    #[allow(clippy::cast_precision_loss)]
-    let across = 1.0 / shadow.texels as f32;
-    extend_with_f32s(bytes, &[across, shadow.texel_size, 0.0, 0.0]);
+    encode_shadows(bytes, shadows);
 }
 
 /// A light's position (or direction) and radiance (and range); and for
@@ -272,7 +270,7 @@ mod tests {
             Vec3::ZERO,
             AmbientLight::new(Color::WHITE, 0.5),
             lights,
-            None,
+            &FrameShadows::default(),
             |color| color,
         );
         bytes
@@ -303,12 +301,22 @@ mod tests {
     }
 
     #[test]
-    fn the_shadowed_light_is_counted_among_those_that_shine() {
-        let shadow = SunShadow {
+    fn lights_say_which_shadow_they_cast() {
+        let sun_shadow = crate::shadow::SunShadow {
             light: 2,
             view_projection: Mat4::from_scale(Vec3::new(2.0, 2.0, 2.0)),
             texels: 512,
             texel_size: 0.25,
+        };
+        let spot_shadow = crate::shadow::SpotShadow {
+            light: 3,
+            view_projection: Mat4::IDENTITY,
+            spread: 0.5,
+        };
+        let shadows = FrameShadows {
+            sun: Some(sun_shadow),
+            spots: [Some(spot_shadow), None, None, None],
+            spot_texels: 256,
         };
         let mut bytes = Vec::new();
 
@@ -316,17 +324,33 @@ mod tests {
             &mut bytes,
             Vec3::ZERO,
             AmbientLight::NONE,
-            &[sun(Vec3::ZERO), sun(Vec3::UP), sun(Vec3::UP)],
-            Some(&shadow),
+            &[
+                sun(Vec3::ZERO),
+                sun(Vec3::UP),
+                sun(Vec3::UP),
+                spot(DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND).into(),
+            ],
+            &shadows,
             |color| color,
         );
 
+        let float = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
         assert_eq!(bytes.len(), LIGHTS_SIZE);
-        assert_eq!(count(&bytes), 2);
+        assert_eq!(count(&bytes), 3);
         assert_eq!(&bytes[36..40], &2u32.to_le_bytes(), "the second written");
-        let sizes = LIGHTS_SIZE - 16;
-        assert_eq!(&bytes[sizes..sizes + 4], &(1.0f32 / 512.0).to_le_bytes());
-        assert_eq!(&bytes[sizes + 4..sizes + 8], &0.25f32.to_le_bytes());
+        let third_light = 48 + 2 * GPU_LIGHT_SIZE;
+        assert_eq!(
+            float(third_light + 4 * SHADOW_LAYER),
+            1.0,
+            "the first layer"
+        );
+        let shadows_at = 48 + MAX_LIGHTS * GPU_LIGHT_SIZE;
+        assert_eq!(float(shadows_at), 2.0, "the sun's view");
+        assert_eq!(float(shadows_at + 64), 1.0 / 512.0);
+        assert_eq!(float(shadows_at + 68), 0.25);
+        let spot_texel = shadows_at + 80 + 4 * 64;
+        assert_eq!(float(spot_texel), 1.0 / 256.0);
+        assert_eq!(float(spot_texel + 16), 0.5, "the first spot's spread");
     }
 
     #[test]
@@ -356,6 +380,7 @@ mod tests {
             range: 5.0,
             angle,
             blend,
+            shadow: None,
         }
     }
 
