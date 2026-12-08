@@ -27,6 +27,9 @@ mod mesh_pipeline;
 mod model_mesh;
 mod renderer;
 mod scene_renderer;
+mod shadow;
+mod shadow_map;
+mod shadow_pipeline;
 mod skinning;
 mod sprite;
 mod sprite_batch;
@@ -54,6 +57,7 @@ pub use mesh_data::{
 };
 pub use model_mesh::{ModelMeshPart, upload_model};
 pub use renderer::{Renderer, RendererConfig};
+pub use shadow::{SUN_SHADOW_DISTANCE, ShadowResolution};
 pub use skinning::MAX_JOINTS;
 pub use sprite::{PixelRegion, Sprite, SpriteSheet, TextureRegion};
 pub use star_core::Image;

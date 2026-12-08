@@ -430,6 +430,7 @@ fn light_for_preview(frame: &mut Frame) {
         direction: PREVIEW_SUN_DIRECTION,
         color: Color::WHITE,
         intensity: PREVIEW_SUN_INTENSITY,
+        shadow: None,
     });
 }
 

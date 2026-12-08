@@ -10,7 +10,7 @@ use star_math::{Mat4, Vec2, Vec3};
 use crate::scene_renderer::SceneRenderer;
 use crate::{
     AmbientLight, Camera, Color, DirectionalLight, Frame, Image, Material, MeshData, PointLight,
-    Sprite, TextureFilter, TextureId,
+    ShadowResolution, Sprite, TextureFilter, TextureId,
 };
 
 /// Width and height of the target, in pixels.
@@ -437,6 +437,7 @@ fn surfaces_facing_a_light_are_lit_and_the_others_are_not() {
         direction,
         color: Color::WHITE,
         intensity: 1.0,
+        shadow: None,
     };
 
     let facing = lit_center(sun(Vec3::new(0.0, 0.0, -1.0)));
@@ -539,6 +540,105 @@ fn skinned_meshes_follow_their_joints() {
         BLACK,
         "the joint takes it away"
     );
+}
+
+/// A sunlit ground seen from above, with a box between the sun and the
+/// ground under the center of the view (left of it, and out of sight).
+struct ShadowScene {
+    gpu: Gpu,
+    ground: crate::Mesh3dId,
+    block: crate::Mesh3dId,
+}
+
+/// Where the block floats: the sun, slanted along +x, casts its shadow on
+/// the ground at the origin.
+const BLOCK_PLACE: Vec3 = Vec3::new(-2.0, 2.0, 0.0);
+
+impl ShadowScene {
+    fn new() -> Self {
+        let mut gpu = Gpu::new();
+        let ground = gpu
+            .scene
+            .create_mesh_3d(&MeshData::plane(Vec2::new(20.0, 20.0)).unwrap())
+            .unwrap();
+        let block = gpu
+            .scene
+            .create_mesh_3d(&MeshData::cube(Vec3::ONE * 2.0).unwrap())
+            .unwrap();
+        Self { gpu, ground, block }
+    }
+
+    /// A frame of the scene, its sun casting a shadow of `resolution`.
+    fn frame(&self, resolution: Option<ShadowResolution>) -> Frame {
+        let mut frame = Frame::new();
+        frame.set_camera(Camera::new_3d(Vec3::new(0.0, 4.0, 4.0), Vec3::ZERO));
+        frame.add_light(DirectionalLight {
+            direction: Vec3::new(1.0, -1.0, 0.0),
+            color: Color::WHITE,
+            intensity: 1.0,
+            shadow: resolution,
+        });
+        frame.draw_mesh_3d(self.ground, MATTE_WHITE, Mat4::IDENTITY);
+        frame
+    }
+
+    /// The red of the center of the view, and of a point of the ground to
+    /// its right, out of the shadow.
+    fn center_and_side(&mut self, frame: &Frame) -> (u8, u8) {
+        let pixels = self.gpu.render(frame);
+        (
+            pixel(&pixels, SIZE / 2, SIZE / 2)[0],
+            pixel(&pixels, SIZE - 1, SIZE / 2)[0],
+        )
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn suns_cast_shadows_of_what_stands_in_their_way() {
+    let mut scene = ShadowScene::new();
+    let block = Mat4::from_translation(BLOCK_PLACE);
+    let mut without = scene.frame(None);
+    without.draw_mesh_3d(scene.block, MATTE_WHITE, block);
+    let mut with = scene.frame(Some(ShadowResolution::High));
+    with.draw_mesh_3d(scene.block, MATTE_WHITE, block);
+
+    let (lit, _) = scene.center_and_side(&without);
+    let (shaded, side) = scene.center_and_side(&with);
+
+    assert!(lit > 100, "{lit}");
+    assert_eq!(shaded, 0);
+    assert_eq!(side, lit, "the ground does not shade itself");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn skinned_meshes_cast_shadows_where_their_joints_take_them() {
+    let mut scene = ShadowScene::new();
+    let cube = MeshData::cube(Vec3::ONE * 2.0).unwrap();
+    let follow_first = crate::VertexSkin {
+        joints: [0; 4],
+        weights: [1.0, 0.0, 0.0, 0.0],
+    };
+    let skin = vec![follow_first; cube.vertices().len()];
+    let skinned = scene
+        .gpu
+        .scene
+        .create_mesh_3d(&cube.with_skin(skin).unwrap())
+        .unwrap();
+    let mut shaded_with = |joint: Mat4| {
+        let mut frame = scene.frame(Some(ShadowResolution::Low));
+        frame
+            .draw_skinned_mesh_3d(skinned, MATTE_WHITE, Mat4::IDENTITY, &[joint])
+            .unwrap();
+        scene.center_and_side(&frame).0
+    };
+
+    let in_the_way = shaded_with(Mat4::from_translation(BLOCK_PLACE));
+    let away = shaded_with(Mat4::from_translation(Vec3::new(-2.0, 2.0, 8.0)));
+
+    assert_eq!(in_the_way, 0);
+    assert!(away > 100, "{away}");
 }
 
 #[test]

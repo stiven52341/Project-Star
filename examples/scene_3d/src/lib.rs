@@ -51,6 +51,7 @@ const SUN: DirectionalLight = DirectionalLight {
     direction: Vec3::new(-0.4, -1.0, -0.6),
     color: Color::rgb(1.0, 0.96, 0.88),
     intensity: 2.0,
+    shadow: Some(ShadowResolution::High),
 };
 const AMBIENT: AmbientLight = AmbientLight::new(Color::rgb(0.6, 0.7, 1.0), 0.15);
 const LAMP_COLOR: Color = Color::rgb(1.0, 0.55, 0.2);

@@ -101,7 +101,15 @@ impl Camera {
     #[must_use]
     pub fn view_projection(&self, aspect_ratio: f32) -> Option<Mat4> {
         let view = Mat4::look_at(self.position, self.target, Vec3::UP)?;
-        Some(self.projection_matrix(aspect_ratio) * view)
+        Some(self.projection_matrix(aspect_ratio, FAR_PLANE) * view)
+    }
+
+    /// As [`Camera::view_projection`], showing only what is closer than
+    /// `distance` (and than the farthest the camera draws).
+    #[must_use]
+    pub(crate) fn view_projection_within(&self, aspect_ratio: f32, distance: f32) -> Option<Mat4> {
+        let view = Mat4::look_at(self.position, self.target, Vec3::UP)?;
+        Some(self.projection_matrix(aspect_ratio, distance.min(FAR_PLANE)) * view)
     }
 
     /// The point of the `z = 0` plane seen at `pixel` of a window of size
@@ -128,7 +136,7 @@ impl Camera {
         ))
     }
 
-    fn projection_matrix(&self, aspect_ratio: f32) -> Mat4 {
+    fn projection_matrix(&self, aspect_ratio: f32, far: f32) -> Mat4 {
         match self.projection {
             Projection::Orthographic { view_height } => {
                 let half_height = view_height / 2.0;
@@ -139,11 +147,11 @@ impl Camera {
                     -half_height,
                     half_height,
                     NEAR_PLANE,
-                    FAR_PLANE,
+                    far,
                 )
             }
             Projection::Perspective { vertical_fov } => {
-                Mat4::perspective(vertical_fov, aspect_ratio, NEAR_PLANE, FAR_PLANE)
+                Mat4::perspective(vertical_fov, aspect_ratio, NEAR_PLANE, far)
             }
         }
     }

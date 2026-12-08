@@ -301,6 +301,7 @@ mod tests {
             direction: star_math::Vec3::UP,
             color: Color::WHITE,
             intensity: 1.0,
+            shadow: None,
         });
 
         frame.set_ambient_light_2d(AmbientLight::new(Color::BLACK, 1.0));

@@ -1793,7 +1793,29 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (they were already there, as fields of its class). The
               movement templates stay as they are.
     - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
-          which plans cascades and distances on top of them).
+          which plans cascades and distances on top of them). Plan agreed
+          with the owner (decision 95):
+      - [x] S1. The sun's shadow in the renderer: `ShadowResolution`
+            (512 to 4096 texels), `DirectionalLight::shadow`, a shadow map
+            fitted around what the camera sees up to
+            `SUN_SHADOW_DISTANCE`, moving in whole texels, drawn with a
+            depth bias and read with 3×3 filtering; skinned meshes cast
+            too. The `scene_3d` example casts it.
+      - [ ] S2. Shadows of spot lights.
+      - [ ] S3. Shadows of point lights (six faces each).
+      - [ ] S4. The `Light` node's `shadows` and `shadow_resolution`, in
+            scenes, in StarScript (compiled and interpreted, with a
+            conformance test) and in the editor's inspector, and a
+            project's highest shadow resolution.
+    - [ ] Lighting profiles and path tracing (decision 95), after the
+          shadows and phase 17: basic (shadow maps, baked lightmaps), high
+          (screen-space ambient occlusion and reflections), hybrid and full
+          path tracing, traced by compute shaders over the engine's own
+          bounding volume hierarchy:
+      - [ ] PT1. A path tracer in the editor that bakes lightmaps (17g).
+      - [ ] PT2. Hybrid: traced soft shadows and reflections over the
+            rasterized frame.
+      - [ ] PT3. Full path tracing, accumulated and denoised.
     - [ ] A ready-made 3D movement script with physics (part of 16b's
           `Player3D`, together with 16a).
     - [ ] A ready-made 2D movement script with physics (part of 16b's

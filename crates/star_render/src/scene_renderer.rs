@@ -6,6 +6,8 @@ use wgpu::util::DeviceExt as _;
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
+use crate::shadow::sun_shadow;
+use crate::shadow_map::{NO_SHADOW_TEXELS, begin_shadow_pass};
 use crate::sprite_pipeline::{SpriteLights, SpritePipeline};
 use crate::store::Store;
 use crate::surface_pipeline::{FrameLights, GpuSurfaceMesh, SurfacePipeline, SurfaceUniforms};
@@ -203,12 +205,23 @@ impl SceneRenderer {
                 .iter()
                 .filter_map(|draw| frame.joints_of(draw)),
         )?;
+        let shadow = sun_shadow(
+            frame.lights(),
+            frame.camera(),
+            aspect_ratio,
+            self.device.limits().max_texture_dimension_2d,
+        );
+        self.surface_pipeline.use_shadow_map(
+            &self.device,
+            shadow.map_or(NO_SHADOW_TEXELS, |shadow| shadow.texels),
+        );
         self.surface_pipeline.upload_lights(
             &self.queue,
             &FrameLights {
                 camera_position: frame.camera().position,
                 ambient: frame.ambient_light(),
                 lights: frame.lights(),
+                shadow: shadow.as_ref(),
             },
             |color| color.in_target_space(target_format),
         )?;
@@ -224,7 +237,8 @@ impl SceneRenderer {
             |color| color.in_target_space(target_format),
         )?;
         self.prepare_overlays(frame, target_format)?;
-        let commands = self.encode(target, depth.unwrap_or(self.depth_buffer.view()), frame)?;
+        let depth = depth.unwrap_or(self.depth_buffer.view());
+        let commands = self.encode(target, depth, frame, shadow.is_some())?;
         self.queue.submit([commands]);
         Ok(())
     }
@@ -271,12 +285,16 @@ impl SceneRenderer {
         target: &wgpu::TextureView,
         depth: &wgpu::TextureView,
         frame: &Frame,
+        casts_shadow: bool,
     ) -> EngineResult<wgpu::CommandBuffer> {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame encoder"),
             });
+        if casts_shadow {
+            self.encode_shadow(&mut encoder, frame)?;
+        }
         {
             let mut pass = self.begin_main_pass(&mut encoder, target, depth, frame.clear_color());
             let mut skinned = 0;
@@ -314,6 +332,23 @@ impl SceneRenderer {
             })?;
         }
         Ok(encoder.finish())
+    }
+
+    /// Draws every 3D mesh of `frame` into the shadow map, as the light
+    /// that casts the shadow sees it.
+    fn encode_shadow(&self, encoder: &mut wgpu::CommandEncoder, frame: &Frame) -> EngineResult<()> {
+        let mut pass = begin_shadow_pass(encoder, self.surface_pipeline.shadow_map());
+        let mut skinned = 0;
+        for (slot, draw) in (0..).zip(frame.surfaces()) {
+            let mesh = self.mesh_3d(draw.mesh)?;
+            let joints = frame.joints_of(draw).map(|_| {
+                skinned += 1;
+                skinned - 1
+            });
+            self.surface_pipeline
+                .cast_shadow(&mut pass, (slot, joints), mesh);
+        }
+        Ok(())
     }
 
     fn mesh(&self, id: MeshId) -> EngineResult<&GpuMesh> {

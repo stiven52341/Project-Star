@@ -73,6 +73,7 @@ impl LightNode {
                 direction: forward,
                 color,
                 intensity,
+                shadow: None,
             }
             .into(),
             Self::Point {

@@ -10,6 +10,9 @@ use crate::bytes::extend_with_f32s;
 use crate::depth::DEPTH_FORMAT;
 use crate::light::{LIGHTS_SIZE, encode_lights};
 use crate::mesh_pipeline::slot_stride;
+use crate::shadow::SunShadow;
+use crate::shadow_map::{MAP_BINDING, MAP_ENTRIES, NO_SHADOW_TEXELS, SAMPLER_BINDING, ShadowMap};
+use crate::shadow_pipeline::{ShadowParts, ShadowPipeline};
 use crate::skinning::JointBuffer;
 use crate::{AmbientLight, Color, Light, MAX_LIGHTS, MeshData, MeshVertex, VertexSkin};
 
@@ -29,6 +32,20 @@ const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
 const SKIN_STRIDE: usize = 8 * BYTES_PER_FLOAT;
 const SKIN_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![3 => Uint32x4, 4 => Float32x4];
+const VERTICES: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: VERTEX_STRIDE as wgpu::BufferAddress,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &ATTRIBUTES,
+};
+const SKIN: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: SKIN_STRIDE as wgpu::BufferAddress,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &SKIN_ATTRIBUTES,
+};
+/// The vertex buffers of plain and of skinned meshes.
+const PLAIN_BUFFERS: [Option<wgpu::VertexBufferLayout<'static>>; 1] = [Some(VERTICES)];
+const SKINNED_BUFFERS: [Option<wgpu::VertexBufferLayout<'static>>; 2] =
+    [Some(VERTICES), Some(SKIN)];
 /// The bind groups of a skinned draw: its uniforms, the lights, the
 /// texture and its joints.
 const JOINTS_GROUP: u32 = 3;
@@ -96,6 +113,8 @@ pub(crate) struct FrameLights<'a> {
     pub(crate) camera_position: Vec3,
     pub(crate) ambient: AmbientLight,
     pub(crate) lights: &'a [Light],
+    /// The shadow one of them casts, if any.
+    pub(crate) shadow: Option<&'a SunShadow>,
 }
 
 /// Shader, GPU state and per-draw uniforms needed to draw 3D meshes.
@@ -110,8 +129,12 @@ pub(crate) struct SurfacePipeline {
     draw_buffer: wgpu::Buffer,
     draw_bind_group: wgpu::BindGroup,
     draw_stride: u32,
+    lights_layout: wgpu::BindGroupLayout,
     lights_buffer: wgpu::Buffer,
+    /// The lights' uniforms and the shadow map.
     lights_bind_group: wgpu::BindGroup,
+    shadow_map: ShadowMap,
+    shadow_pipeline: ShadowPipeline,
     /// Reused every frame so uploading draws and lights does not allocate.
     draw_staging: Vec<u8>,
     lights_staging: Vec<u8>,
@@ -160,7 +183,9 @@ impl SurfacePipeline {
                 }),
             }],
         });
-        let (lights_layout, lights_buffer, lights_bind_group) = create_lights(device);
+        let (lights_layout, lights_buffer) = create_lights(device);
+        let shadow_map = ShadowMap::new(device, NO_SHADOW_TEXELS);
+        let lights_bind_group = bind_lights(device, &lights_layout, &lights_buffer, &shadow_map);
         let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/surface.wgsl"));
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("3D pipeline layout"),
@@ -172,6 +197,16 @@ impl SurfacePipeline {
             immediate_size: 0,
         });
         let joints = JointBuffer::new(device);
+        let shadow_pipeline = ShadowPipeline::new(
+            device,
+            &ShadowParts {
+                shader: &shader,
+                draw_layout: &bind_group_layout,
+                joints_layout: joints.layout(),
+                lights_buffer: &lights_buffer,
+                vertices: [&PLAIN_BUFFERS, &SKINNED_BUFFERS],
+            },
+        );
         let skinned_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("skinned 3D pipeline layout"),
             bind_group_layouts: &[
@@ -195,8 +230,11 @@ impl SurfacePipeline {
             draw_buffer,
             draw_bind_group,
             draw_stride,
+            lights_layout,
             lights_buffer,
             lights_bind_group,
+            shadow_map,
+            shadow_pipeline,
             draw_staging: Vec::new(),
             lights_staging: Vec::new(),
         }
@@ -221,10 +259,52 @@ impl SurfacePipeline {
             frame.camera_position,
             frame.ambient,
             frame.lights,
+            frame.shadow,
             to_target_space,
         );
         queue.write_buffer(&self.lights_buffer, 0, &self.lights_staging);
         Ok(())
+    }
+
+    /// Makes the shadow map `texels` wide, if it is not already: the size
+    /// of the shadow cast in this frame, or [`NO_SHADOW_TEXELS`] if none.
+    pub(crate) fn use_shadow_map(&mut self, device: &wgpu::Device, texels: u32) {
+        if self.shadow_map.texels() == texels {
+            return;
+        }
+        self.shadow_map = ShadowMap::new(device, texels);
+        self.lights_bind_group = bind_lights(
+            device,
+            &self.lights_layout,
+            &self.lights_buffer,
+            &self.shadow_map,
+        );
+    }
+
+    /// The map the shadow of this frame is drawn into.
+    pub(crate) const fn shadow_map(&self) -> &ShadowMap {
+        &self.shadow_map
+    }
+
+    /// Draws the depth of `mesh` into the shadow map, seen from the light,
+    /// with the uniforms uploaded in position `slot`, and bent by the
+    /// joints of the skinned draw in position `joints`, if given.
+    pub(crate) fn cast_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        (slot, joints): (u32, Option<u32>),
+        mesh: &GpuSurfaceMesh,
+    ) {
+        let skin = joints.zip(mesh.skin_buffer.as_ref());
+        self.shadow_pipeline.bind(pass, skin.is_some());
+        pass.set_bind_group(0, &self.draw_bind_group, &[slot * self.draw_stride]);
+        pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+        if let Some((joints, skin)) = skin {
+            self.joints.bind(pass, JOINTS_GROUP, joints);
+            pass.set_vertex_buffer(1, skin.slice(..));
+        }
+        pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..mesh.index_count, 0, 0..1);
     }
 
     /// Copies the uniforms of every 3D draw of this frame to the GPU, in
@@ -308,22 +388,26 @@ impl SurfacePipeline {
     }
 }
 
-/// The layout, buffer and bind group of the lights of a frame, shared by
-/// every 3D draw.
-fn create_lights(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::Buffer, wgpu::BindGroup) {
-    let lights_size = NonZeroU64::new(LIGHTS_SIZE as u64);
+/// The layout and buffer of the lights of a frame, shared by every 3D
+/// draw.
+fn create_lights(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::Buffer) {
+    let [map_entry, sampler_entry] = MAP_ENTRIES;
     let lights_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("3D lights"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: lights_size,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: NonZeroU64::new(LIGHTS_SIZE as u64),
+                },
+                count: None,
             },
-            count: None,
-        }],
+            map_entry,
+            sampler_entry,
+        ],
     });
     let lights_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("3D lights"),
@@ -331,15 +415,34 @@ fn create_lights(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::Buffer,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let lights_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+    (lights_layout, lights_buffer)
+}
+
+/// The lights' uniforms and the shadow map, as the 3D draws read them.
+fn bind_lights(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    shadow_map: &ShadowMap,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("3D lights"),
-        layout: &lights_layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: lights_buffer.as_entire_binding(),
-        }],
-    });
-    (lights_layout, lights_buffer, lights_bind_group)
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: MAP_BINDING,
+                resource: wgpu::BindingResource::TextureView(shadow_map.view()),
+            },
+            wgpu::BindGroupEntry {
+                binding: SAMPLER_BINDING,
+                resource: wgpu::BindingResource::Sampler(shadow_map.sampler()),
+            },
+        ],
+    })
 }
 
 fn encode_uniforms(bytes: &mut Vec<u8>, draw: &SurfaceUniforms) {
@@ -395,22 +498,12 @@ struct PipelineParts<'a> {
 
 impl PipelineParts<'_> {
     fn create(&self, device: &wgpu::Device) -> wgpu::RenderPipeline {
-        let vertices = wgpu::VertexBufferLayout {
-            array_stride: VERTEX_STRIDE as wgpu::BufferAddress,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &ATTRIBUTES,
-        };
-        let skin = wgpu::VertexBufferLayout {
-            array_stride: SKIN_STRIDE as wgpu::BufferAddress,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &SKIN_ATTRIBUTES,
-        };
-        let (entry_point, buffers) = if self.skinned {
-            ("vs_skinned", vec![Some(vertices), Some(skin)])
+        let (entry_point, buffers): (_, &[_]) = if self.skinned {
+            ("vs_skinned", &SKINNED_BUFFERS)
         } else {
-            ("vs_main", vec![Some(vertices)])
+            ("vs_main", &PLAIN_BUFFERS)
         };
-        create_pipeline(device, self, entry_point, &buffers)
+        create_pipeline(device, self, entry_point, buffers)
     }
 }
 

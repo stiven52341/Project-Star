@@ -1,7 +1,9 @@
 // Draws 3D meshes with metallic-roughness materials (Cook-Torrance: GGX
 // distribution, Smith geometry, Schlick's Fresnel) lit by the frame's
-// lights. Each draw binds its own transforms and material through a dynamic
-// uniform offset; the lights are shared by the whole frame.
+// lights, one of which may cast a shadow. Each draw binds its own
+// transforms and material through a dynamic uniform offset; the lights are
+// shared by the whole frame. The `vs_shadow` entry points draw the same
+// meshes into the shadow map, as the light sees them.
 
 const PI: f32 = 3.14159265;
 const MAX_LIGHTS: u32 = 16u;
@@ -14,6 +16,13 @@ const EPSILON: f32 = 0.0001;
 // `w` of a light's position for point lights and spots; 0 is a direction.
 const POINT: f32 = 1.0;
 const SPOT: f32 = 2.0;
+// How far a point is lifted along its surface's normal before its shadow
+// is looked up, in texels of the map: a lit surface must not shade itself.
+const SHADOW_NORMAL_OFFSET: f32 = 1.5;
+// The map is read this many texels around a point, each way, and the
+// results averaged (percentage-closer filtering), so shadows have soft
+// edges.
+const SHADOW_FILTER_REACH: i32 = 1;
 
 struct Draw {
     model_view_projection: mat4x4<f32>,
@@ -38,8 +47,15 @@ struct Light {
 struct Lights {
     camera_position: vec4<f32>,
     ambient: vec4<f32>,
+    // x: how many lights; y: one more than the place of the light that
+    // casts the shadow, 0 if none does.
     count: vec4<u32>,
     lights: array<Light, MAX_LIGHTS>,
+    // From the world to the shadow map: x and y from -1 to 1, z its depth.
+    shadow_view: mat4x4<f32>,
+    // x: the width of one texel across the map (from 0 to 1); y: in the
+    // world.
+    shadow_texel: vec4<f32>,
 }
 
 @group(0) @binding(0)
@@ -47,6 +63,10 @@ var<uniform> draw: Draw;
 
 @group(1) @binding(0)
 var<uniform> lights: Lights;
+@group(1) @binding(1)
+var shadow_map: texture_depth_2d;
+@group(1) @binding(2)
+var shadow_sampler: sampler_comparison;
 
 @group(2) @binding(0)
 var base_color_texture: texture_2d<f32>;
@@ -96,13 +116,18 @@ struct SkinnedVertexInput {
     @location(4) weights: vec4<f32>,
 }
 
-// As `vs_main`, after bending the vertex with the joints it follows.
-@vertex
-fn vs_skinned(input: SkinnedVertexInput) -> VertexOutput {
-    let skin = joints.matrices[min(input.joints.x, MAX_JOINTS - 1u)] * input.weights.x
+// How the joints a vertex follows bend it.
+fn skin_of(input: SkinnedVertexInput) -> mat4x4<f32> {
+    return joints.matrices[min(input.joints.x, MAX_JOINTS - 1u)] * input.weights.x
         + joints.matrices[min(input.joints.y, MAX_JOINTS - 1u)] * input.weights.y
         + joints.matrices[min(input.joints.z, MAX_JOINTS - 1u)] * input.weights.z
         + joints.matrices[min(input.joints.w, MAX_JOINTS - 1u)] * input.weights.w;
+}
+
+// As `vs_main`, after bending the vertex with the joints it follows.
+@vertex
+fn vs_skinned(input: SkinnedVertexInput) -> VertexOutput {
+    let skin = skin_of(input);
     let position = skin * vec4<f32>(input.position, 1.0);
     var output: VertexOutput;
     output.clip_position = draw.model_view_projection * position;
@@ -110,6 +135,41 @@ fn vs_skinned(input: SkinnedVertexInput) -> VertexOutput {
     output.world_normal = draw.normal_matrix * (skin * vec4<f32>(input.normal, 0.0)).xyz;
     output.uv = input.uv;
     return output;
+}
+
+// Where a vertex lies on the shadow map.
+@vertex
+fn vs_shadow(input: VertexInput) -> @builtin(position) vec4<f32> {
+    return lights.shadow_view * draw.model * vec4<f32>(input.position, 1.0);
+}
+
+// As `vs_shadow`, after bending the vertex with the joints it follows.
+@vertex
+fn vs_shadow_skinned(input: SkinnedVertexInput) -> @builtin(position) vec4<f32> {
+    let position = skin_of(input) * vec4<f32>(input.position, 1.0);
+    return lights.shadow_view * draw.model * position;
+}
+
+// How much of the light that casts the shadow reaches `position`, of a
+// surface facing `normal`: 1 all, 0 none. Points outside the map are lit.
+fn in_light(position: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let lifted = position + normal * lights.shadow_texel.y * SHADOW_NORMAL_OFFSET;
+    let on_map = lights.shadow_view * vec4<f32>(lifted, 1.0);
+    let point = on_map.xyz / on_map.w;
+    if any(abs(point.xy) > vec2<f32>(1.0)) || point.z > 1.0 {
+        return 1.0;
+    }
+    // The map's rows go down from its top, while y goes up.
+    let center = vec2<f32>(point.x * 0.5 + 0.5, 0.5 - point.y * 0.5);
+    var lit = 0.0;
+    for (var row = -SHADOW_FILTER_REACH; row <= SHADOW_FILTER_REACH; row++) {
+        for (var column = -SHADOW_FILTER_REACH; column <= SHADOW_FILTER_REACH; column++) {
+            let offset = vec2<f32>(f32(column), f32(row)) * lights.shadow_texel.x;
+            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, center + offset, point.z);
+        }
+    }
+    let side = f32(2 * SHADOW_FILTER_REACH + 1);
+    return lit / (side * side);
 }
 
 fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
@@ -193,6 +253,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         }
         if light.position.w == SPOT {
             radiance = radiance * in_cone(dot(-to_light, light.axis.xyz), light.cone.xy);
+        }
+        if index + 1u == lights.count.y {
+            radiance = radiance * in_light(input.world_position, normal);
         }
         lit += reflected(normal, view, to_light, radiance, color.rgb, metallic, roughness);
     }
