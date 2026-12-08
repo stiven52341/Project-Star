@@ -652,19 +652,25 @@ game → star_engine::App ──(GraphicsBackend: Auto | Vulkan | DirectX12 | Me
   of the distance and smoothly reaching zero at the range) or `SpotLight`s
   (a point light shining only in a cone: `angle` from its axis to its edge,
   and `blend`, the part of the cone that fades out towards the edge). Each
-  light takes four `vec4`s on the GPU. A `DirectionalLight` or a
-  `SpotLight` casts a shadow if its `shadow` names a `ShadowResolution`
-  (decision 95): the first sun of the frame that does, and its first
-  `MAX_SPOT_SHADOWS` (4) spots. Each is drawn first, in a pass of its own,
-  into a shadow map (`shadow_map.rs`: depth textures kept between frames
-  and remade when their size changes; the sun's alone, the spots' as
-  layers of one texture as sharp as the sharpest spot asks) by the
+  light takes four `vec4`s on the GPU. A `DirectionalLight`, `SpotLight`
+  or `PointLight` casts a shadow if its `shadow` names a
+  `ShadowResolution` (decision 95): the first sun of the frame that does,
+  its first `MAX_SPOT_SHADOWS` (4) spots and its first `MAX_POINT_SHADOWS`
+  (2) point lights. Each is drawn first, in a pass of its own (six for a
+  point light, one per face of a cube around it), into a shadow map
+  (`shadow_map.rs`: depth textures kept between frames and remade when
+  their size changes; the sun's alone, the spots' and the faces of the
+  point lights' cubes as layers of two textures, each as sharp as the
+  sharpest of its lights asks, since arrays of cube textures are missing
+  on some GPUs) by the
   `vs_shadow` entry points of `surface.wgsl`, both faces and with a depth
   bias, seen from the light whose view a dynamic offset picks. `fs_main`
   dims each of those lights where its map is nearer to it, reading it 3×3
   times around each point lifted along its normal (by a texel, which for
-  spots grows with the distance). The sun's map follows the camera; a
-  spot's sees its cone up to its range (`shadow/`). More lights are
+  spots and point lights grows with the distance). The sun's map follows
+  the camera; a spot's sees its cone up to its range, and each face of a
+  point light's cube a little more than a right angle, the shader picking
+  the face by the axis a point is farthest along (`shadow/`). More lights are
   `EngineError::CapacityExceeded` when rendering; lights that cannot shine
   (a zero direction, no range, a spot's cone that is no cone, numbers that
   are not finite) are skipped. A

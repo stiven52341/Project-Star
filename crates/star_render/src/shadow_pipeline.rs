@@ -5,11 +5,12 @@ use std::num::NonZeroU64;
 
 use star_math::Mat4;
 
-use crate::MAX_SPOT_SHADOWS;
 use crate::bytes::extend_with_f32s;
 use crate::depth::DEPTH_FORMAT;
 use crate::mesh_pipeline::slot_stride;
+use crate::shadow::CUBE_FACES;
 use crate::shadow::FrameShadows;
+use crate::{MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS};
 
 /// Pushes what casts a shadow a little away from the light, in steps of
 /// the map's depth precision, so a lit surface does not shade itself
@@ -26,15 +27,27 @@ const CASTER_VIEW_BINDING: u32 = 4;
 /// Size of one `mat4x4<f32>`.
 const VIEW_SIZE: u32 = 64;
 /// The slot of the sun's view; the spots' follow it, in the order of their
-/// layers.
+/// layers, then the faces of the point lights' cubes, in the order of
+/// theirs.
 pub(crate) const SUN_VIEW: u32 = 0;
-// `MAX_SPOT_SHADOWS` is a handful.
-#[allow(clippy::cast_possible_truncation)]
-const VIEW_SLOTS: u32 = 1 + MAX_SPOT_SHADOWS as u32;
+const SPOT_VIEWS: usize = 1;
+const POINT_VIEWS: usize = SPOT_VIEWS + MAX_SPOT_SHADOWS;
+const VIEW_SLOTS: usize = POINT_VIEWS + MAX_POINT_SHADOWS * CUBE_FACES;
 
 /// The slot of the view of the spot whose shadow is in `layer`.
-pub(crate) const fn spot_view(layer: u32) -> u32 {
-    SUN_VIEW + 1 + layer
+pub(crate) fn spot_view(layer: usize) -> u32 {
+    slot(SPOT_VIEWS + layer)
+}
+
+/// The slot of the view of the face of the point lights' cubes in `layer`
+/// of their maps.
+pub(crate) fn point_view(layer: usize) -> u32 {
+    slot(POINT_VIEWS + layer)
+}
+
+/// `slot` as the GPU counts it: there are only a few.
+fn slot(slot: usize) -> u32 {
+    u32::try_from(slot).unwrap_or(u32::MAX)
 }
 
 /// The pipelines that draw shadow casters, plain and skinned, and the
@@ -81,7 +94,7 @@ impl ShadowPipeline {
         });
         let views = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("shadow views"),
-            size: u64::from(view_stride) * u64::from(VIEW_SLOTS),
+            size: u64::from(view_stride) * VIEW_SLOTS as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -128,15 +141,19 @@ impl ShadowPipeline {
     /// each in its slot.
     pub(crate) fn upload_views(&mut self, queue: &wgpu::Queue, shadows: &FrameShadows) {
         let sun = shadows.sun.map(|sun| sun.view_projection);
-        let spots = shadows.spots().map(|spot| Some(spot.view_projection));
+        let spots = shadows
+            .spots
+            .iter()
+            .map(|spot| spot.map(|spot| spot.view_projection));
+        let faces = shadows.points.iter().flat_map(|point| {
+            (0..CUBE_FACES).map(move |face| point.map(|point| point.faces[face]))
+        });
         self.staging.clear();
-        for view in std::iter::once(sun).chain(spots) {
+        let padding = (self.view_stride - VIEW_SIZE) as usize;
+        for view in std::iter::once(sun).chain(spots).chain(faces) {
             let matrix = view.unwrap_or(Mat4::IDENTITY);
             extend_with_f32s(&mut self.staging, matrix.to_columns().as_flattened());
-            self.staging.resize(
-                self.staging.len() + (self.view_stride - VIEW_SIZE) as usize,
-                0,
-            );
+            self.staging.resize(self.staging.len() + padding, 0);
         }
         queue.write_buffer(&self.views, 0, &self.staging);
     }

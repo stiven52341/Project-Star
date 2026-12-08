@@ -1,7 +1,7 @@
 //! The textures shadows are drawn into, and how 3D draws read them.
 
 use crate::depth::{DEPTH_FORMAT, FARTHEST_DEPTH};
-use crate::shadow::FrameShadows;
+use crate::shadow::{CUBE_FACES, FrameShadows};
 
 /// The size of a map no light casts a shadow into: the 3D draws still bind
 /// one, which they never read.
@@ -83,6 +83,8 @@ pub(crate) struct ShadowMaps {
     pub(crate) sun: ShadowMap,
     /// The spots': one layer each.
     pub(crate) spots: ShadowMap,
+    /// The point lights': six layers each, the faces of a cube.
+    pub(crate) points: ShadowMap,
     /// Compares a depth with the maps', blending the four nearest texels,
     /// so the edges of shadows are not stairs.
     sampler: wgpu::Sampler,
@@ -104,6 +106,7 @@ impl ShadowMaps {
         Self {
             sun: ShadowMap::new(device, UNUSED),
             spots: ShadowMap::new(device, UNUSED),
+            points: ShadowMap::new(device, UNUSED),
             sampler,
         }
     }
@@ -112,18 +115,23 @@ impl ShadowMaps {
     /// whether any was remade.
     pub(crate) fn fit(&mut self, device: &wgpu::Device, shadows: &FrameShadows) -> bool {
         let sun = shadows.sun.map_or(UNUSED, |sun| (sun.texels, 1));
-        let spot_layers = u32::try_from(shadows.spots().count()).unwrap_or(u32::MAX);
-        let spots = if spot_layers == 0 {
-            UNUSED
-        } else {
-            (shadows.spot_texels, spot_layers)
-        };
+        let spots = layers(shadows.spot_texels, shadows.spots().count());
+        let points = layers(shadows.point_texels, shadows.points().count() * CUBE_FACES);
         let sun_remade = self.sun.resize(device, sun);
-        self.spots.resize(device, spots) || sun_remade
+        let spots_remade = self.spots.resize(device, spots);
+        self.points.resize(device, points) || sun_remade || spots_remade
     }
 
     pub(crate) const fn sampler(&self) -> &wgpu::Sampler {
         &self.sampler
+    }
+}
+
+/// The size of a map of `count` layers `texels` wide: unused if empty.
+fn layers(texels: u32, count: usize) -> (u32, u32) {
+    match u32::try_from(count) {
+        Ok(0) | Err(_) => UNUSED,
+        Ok(count) => (texels, count),
     }
 }
 
@@ -132,6 +140,7 @@ impl ShadowMaps {
 pub(crate) const SUN_MAP_BINDING: u32 = 1;
 pub(crate) const SAMPLER_BINDING: u32 = 2;
 pub(crate) const SPOT_MAPS_BINDING: u32 = 3;
+pub(crate) const POINT_MAPS_BINDING: u32 = 5;
 
 const fn map_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
@@ -148,7 +157,7 @@ const fn map_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 
 /// How the lights' bind group holds the maps: depth textures in layers and
 /// their comparing sampler, after the lights' uniforms.
-pub(crate) const MAP_ENTRIES: [wgpu::BindGroupLayoutEntry; 3] = [
+pub(crate) const MAP_ENTRIES: [wgpu::BindGroupLayoutEntry; 4] = [
     map_entry(SUN_MAP_BINDING),
     wgpu::BindGroupLayoutEntry {
         binding: SAMPLER_BINDING,
@@ -157,6 +166,7 @@ pub(crate) const MAP_ENTRIES: [wgpu::BindGroupLayoutEntry; 3] = [
         count: None,
     },
     map_entry(SPOT_MAPS_BINDING),
+    map_entry(POINT_MAPS_BINDING),
 ];
 
 /// Starts drawing what casts a shadow into the map `layer`, from scratch:

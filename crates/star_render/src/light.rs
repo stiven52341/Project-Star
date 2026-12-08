@@ -78,6 +78,11 @@ pub struct PointLight {
     pub intensity: f32,
     /// Beyond this distance it lights nothing; it must be positive.
     pub range: f32,
+    /// The size of the shadow it casts, if it casts one. Only the first
+    /// [`MAX_POINT_SHADOWS`](crate::MAX_POINT_SHADOWS) point lights of a
+    /// frame with a shadow cast it, each drawing its casters six times; the
+    /// maps of all of them are as sharp as the sharpest one.
+    pub shadow: Option<ShadowResolution>,
 }
 
 /// How wide spot lights shine when nothing says otherwise: 30° from their
@@ -151,8 +156,9 @@ impl From<PointLight> for Light {
 /// `vec4<f32>` each, and the shadows they cast.
 pub(crate) const LIGHTS_SIZE: usize = 16 * 3 + MAX_LIGHTS * GPU_LIGHT_SIZE + SHADOWS_SIZE;
 const GPU_LIGHT_SIZE: usize = 64;
-/// Where a spot's light keeps one more than the layer of its shadow (0 for
-/// none): the `z` of its cone.
+/// Where a spot keeps one more than the layer of its shadow, and a point
+/// light one more than its cube of shadows (0 for none): the `z` of the
+/// cone.
 const SHADOW_LAYER: usize = 14;
 /// The `w` of a light's position: a direction, a point or a spot.
 const DIRECTION: f32 = 0.0;
@@ -188,8 +194,11 @@ pub(crate) fn encode_lights(
     let mut shadowed: u32 = 0;
     for (index, light) in lights.iter().take(MAX_LIGHTS).enumerate() {
         if let Some(mut values) = gpu_light(light, radiance) {
-            if let Some(layer) = shadows.spot_layer(index) {
-                // At most `MAX_SPOT_SHADOWS`, exact as `f32`.
+            let shadow = shadows
+                .spot_layer(index)
+                .or_else(|| shadows.point_cube(index));
+            if let Some(layer) = shadow {
+                // At most a handful, exact as `f32`.
                 #[allow(clippy::cast_precision_loss)]
                 let layer = (layer + 1) as f32;
                 values[SHADOW_LAYER] = layer;
@@ -313,10 +322,17 @@ mod tests {
             view_projection: Mat4::IDENTITY,
             spread: 0.5,
         };
+        let point_shadow = crate::shadow::PointShadow {
+            light: 4,
+            faces: [Mat4::from_scale(Vec3::new(3.0, 3.0, 3.0)); 6],
+            spread: 0.75,
+        };
         let shadows = FrameShadows {
             sun: Some(sun_shadow),
             spots: [Some(spot_shadow), None, None, None],
             spot_texels: 256,
+            points: [Some(point_shadow), None],
+            point_texels: 128,
         };
         let mut bytes = Vec::new();
 
@@ -329,6 +345,14 @@ mod tests {
                 sun(Vec3::UP),
                 sun(Vec3::UP),
                 spot(DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND).into(),
+                PointLight {
+                    position: Vec3::ZERO,
+                    color: Color::WHITE,
+                    intensity: 1.0,
+                    range: 1.0,
+                    shadow: None,
+                }
+                .into(),
             ],
             &shadows,
             |color| color,
@@ -336,13 +360,19 @@ mod tests {
 
         let float = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
         assert_eq!(bytes.len(), LIGHTS_SIZE);
-        assert_eq!(count(&bytes), 3);
+        assert_eq!(count(&bytes), 4);
         assert_eq!(&bytes[36..40], &2u32.to_le_bytes(), "the second written");
         let third_light = 48 + 2 * GPU_LIGHT_SIZE;
         assert_eq!(
             float(third_light + 4 * SHADOW_LAYER),
             1.0,
             "the first layer"
+        );
+        let fourth_light = third_light + GPU_LIGHT_SIZE;
+        assert_eq!(
+            float(fourth_light + 4 * SHADOW_LAYER),
+            1.0,
+            "the first cube"
         );
         let shadows_at = 48 + MAX_LIGHTS * GPU_LIGHT_SIZE;
         assert_eq!(float(shadows_at), 2.0, "the sun's view");
@@ -351,6 +381,12 @@ mod tests {
         let spot_texel = shadows_at + 80 + 4 * 64;
         assert_eq!(float(spot_texel), 1.0 / 256.0);
         assert_eq!(float(spot_texel + 16), 0.5, "the first spot's spread");
+        let point_views = spot_texel + 32;
+        assert_eq!(float(point_views + 5 * 64), 3.0, "its last face");
+        assert_eq!(float(point_views + 6 * 64), 1.0, "no second cube");
+        let point_texel = point_views + 12 * 64;
+        assert_eq!(float(point_texel), 1.0 / 128.0);
+        assert_eq!(float(point_texel + 4), 0.75, "the first cube's spread");
     }
 
     #[test]
@@ -361,6 +397,7 @@ mod tests {
                 color: Color::WHITE,
                 intensity: 1.0,
                 range,
+                shadow: None,
             }
             .into()
         };

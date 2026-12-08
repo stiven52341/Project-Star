@@ -2,19 +2,25 @@
 
 use star_math::Mat4;
 
-use super::{FrameShadows, MAX_SPOT_SHADOWS};
+use super::{CUBE_FACES, FrameShadows, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS};
 use crate::bytes::extend_with_f32s;
 
 /// Size of the shadows' part of the `Lights` struct of `surface.wgsl`: the
 /// sun's view and texel sizes, the spots' views, the width of a texel of
-/// their maps and how each spreads with distance.
-pub(crate) const SHADOWS_SIZE: usize =
-    MATRIX_SIZE + VECTOR_SIZE + MAX_SPOT_SHADOWS * MATRIX_SIZE + 2 * VECTOR_SIZE;
+/// their maps and how each spreads with distance, and the same for the
+/// faces of the point lights' cubes.
+pub(crate) const SHADOWS_SIZE: usize = MATRIX_SIZE
+    + VECTOR_SIZE
+    + MAX_SPOT_SHADOWS * MATRIX_SIZE
+    + 2 * VECTOR_SIZE
+    + MAX_POINT_SHADOWS * CUBE_FACES * MATRIX_SIZE
+    + VECTOR_SIZE;
 const MATRIX_SIZE: usize = 64;
 const VECTOR_SIZE: usize = 16;
 
-// The spreads of the spots fill one `vec4<f32>`.
-const _: () = assert!(MAX_SPOT_SHADOWS == 4);
+// The spreads of the spots fill one `vec4<f32>`, and those of the point
+// lights another, after the width of their texels.
+const _: () = assert!(MAX_SPOT_SHADOWS == 4 && MAX_POINT_SHADOWS == 2);
 
 /// Writes `shadows`: where each map is, as seen from its light, and how
 /// wide its texels are: across the map (from 0 to 1) and in the world.
@@ -36,6 +42,15 @@ pub(crate) fn encode_shadows(bytes: &mut Vec<u8>, shadows: &FrameShadows) {
         .spots
         .map(|spot| spot.map_or(0.0, |spot| spot.spread));
     extend_with_f32s(bytes, &spreads);
+    for point in &shadows.points {
+        for face in 0..CUBE_FACES {
+            matrix(bytes, point.map(|point| point.faces[face]));
+        }
+    }
+    let [first, second] = shadows
+        .points
+        .map(|point| point.map_or(0.0, |point| point.spread));
+    extend_with_f32s(bytes, &[across(shadows.point_texels), first, second, 0.0]);
     debug_assert_eq!(bytes.len() - start, SHADOWS_SIZE);
 }
 

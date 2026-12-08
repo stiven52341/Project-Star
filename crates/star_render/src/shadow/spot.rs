@@ -6,8 +6,8 @@ use std::f32::consts::PI;
 
 use star_math::Mat4;
 
-use super::{MAX_SPOT_SHADOWS, up_for};
-use crate::{Light, MAX_LIGHTS, MAX_SPOT_ANGLE, SpotLight};
+use super::{MAX_SPOT_SHADOWS, NEAR_SHARE, casters, packed, up_for};
+use crate::{Light, MAX_SPOT_ANGLE, SpotLight};
 
 /// The map sees a little wider than the cone, so the filtering at its edge
 /// still reads inside the map.
@@ -15,9 +15,6 @@ const MARGIN: f32 = 1.1;
 /// The widest a spot's map sees, in radians: a perspective of half a turn
 /// would see nothing.
 const WIDEST_VIEW: f32 = PI * 0.95;
-/// What is nearer to the spot than this share of its range casts no
-/// shadow: depth is kept precise over the rest.
-const NEAR_SHARE: f32 = 0.01;
 
 /// A spot light that casts a shadow in a frame, and how it is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,24 +38,15 @@ pub(crate) fn spot_shadows(
     lights: &[Light],
     max_texels: u32,
 ) -> ([Option<SpotShadow>; MAX_SPOT_SHADOWS], u32) {
-    let casting = || {
-        lights
-            .iter()
-            .take(MAX_LIGHTS)
-            .enumerate()
-            .filter_map(|(index, light)| match *light {
-                Light::Spot(spot) => Some((index, spot, spot.shadow?)),
-                _ => None,
-            })
-            .take(MAX_SPOT_SHADOWS)
-    };
-    let texels = casting()
-        .map(|(_, _, resolution)| resolution.texels())
-        .max()
-        .unwrap_or(0)
-        .min(max_texels);
-    let mut shadows = [None; MAX_SPOT_SHADOWS];
-    let fitted = casting().filter_map(|(light, spot, _)| {
+    let (casting, texels) = casters::<_, MAX_SPOT_SHADOWS>(
+        lights,
+        |light| match *light {
+            Light::Spot(spot) => Some((spot, spot.shadow?)),
+            _ => None,
+        },
+        max_texels,
+    );
+    let fitted = casting.into_iter().flatten().filter_map(|(light, spot)| {
         let (view_projection, spread) = fit_spot(&spot, texels)?;
         Some(SpotShadow {
             light,
@@ -66,10 +54,7 @@ pub(crate) fn spot_shadows(
             spread,
         })
     });
-    for (slot, shadow) in shadows.iter_mut().zip(fitted) {
-        *slot = Some(shadow);
-    }
-    (shadows, texels)
+    (packed(fitted), texels)
 }
 
 /// The view from `spot` over its cone, on a map of `texels`, and how wide

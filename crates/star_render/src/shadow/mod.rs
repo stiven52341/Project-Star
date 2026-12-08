@@ -2,17 +2,20 @@
 //! of the world they are drawn from (decision 95).
 
 mod gpu;
+mod point;
 mod spot;
 mod sun;
 
 use star_math::Vec3;
 
 pub(crate) use gpu::{SHADOWS_SIZE, encode_shadows};
+pub use point::MAX_POINT_SHADOWS;
+pub(crate) use point::{CUBE_FACES, PointShadow};
 pub(crate) use spot::SpotShadow;
 pub use sun::SUN_SHADOW_DISTANCE;
 pub(crate) use sun::SunShadow;
 
-use crate::{Camera, Light};
+use crate::{Camera, Light, MAX_LIGHTS};
 
 /// How many texels wide a light's shadow map is: more gives sharper
 /// shadows, and costs more memory and drawing time.
@@ -50,6 +53,43 @@ impl ShadowResolution {
 /// that ask for it; later ones light without a shadow.
 pub const MAX_SPOT_SHADOWS: usize = 4;
 
+/// What is nearer to a spot or a lamp than this share of its range casts
+/// no shadow: depth is kept precise over the rest.
+const NEAR_SHARE: f32 = 0.01;
+
+/// The first `LIMIT` lights of `lights` that cast a shadow, by their
+/// position among them, as `casts` gives them (with the resolution they
+/// ask for), and how many texels wide their maps are: the most any of
+/// them asks for, and at most `max_texels`; 0 if none casts one.
+fn casters<T, const LIMIT: usize>(
+    lights: &[Light],
+    casts: impl Fn(&Light) -> Option<(T, ShadowResolution)>,
+    max_texels: u32,
+) -> ([Option<(usize, T)>; LIMIT], u32) {
+    let mut texels = 0;
+    let casting = lights
+        .iter()
+        .take(MAX_LIGHTS)
+        .enumerate()
+        .filter_map(|(index, light)| {
+            let (caster, resolution) = casts(light)?;
+            texels = texels.max(resolution.texels());
+            Some((index, caster))
+        })
+        .take(LIMIT);
+    let casting = packed(casting);
+    (casting, texels.min(max_texels))
+}
+
+/// The first `LIMIT` of `items`, one after the other from the first.
+fn packed<T, const LIMIT: usize>(items: impl Iterator<Item = T>) -> [Option<T>; LIMIT] {
+    let mut slots = [const { None }; LIMIT];
+    for (slot, item) in slots.iter_mut().zip(items) {
+        *slot = Some(item);
+    }
+    slots
+}
+
 /// Under this, a light shines (almost) straight up or down, and the view
 /// from it turns around another axis.
 const PARALLEL: f32 = 1e-4;
@@ -71,6 +111,10 @@ pub(crate) struct FrameShadows {
     pub(crate) spots: [Option<SpotShadow>; MAX_SPOT_SHADOWS],
     /// How many texels wide each spot's map is.
     pub(crate) spot_texels: u32,
+    /// One after the other from the first: the rest are `None`.
+    pub(crate) points: [Option<PointShadow>; MAX_POINT_SHADOWS],
+    /// How many texels wide each face of a point light's cube is.
+    pub(crate) point_texels: u32,
 }
 
 impl FrameShadows {
@@ -85,10 +129,13 @@ impl FrameShadows {
         max_texels: u32,
     ) -> Self {
         let (spots, spot_texels) = spot::spot_shadows(lights, max_texels);
+        let (points, point_texels) = point::point_shadows(lights, max_texels);
         Self {
             sun: sun::sun_shadow(lights, camera, aspect_ratio, max_texels),
             spots,
             spot_texels,
+            points,
+            point_texels,
         }
     }
 
@@ -103,12 +150,27 @@ impl FrameShadows {
     pub(crate) fn spot_layer(&self, light: usize) -> Option<usize> {
         self.spots().position(|shadow| shadow.light == light)
     }
+
+    /// The point lights that cast a shadow, in the order of their cubes.
+    pub(crate) fn points(&self) -> impl Iterator<Item = &PointShadow> {
+        self.points.iter().flatten()
+    }
+
+    /// Which cube of the point lights' maps holds the shadow of the light
+    /// in position `light` of the frame, if it casts one: its faces are
+    /// the [`CUBE_FACES`] layers from `cube * CUBE_FACES`.
+    #[must_use]
+    pub(crate) fn point_cube(&self, light: usize) -> Option<usize> {
+        self.points().position(|shadow| shadow.light == light)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Color, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, DirectionalLight, SpotLight};
+    use crate::{
+        Color, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, DirectionalLight, PointLight, SpotLight,
+    };
 
     #[test]
     fn resolutions_grow_from_the_lowest() {
@@ -119,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn frames_gather_the_shadows_of_suns_and_spots() {
+    fn frames_gather_the_shadows_of_every_kind_of_light() {
         let spot = SpotLight {
             position: Vec3::new(0.0, 3.0, 0.0),
             direction: Vec3::new(0.0, -1.0, 0.0),
@@ -136,9 +198,17 @@ mod tests {
             intensity: 1.0,
             shadow: Some(ShadowResolution::High),
         };
+        let lamp = PointLight {
+            position: Vec3::new(0.0, 3.0, 0.0),
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 5.0,
+            shadow: Some(ShadowResolution::Medium),
+        };
         let lights = [
             spot.into(),
             sun.into(),
+            lamp.into(),
             SpotLight {
                 shadow: None,
                 ..spot
@@ -152,9 +222,12 @@ mod tests {
 
         assert_eq!(shadows.sun.unwrap().light, 1);
         assert_eq!(shadows.spot_layer(0), Some(0));
-        assert_eq!(shadows.spot_layer(2), None);
-        assert_eq!(shadows.spot_layer(3), Some(1));
+        assert_eq!(shadows.spot_layer(3), None);
+        assert_eq!(shadows.spot_layer(4), Some(1));
         assert_eq!(shadows.spot_texels, 512);
+        assert_eq!(shadows.point_cube(2), Some(0));
+        assert_eq!(shadows.point_cube(0), None);
+        assert_eq!(shadows.point_texels, 1024);
         assert_eq!(
             FrameShadows::of(&[], &camera, 1.0, 8192),
             FrameShadows::default()

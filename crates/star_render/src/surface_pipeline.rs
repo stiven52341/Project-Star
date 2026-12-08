@@ -12,7 +12,8 @@ use crate::light::{LIGHTS_SIZE, encode_lights};
 use crate::mesh_pipeline::slot_stride;
 use crate::shadow::FrameShadows;
 use crate::shadow_map::{
-    MAP_ENTRIES, SAMPLER_BINDING, SPOT_MAPS_BINDING, SUN_MAP_BINDING, ShadowMaps,
+    MAP_ENTRIES, POINT_MAPS_BINDING, SAMPLER_BINDING, SPOT_MAPS_BINDING, SUN_MAP_BINDING,
+    ShadowMaps,
 };
 use crate::shadow_pipeline::{ShadowParts, ShadowPipeline};
 use crate::skinning::JointBuffer;
@@ -397,7 +398,7 @@ impl SurfacePipeline {
 /// The layout and buffer of the lights of a frame, shared by every 3D
 /// draw.
 fn create_lights(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::Buffer) {
-    let [sun_entry, sampler_entry, spots_entry] = MAP_ENTRIES;
+    let [sun_entry, sampler_entry, spots_entry, points_entry] = MAP_ENTRIES;
     let lights_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("3D lights"),
         entries: &[
@@ -414,6 +415,7 @@ fn create_lights(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::Buffer)
             sun_entry,
             sampler_entry,
             spots_entry,
+            points_entry,
         ],
     });
     let lights_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -451,6 +453,10 @@ fn bind_lights(
             wgpu::BindGroupEntry {
                 binding: SPOT_MAPS_BINDING,
                 resource: wgpu::BindingResource::TextureView(maps.spots.view()),
+            },
+            wgpu::BindGroupEntry {
+                binding: POINT_MAPS_BINDING,
+                resource: wgpu::BindingResource::TextureView(maps.points.view()),
             },
         ],
     })

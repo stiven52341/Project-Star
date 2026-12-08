@@ -455,6 +455,7 @@ fn point_lights_fade_with_distance_and_end_at_their_range() {
         color: Color::WHITE,
         intensity: 1.0,
         range,
+        shadow: None,
     };
 
     let near = lit_center(lamp(0.5, 10.0));
@@ -691,6 +692,66 @@ fn spots_cast_shadows_of_what_stands_in_their_cone() {
     assert_eq!(shaded, 0);
     assert!(lit_side > 20, "{lit_side}");
     assert!(lit_side.abs_diff(side) <= 2, "{lit_side} {side}: no acne");
+}
+
+/// A point light at `position`, casting a shadow of `shadow`.
+fn lamp_at(position: Vec3, shadow: Option<ShadowResolution>) -> PointLight {
+    PointLight {
+        position,
+        color: Color::WHITE,
+        intensity: 40.0,
+        range: 20.0,
+        shadow,
+    }
+}
+
+/// The center and side of the view of the ground lit by `lamp`, with a
+/// block of `size` at `block` in its way, after another point light that
+/// casts its shadows first, in the first cube.
+fn lamp_shades(lamp: PointLight, block: Vec3, size: f32) -> (u8, u8) {
+    let mut scene = ShadowScene::new();
+    let cube = scene
+        .gpu
+        .scene
+        .create_mesh_3d(&MeshData::cube(Vec3::ONE * size).unwrap())
+        .unwrap();
+    // Far enough not to light the view.
+    let elsewhere = PointLight {
+        range: 5.0,
+        ..lamp_at(Vec3::new(10.0, 6.0, 0.0), Some(ShadowResolution::Low))
+    };
+    let mut frame = scene.frame_lit_by(&[elsewhere.into(), lamp.into()]);
+    frame.draw_mesh_3d(cube, MATTE_WHITE, Mat4::from_translation(block));
+    scene.center_and_side(&frame)
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn point_lights_cast_shadows_below_them() {
+    let above = Vec3::new(0.0, 6.0, 0.0);
+    let block = Vec3::new(0.0, 3.0, 0.0);
+
+    let (lit, lit_side) = lamp_shades(lamp_at(above, None), block, 1.0);
+    let (shaded, side) = lamp_shades(lamp_at(above, Some(ShadowResolution::Medium)), block, 1.0);
+
+    assert!(lit > 100, "{lit}");
+    assert_eq!(shaded, 0);
+    assert!(lit_side > 20, "{lit_side}");
+    assert!(lit_side.abs_diff(side) <= 2, "{lit_side} {side}: no acne");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn point_lights_cast_shadows_to_their_sides() {
+    // Low and to the left, looking at the center of the view along +x.
+    let beside = Vec3::new(-3.0, 0.5, 0.0);
+    let block = Vec3::new(-1.5, 0.25, 0.0);
+
+    let (lit, _) = lamp_shades(lamp_at(beside, None), block, 0.5);
+    let (shaded, _) = lamp_shades(lamp_at(beside, Some(ShadowResolution::Medium)), block, 0.5);
+
+    assert!(lit > 100, "{lit}");
+    assert_eq!(shaded, 0);
 }
 
 #[test]

@@ -160,6 +160,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 1.0,
             range: 2.0,
+            shadow: None,
         };
         let lights = [
             lamp.into(),

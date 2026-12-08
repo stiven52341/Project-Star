@@ -1,6 +1,6 @@
 // Draws 3D meshes with metallic-roughness materials (Cook-Torrance: GGX
 // distribution, Smith geometry, Schlick's Fresnel) lit by the frame's
-// lights, the sun and some spots casting shadows. Each draw binds its own
+// lights, the sun, some spots and some point lights casting shadows. Each draw binds its own
 // transforms and material through a dynamic uniform offset; the lights are
 // shared by the whole frame. The `vs_shadow` entry points draw the same
 // meshes into a shadow map, as its light sees them.
@@ -18,6 +18,9 @@ const POINT: f32 = 1.0;
 const SPOT: f32 = 2.0;
 // The most spots that cast a shadow; as `MAX_SPOT_SHADOWS` of the renderer.
 const MAX_SPOT_SHADOWS: u32 = 4u;
+// The same for point lights, each with a cube of six faces.
+const MAX_POINT_SHADOWS: u32 = 2u;
+const CUBE_FACES: u32 = 6u;
 // How far a point is lifted along its surface's normal before its shadow
 // is looked up, in texels of the map: a lit surface must not shade itself.
 const SHADOW_NORMAL_OFFSET: f32 = 1.5;
@@ -43,7 +46,8 @@ struct Light {
     // xyz: where a spot points.
     axis: vec4<f32>,
     // x: cosine of the edge of a spot's cone; y: of where it starts to fade;
-    // z: one more than the layer of its shadow, 0 if it casts none.
+    // z: one more than the layer of a spot's shadow, or than the cube of a
+    // point light's, 0 if it casts none.
     cone: vec4<f32>,
 }
 
@@ -66,6 +70,12 @@ struct Lights {
     spot_texel: vec4<f32>,
     // How wide one texel of each spot's map is one world unit away from it.
     spot_spreads: vec4<f32>,
+    // The faces of the point lights' cubes: +x, -x, +y, -y, +z, -z of the
+    // first, then of the second.
+    point_views: array<mat4x4<f32>, MAX_POINT_SHADOWS * CUBE_FACES>,
+    // x: the width of one texel across their maps; y, z: how wide one
+    // texel of each cube is one world unit away from its light.
+    point_texel: vec4<f32>,
 }
 
 @group(0) @binding(0)
@@ -83,6 +93,8 @@ var spot_maps: texture_depth_2d_array;
 // `vs_shadow` entry points read it.
 @group(1) @binding(4)
 var<uniform> caster_view: mat4x4<f32>;
+@group(1) @binding(5)
+var point_maps: texture_depth_2d_array;
 
 @group(2) @binding(0)
 var base_color_texture: texture_2d<f32>;
@@ -209,6 +221,35 @@ fn in_spotlight(layer: u32, position: vec3<f32>, normal: vec3<f32>, distance: f3
     return in_light(spot_maps, layer, on_map, lights.spot_texel.x);
 }
 
+// Which face of a cube sees a point `away` from its center: along the
+// axis it is farthest along, in the order of `point_views`.
+fn cube_face(away: vec3<f32>) -> u32 {
+    let size = abs(away);
+    if size.x >= size.y && size.x >= size.z {
+        return select(1u, 0u, away.x >= 0.0);
+    }
+    if size.y >= size.z {
+        return select(3u, 2u, away.y >= 0.0);
+    }
+    return select(5u, 4u, away.z >= 0.0);
+}
+
+// How much of the point light at `center` whose shadows are in `cube`
+// reaches `position`, `distance` away from it.
+fn in_lamplight(
+    cube: u32,
+    center: vec3<f32>,
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    distance: f32,
+) -> f32 {
+    let spread = select(lights.point_texel.z, lights.point_texel.y, cube == 0u);
+    let lifted = position + normal * spread * distance * SHADOW_NORMAL_OFFSET;
+    let layer = cube * CUBE_FACES + cube_face(lifted - center);
+    let on_map = lights.point_views[layer] * vec4<f32>(lifted, 1.0);
+    return in_light(point_maps, layer, on_map, lights.point_texel.x);
+}
+
 fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
     let alpha = roughness * roughness;
     let alpha_squared = alpha * alpha;
@@ -295,6 +336,11 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
                 let layer = min(u32(light.cone.z) - 1u, MAX_SPOT_SHADOWS - 1u);
                 radiance = radiance * in_spotlight(layer, input.world_position, normal, distance);
             }
+        }
+        if light.position.w == POINT && light.cone.z > 0.0 {
+            let cube = min(u32(light.cone.z) - 1u, MAX_POINT_SHADOWS - 1u);
+            let center = light.position.xyz;
+            radiance = radiance * in_lamplight(cube, center, input.world_position, normal, distance);
         }
         if index + 1u == lights.count.y {
             radiance = radiance * in_sunlight(input.world_position, normal);

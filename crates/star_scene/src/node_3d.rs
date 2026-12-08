@@ -85,6 +85,7 @@ impl LightNode {
                 color,
                 intensity,
                 range,
+                shadow: None,
             }
             .into(),
             Self::Spot {

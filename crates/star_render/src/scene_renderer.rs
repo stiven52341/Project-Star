@@ -6,9 +6,9 @@ use wgpu::util::DeviceExt as _;
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
-use crate::shadow::FrameShadows;
+use crate::shadow::{CUBE_FACES, FrameShadows};
 use crate::shadow_map::begin_shadow_pass;
-use crate::shadow_pipeline::{SUN_VIEW, spot_view};
+use crate::shadow_pipeline::{SUN_VIEW, point_view, spot_view};
 use crate::sprite_pipeline::{SpriteLights, SpritePipeline};
 use crate::store::Store;
 use crate::surface_pipeline::{FrameLights, GpuSurfaceMesh, SurfacePipeline, SurfaceUniforms};
@@ -344,10 +344,11 @@ impl SceneRenderer {
             .sun
             .and_then(|_| maps.sun.layer(0))
             .map(|layer| (SUN_VIEW, layer));
-        let spots = (0..)
-            .zip(shadows.spots())
-            .filter_map(|(layer, _)| Some((spot_view(layer), maps.spots.layer(layer as usize)?)));
-        for (view, layer) in sun.into_iter().chain(spots) {
+        let spots = (0..shadows.spots().count())
+            .filter_map(|layer| Some((spot_view(layer), maps.spots.layer(layer)?)));
+        let faces = (0..shadows.points().count() * CUBE_FACES)
+            .filter_map(|layer| Some((point_view(layer), maps.points.layer(layer)?)));
+        for (view, layer) in sun.into_iter().chain(spots).chain(faces) {
             self.encode_casters(&mut begin_shadow_pass(encoder, layer), frame, view)?;
         }
         Ok(())

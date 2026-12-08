@@ -1807,7 +1807,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             drawn with perspective over the cone up to the range; the sun
             keeps its own map. One shadow pass per light, its view chosen
             by a dynamic offset.
-      - [ ] S3. Shadows of point lights (six faces each).
+      - [x] S3. Shadows of point lights: `PointLight::shadow`, up to
+            `MAX_POINT_SHADOWS` (2) per frame, each a cube of six faces
+            drawn as six layers of one plain depth texture (arrays of cube
+            textures are missing on some GPUs), each face seeing a little
+            more than a right angle; the shader picks the face by the axis
+            a point is farthest along.
       - [ ] S4. The `Light` node's `shadows` and `shadow_resolution`, in
             scenes, in StarScript (compiled and interpreted, with a
             conformance test) and in the editor's inspector, and a

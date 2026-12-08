@@ -1,5 +1,5 @@
 //! 3D rendering test: meshes with PBR materials, lit by the sun, a moving
-//! lamp and a dim ambient light.
+//! lamp and a dim ambient light; the sun and the lamp cast shadows.
 //!
 //! A row of spheres goes from rough (left) to polished (right), the front
 //! ones plastic and the back ones metal; a checkered cube spins in the
@@ -133,6 +133,7 @@ impl Scene3d {
             color: LAMP_COLOR,
             intensity: LAMP_INTENSITY,
             range: LAMP_RANGE,
+            shadow: Some(ShadowResolution::Medium),
         }
     }
 }
