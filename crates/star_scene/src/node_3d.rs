@@ -4,7 +4,8 @@ use star_core::EngineResult;
 use star_ecs::World;
 use star_math::Vec3;
 use star_render::{
-    Color, DirectionalLight, Frame, Light, MAX_LIGHTS, Material, Mesh3dId, PointLight, SpotLight,
+    Color, DirectionalLight, Frame, Light, MAX_LIGHTS, Material, Mesh3dId, PointLight,
+    ShadowResolution, SpotLight,
 };
 
 use crate::{GlobalTransform3D, is_shown};
@@ -37,6 +38,8 @@ pub enum LightNode {
         color: Color,
         /// How bright it is.
         intensity: f32,
+        /// How sharp the shadow it casts is; `None` casts none.
+        shadow: Option<ShadowResolution>,
     },
     /// Light from the node's position, in every direction.
     Point {
@@ -46,6 +49,8 @@ pub enum LightNode {
         intensity: f32,
         /// Beyond this distance it lights nothing.
         range: f32,
+        /// How sharp the shadow it casts is; `None` casts none.
+        shadow: Option<ShadowResolution>,
     },
     /// Light from the node's position, in a cone along its -z axis.
     Spot {
@@ -59,33 +64,50 @@ pub enum LightNode {
         angle: f32,
         /// How much of the cone, from its edge inwards, fades: 0 to 1.
         blend: f32,
+        /// How sharp the shadow it casts is; `None` casts none.
+        shadow: Option<ShadowResolution>,
     },
 }
 
 impl LightNode {
+    /// How sharp the shadow the light casts is; `None` if it casts none.
+    #[must_use]
+    pub const fn shadow(self) -> Option<ShadowResolution> {
+        match self {
+            Self::Directional { shadow, .. }
+            | Self::Point { shadow, .. }
+            | Self::Spot { shadow, .. } => shadow,
+        }
+    }
+
     /// The light shining from a node placed at `global`.
     #[must_use]
     pub fn to_light(self, global: GlobalTransform3D) -> Light {
         let [_, _, backward, _] = global.matrix().to_columns();
         let forward = Vec3::new(-backward[0], -backward[1], -backward[2]);
         match self {
-            Self::Directional { color, intensity } => DirectionalLight {
+            Self::Directional {
+                color,
+                intensity,
+                shadow,
+            } => DirectionalLight {
                 direction: forward,
                 color,
                 intensity,
-                shadow: None,
+                shadow,
             }
             .into(),
             Self::Point {
                 color,
                 intensity,
                 range,
+                shadow,
             } => PointLight {
                 position: global.position(),
                 color,
                 intensity,
                 range,
-                shadow: None,
+                shadow,
             }
             .into(),
             Self::Spot {
@@ -94,6 +116,7 @@ impl LightNode {
                 range,
                 angle,
                 blend,
+                shadow,
             } => SpotLight {
                 position: global.position(),
                 direction: forward,
@@ -102,7 +125,7 @@ impl LightNode {
                 range,
                 angle,
                 blend,
-                shadow: None,
+                shadow,
             }
             .into(),
         }
@@ -185,6 +208,7 @@ mod tests {
                 LightNode::Directional {
                     color: Color::WHITE,
                     intensity: 1.0,
+                    shadow: Some(ShadowResolution::High),
                 },
             )
             .unwrap();
@@ -196,6 +220,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 1.0,
             range: 5.0,
+            shadow: None,
         };
         world.insert(lamp, bulb).unwrap();
         TransformPropagation::new().run(&mut world).unwrap();
@@ -209,10 +234,12 @@ mod tests {
                 Light::Directional(sun) => {
                     // Looking down after pitching -90°.
                     assert!((sun.direction - Vec3::new(0.0, -1.0, 0.0)).length() < EPSILON);
+                    assert_eq!(sun.shadow, Some(ShadowResolution::High));
                     found.0 = true;
                 }
                 Light::Point(lamp) => {
                     assert_eq!(lamp.position, Vec3::new(1.0, 2.0, 3.0));
+                    assert_eq!(lamp.shadow, None);
                     found.1 = true;
                 }
                 Light::Spot(_) => panic!("there are no spots"),
@@ -235,6 +262,7 @@ mod tests {
             range: 5.0,
             angle: 0.5,
             blend: 0.2,
+            shadow: Some(ShadowResolution::Low),
         };
         world.insert(node, lamp).unwrap();
         TransformPropagation::new().run(&mut world).unwrap();
@@ -248,6 +276,7 @@ mod tests {
         assert!((spot.position - Vec3::new(0.0, 4.0, 0.0)).length() < EPSILON);
         assert!((spot.direction - Vec3::new(0.0, -1.0, 0.0)).length() < EPSILON);
         assert!((spot.angle - 0.5).abs() < EPSILON);
+        assert_eq!(spot.shadow, Some(ShadowResolution::Low));
     }
 
     #[test]
@@ -262,6 +291,7 @@ mod tests {
                         color: Color::WHITE,
                         intensity: 1.0,
                         range: 1.0,
+                        shadow: None,
                     },
                 )
                 .unwrap();

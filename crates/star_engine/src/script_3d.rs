@@ -143,7 +143,9 @@ impl ScriptLight<'static> {
     #[must_use]
     pub const fn from_light(light: &LightNode) -> Self {
         match *light {
-            LightNode::Directional { color, intensity } => Self {
+            LightNode::Directional {
+                color, intensity, ..
+            } => Self {
                 kind: DIRECTIONAL,
                 color,
                 intensity,
@@ -155,6 +157,7 @@ impl ScriptLight<'static> {
                 color,
                 intensity,
                 range,
+                ..
             } => Self {
                 kind: POINT,
                 color,
@@ -169,6 +172,7 @@ impl ScriptLight<'static> {
                 range,
                 angle,
                 blend,
+                ..
             } => Self {
                 kind: SPOT,
                 color,
@@ -194,11 +198,13 @@ impl ScriptLight<'_> {
             DIRECTIONAL => Ok(LightNode::Directional {
                 color: self.color,
                 intensity: self.intensity,
+                shadow: None,
             }),
             POINT => Ok(LightNode::Point {
                 color: self.color,
                 intensity: self.intensity,
                 range: self.range,
+                shadow: None,
             }),
             SPOT if self.angle > 0.0 && self.angle < MAX_SPOT_ANGLE => Ok(LightNode::Spot {
                 color: self.color,
@@ -206,6 +212,7 @@ impl ScriptLight<'_> {
                 range: self.range,
                 angle: self.angle,
                 blend: self.blend.clamp(0.0, 1.0),
+                shadow: None,
             }),
             SPOT => Err(EngineError::Rendering(format!(
                 "a spot's angle is more than 0 and less than {MAX_SPOT_ANGLE} radians, not {}",
@@ -267,6 +274,7 @@ impl ScriptLight<'_> {
                 color,
                 intensity,
                 range,
+                ..
             } => Ok(Light2dNode::Point {
                 color,
                 intensity,
@@ -278,6 +286,7 @@ impl ScriptLight<'_> {
                 range,
                 angle,
                 blend,
+                ..
             } => Ok(Light2dNode::Spot {
                 color,
                 intensity,
@@ -390,6 +399,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 2.0,
             range: 3.0,
+            shadow: None,
         };
         assert_eq!(ScriptLight::from_light(&lamp).to_light().unwrap(), lamp);
     }

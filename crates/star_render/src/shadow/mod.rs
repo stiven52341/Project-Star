@@ -47,6 +47,14 @@ impl ShadowResolution {
             Self::Ultra => 4096,
         }
     }
+
+    /// The resolution whose maps are `texels` wide; `None` if none is.
+    #[must_use]
+    pub fn from_texels(texels: u32) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|resolution| resolution.texels() == texels)
+    }
 }
 
 /// The most spot lights that cast a shadow in one frame: the first ones
@@ -171,6 +179,17 @@ mod tests {
     use crate::{
         Color, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, DirectionalLight, PointLight, SpotLight,
     };
+
+    #[test]
+    fn resolutions_are_found_by_their_texels() {
+        for resolution in ShadowResolution::ALL {
+            assert_eq!(
+                ShadowResolution::from_texels(resolution.texels()),
+                Some(resolution)
+            );
+        }
+        assert_eq!(ShadowResolution::from_texels(1000), None);
+    }
 
     #[test]
     fn resolutions_grow_from_the_lowest() {

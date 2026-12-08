@@ -244,8 +244,10 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   `rings`; and its material: `color`, `metallic`, `roughness`, `texture`,
   `filter`) and an optional `[node.light]` (`kind` `directional`, `point`
   or `spot`, `color` of three numbers, `intensity`, the `range` of point
-  lights and spots, and the `angle` in radians and `blend` of spots)
-  and an optional `[node.body_3d]` (see Physics). Cameras are an optional
+  lights and spots, the `angle` in radians and `blend` of spots, and
+  `shadows = true` with an optional `shadow_resolution` of 512, 1024,
+  2048 or 4096 texels, 1024 when left out, which only goes with
+  `shadows`) and an optional `[node.body_3d]` (see Physics). Cameras are an optional
   `[node.camera]` (`view_height`, `main`) on 2D nodes and
   `[node.camera_3d]` (`fov` in radians, `main`) on 3D ones; what they
   leave out takes its default, and the editor draws what each one sees.

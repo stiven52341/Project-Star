@@ -1816,7 +1816,18 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [ ] S4. The `Light` node's `shadows` and `shadow_resolution`, in
             scenes, in StarScript (compiled and interpreted, with a
             conformance test) and in the editor's inspector, and a
-            project's highest shadow resolution.
+            project's highest shadow resolution. In parts:
+        - [x] S4a. Scenes and engine: `LightNode`'s `shadow`, written in
+              `[node.light]` as `shadows = true` and an optional
+              `shadow_resolution` in texels, shone by the renderer.
+        - [ ] S4b. StarScript: `Light.shadows` and
+              `Light.shadow_resolution` (an `int` of texels), compiled and
+              interpreted, with a conformance program; scenes loaded by
+              scripts keep them.
+        - [ ] S4c. The editor: inspector rows, and the scene view drawing
+              shadows.
+        - [ ] S4d. A project's highest shadow resolution in
+              `project.toml`, to lower every light's on weaker devices.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full

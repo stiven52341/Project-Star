@@ -7,7 +7,7 @@ use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec2, Vec3};
 use star_render::{
     Color, DEFAULT_ROUGHNESS, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE,
-    DEFAULT_SPOT_BLEND, MAX_SPOT_ANGLE, MeshShape, TextureFilter,
+    DEFAULT_SPOT_BLEND, MAX_SPOT_ANGLE, MeshShape, ShadowResolution, TextureFilter,
 };
 
 use crate::scene_file::FilterData;
@@ -234,6 +234,13 @@ pub(crate) struct LightData {
     /// Of spots: how much of the cone fades, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) blend: Option<f32>,
+    /// Whether the light casts shadows; left out, it casts none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) shadows: bool,
+    /// How many texels wide its shadow map is: 512, 1024, 2048 or 4096;
+    /// left out, [`ShadowResolution::default`]'s.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_resolution: Option<u32>,
 }
 
 /// What a light is, as written in files.
@@ -250,6 +257,7 @@ const DEFAULT_INTENSITY: f32 = 1.0;
 
 impl LightData {
     pub(crate) fn to_light(&self) -> EngineResult<LightNode> {
+        let shadow = self.shadow()?;
         let color = self
             .color
             .map_or(Color::WHITE, |[r, g, b]| Color::rgb(r, g, b));
@@ -260,7 +268,11 @@ impl LightData {
         }
         if self.kind == LightKindData::Directional {
             return match self.range {
-                None => Ok(LightNode::Directional { color, intensity }),
+                None => Ok(LightNode::Directional {
+                    color,
+                    intensity,
+                    shadow,
+                }),
                 Some(_) => Err(scene_error(
                     "a directional light reaches everything: it has no range",
                 )),
@@ -275,6 +287,7 @@ impl LightData {
                 color,
                 intensity,
                 range,
+                shadow,
             });
         }
         let angle = self.angle.unwrap_or(DEFAULT_SPOT_ANGLE);
@@ -296,18 +309,40 @@ impl LightData {
             range,
             angle,
             blend,
+            shadow,
         })
+    }
+
+    /// The shadow the table asks for: a resolution only goes with
+    /// `shadows = true`, so it is never written in vain.
+    fn shadow(&self) -> EngineResult<Option<ShadowResolution>> {
+        let resolution = match self.shadow_resolution {
+            None => ShadowResolution::default(),
+            Some(texels) => ShadowResolution::from_texels(texels).ok_or_else(|| {
+                EngineError::Scene(format!(
+                    "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
+                ))
+            })?,
+        };
+        match (self.shadows, self.shadow_resolution) {
+            (true, _) => Ok(Some(resolution)),
+            (false, None) => Ok(None),
+            (false, Some(_)) => Err(scene_error(
+                "a light's shadow_resolution needs shadows = true",
+            )),
+        }
     }
 
     pub(crate) fn from_light(light: &LightNode) -> Self {
         let (kind, color, intensity, range, cone) = match *light {
-            LightNode::Directional { color, intensity } => {
-                (LightKindData::Directional, color, intensity, None, None)
-            }
+            LightNode::Directional {
+                color, intensity, ..
+            } => (LightKindData::Directional, color, intensity, None, None),
             LightNode::Point {
                 color,
                 intensity,
                 range,
+                ..
             } => (LightKindData::Point, color, intensity, Some(range), None),
             LightNode::Spot {
                 color,
@@ -315,6 +350,7 @@ impl LightData {
                 range,
                 angle,
                 blend,
+                ..
             } => (
                 LightKindData::Spot,
                 color,
@@ -324,6 +360,7 @@ impl LightData {
             ),
         };
         let intensity = (intensity != DEFAULT_INTENSITY).then_some(intensity);
+        let shadow = light.shadow();
         Self {
             kind,
             color: (color != Color::WHITE).then_some([color.r, color.g, color.b]),
@@ -331,6 +368,10 @@ impl LightData {
             range,
             angle: cone.map(|(angle, _)| angle),
             blend: cone.map(|(_, blend)| blend),
+            shadows: shadow.is_some(),
+            shadow_resolution: shadow
+                .filter(|resolution| *resolution != ShadowResolution::default())
+                .map(ShadowResolution::texels),
         }
     }
 }
@@ -441,7 +482,8 @@ mod tests {
             LightNode::Point {
                 color: Color::rgb(1.0, 0.5, 0.0),
                 intensity: DEFAULT_INTENSITY,
-                range: 5.0
+                range: 5.0,
+                shadow: None
             }
         );
         let text = toml::to_string(&LightData::from_light(&lamp)).unwrap();
@@ -468,7 +510,8 @@ mod tests {
                 intensity: DEFAULT_INTENSITY,
                 range: 8.0,
                 angle: 0.4,
-                blend: DEFAULT_SPOT_BLEND
+                blend: DEFAULT_SPOT_BLEND,
+                shadow: None
             }
         );
         let text = toml::to_string(&LightData::from_light(&spot)).unwrap();
@@ -477,6 +520,37 @@ mod tests {
             "kind = \"spot\"",
             "kind = \"spot\"\nrange = 1.0\nangle = 2.0",
             "kind = \"spot\"\nrange = 1.0\nblend = 1.5",
+        ] {
+            assert!(read(broken).is_err(), "{broken}");
+        }
+    }
+
+    #[test]
+    fn light_tables_say_which_shadow_they_cast() {
+        let read = |text: &str| -> EngineResult<LightNode> {
+            let data: LightData =
+                toml::from_str(text).map_err(|error| EngineError::Scene(error.to_string()))?;
+            data.to_light()
+        };
+
+        let sun = read("kind = \"directional\"\nshadows = true").unwrap();
+        let sharp =
+            read("kind = \"spot\"\nrange = 4.0\nshadows = true\nshadow_resolution = 4096").unwrap();
+
+        assert_eq!(sun.shadow(), Some(ShadowResolution::Medium));
+        assert_eq!(sharp.shadow(), Some(ShadowResolution::Ultra));
+        for light in [sun, sharp] {
+            let text = toml::to_string(&LightData::from_light(&light)).unwrap();
+            assert_eq!(read(&text).unwrap(), light, "{text}");
+        }
+        let sun_text = toml::to_string(&LightData::from_light(&sun)).unwrap();
+        assert!(!sun_text.contains("shadow_resolution"), "{sun_text}");
+        let lamp = read("kind = \"point\"\nrange = 1.0").unwrap();
+        let lamp_text = toml::to_string(&LightData::from_light(&lamp)).unwrap();
+        assert!(!lamp_text.contains("shadow"), "{lamp_text}");
+        for broken in [
+            "kind = \"point\"\nrange = 1.0\nshadow_resolution = 2048",
+            "kind = \"point\"\nrange = 1.0\nshadows = true\nshadow_resolution = 1000",
         ] {
             assert!(read(broken).is_err(), "{broken}");
         }

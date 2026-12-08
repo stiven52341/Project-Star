@@ -508,11 +508,13 @@ pub(super) const fn new_light(kind: LightKind) -> LightNode {
         LightKind::Directional => LightNode::Directional {
             color: Color::WHITE,
             intensity: DEFAULT_SUN_INTENSITY,
+            shadow: None,
         },
         LightKind::Point => LightNode::Point {
             color: Color::WHITE,
             intensity: DEFAULT_LAMP_INTENSITY,
             range: DEFAULT_LAMP_RANGE,
+            shadow: None,
         },
         LightKind::Spot => LightNode::Spot {
             color: Color::WHITE,
@@ -520,6 +522,7 @@ pub(super) const fn new_light(kind: LightKind) -> LightNode {
             range: DEFAULT_LAMP_RANGE,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
+            shadow: None,
         },
     }
 }

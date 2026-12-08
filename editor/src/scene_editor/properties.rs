@@ -616,7 +616,9 @@ fn edit_light(ui: &mut egui::Ui, light: &mut LightNode, keys: Option<&KeyButtons
     if changed {
         *light = new_light(kind);
     }
-    let (LightNode::Directional { color, intensity }
+    let (LightNode::Directional {
+        color, intensity, ..
+    }
     | LightNode::Point {
         color, intensity, ..
     }

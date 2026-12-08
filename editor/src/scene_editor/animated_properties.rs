@@ -340,7 +340,9 @@ struct LightParts<'light> {
 
 fn light_parts(light: &mut LightNode) -> LightParts<'_> {
     match light {
-        LightNode::Directional { color, intensity } => LightParts {
+        LightNode::Directional {
+            color, intensity, ..
+        } => LightParts {
             color,
             intensity,
             range: None,
@@ -351,6 +353,7 @@ fn light_parts(light: &mut LightNode) -> LightParts<'_> {
             color,
             intensity,
             range,
+            ..
         } => LightParts {
             color,
             intensity,
@@ -364,6 +367,7 @@ fn light_parts(light: &mut LightNode) -> LightParts<'_> {
             range,
             angle,
             blend,
+            ..
         } => LightParts {
             color,
             intensity,
@@ -380,6 +384,7 @@ fn light_2d_parts(light: &mut Light2dNode) -> LightParts<'_> {
             color,
             intensity,
             range,
+            ..
         } => LightParts {
             color,
             intensity,
@@ -393,6 +398,7 @@ fn light_2d_parts(light: &mut Light2dNode) -> LightParts<'_> {
             range,
             angle,
             blend,
+            ..
         } => LightParts {
             color,
             intensity,
