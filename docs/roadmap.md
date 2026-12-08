@@ -1876,6 +1876,33 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [ ] T4. GPU compressed formats per platform (BC7 on desktops,
             ASTC or ETC2 on mobiles) with quality levels, through a
             dependency the owner approves first (overlaps 17f).
+            Proposed on 2026-12-08, waiting for the owner's approval:
+            - Dependency: `ctt` (MIT OR Apache-2.0 OR Zlib; its bundled
+              encoders are MIT, BSD or Apache-2.0), without its default
+              features, only `encoder-bc7f`, `encoder-astcenc` and
+              `encoder-etcpak`, so no prebuilt ISPC binaries. It compiles
+              C/C++ (a C++ compiler on every build machine, the NDK's on
+              Android), brings zstd, `ktx2` and `fast_image_resize`, and
+              raises the workspace's `rust-version` from 1.86 to 1.90.
+              Wrapped in `star_assets` behind the engine's own API.
+            - Set aside: `rusty_dds` and `texpresso` (pure Rust, but only
+              BC formats: nothing for mobiles), `intel_tex_2` (no ASTC,
+              needs ISPC) and `basis-universal` (no release since 2023).
+            - Compressing is slow (tenths of a second for a big image in
+              BC7), so it is done once and kept, never when a game
+              starts:
+              - T4a. The wrapper in `star_assets`: compress a texture's
+                mipmap levels to BC7 or ASTC, and read the result back.
+              - T4b. The renderer asks the GPU which compressed formats
+                it supports and uploads them; without any, it uploads
+                the uncompressed image. Check first whether the owner's
+                Intel Haswell on OpenGL takes BC7.
+              - T4c. A `compression` setting in the `.image` file and in
+                the inspector's “On 3D meshes” section, off by default;
+                the result is kept in a cache of the project and made
+                again when the image or its settings change.
+              - T4d. Exporting a game makes the compressed textures of
+                each platform's format.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
           other screens.
