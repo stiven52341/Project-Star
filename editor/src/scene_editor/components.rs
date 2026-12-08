@@ -8,8 +8,8 @@ use star_engine::prelude::{
 };
 use star_engine::star_assets::{AssetPath, BuiltinImage};
 use star_engine::star_render::{
-    DEFAULT_ROUGHNESS, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE,
-    DEFAULT_SPOT_BLEND, SpriteSheet,
+    DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND,
+    SpriteSheet,
 };
 use star_engine::star_scene::{
     Bone2dNode, Camera2dNode, Camera3dNode, Light2dNode, MeshOutline, ModelNode, NodeOutline,
@@ -439,14 +439,8 @@ fn new_body_3d() -> Option<BodySettings<Shape3d>> {
         .map(|shape| BodySettings::new(BodyKind::Dynamic, shape))
 }
 
-pub(super) fn new_mesh() -> MeshOutline {
-    MeshOutline {
-        shape: MeshShape::Cube { size: Vec3::ONE },
-        color: Color::WHITE,
-        metallic: 0.0,
-        roughness: DEFAULT_ROUGHNESS,
-        texture: None,
-    }
+pub(super) const fn new_mesh() -> MeshOutline {
+    MeshOutline::new(MeshShape::Cube { size: Vec3::ONE })
 }
 
 /// The kinds of light a node can shine, to choose one.

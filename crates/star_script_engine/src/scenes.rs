@@ -168,6 +168,8 @@ fn scene_mesh(mesh: &ScriptMesh<'_>) -> SceneMesh {
         roughness: mesh.roughness,
         texture: String::from(mesh.texture),
         pixelated: mesh.pixelated,
+        tiling: [mesh.tiling.x, mesh.tiling.y],
+        offset: [mesh.offset.x, mesh.offset.y],
     }
 }
 

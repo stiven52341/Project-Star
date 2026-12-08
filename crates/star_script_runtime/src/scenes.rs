@@ -147,6 +147,11 @@ pub struct SceneMesh {
     pub texture: String,
     /// Whether the image's pixels are kept sharp.
     pub pixelated: bool,
+    /// How many times the image fits across the mesh, along each of its
+    /// texture coordinates.
+    pub tiling: [f32; 2],
+    /// How far the image is moved, after tiling.
+    pub offset: [f32; 2],
 }
 
 /// The light a [`SceneNode`] shines, with the words and values of

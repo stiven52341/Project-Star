@@ -100,6 +100,8 @@ fn space_scene() -> Vec<SceneNode> {
         roughness: 0.75,
         texture: String::new(),
         pixelated: false,
+        tiling: [1.0, 1.0],
+        offset: [0.0, 0.0],
     });
     vec![
         scene_node("Space", Some("Node3D"), None),

@@ -74,6 +74,13 @@ pub(crate) struct MeshTable {
     pub(crate) texture: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) filter: Option<FilterData>,
+    /// How many times the texture fits across the mesh, along each of its
+    /// coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tiling: Option<[f32; 2]>,
+    /// How far the texture is moved, after tiling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<[f32; 2]>,
 }
 
 /// The shape of a mesh, as written in files; its sizes are fields of the
@@ -99,6 +106,27 @@ pub struct MeshOutline {
     pub roughness: f32,
     /// The image multiplied by the color, and how it is sampled.
     pub texture: Option<(AssetPath, TextureFilter)>,
+    /// How many times the texture fits across the mesh, along each of its
+    /// texture coordinates.
+    pub tiling: Vec2,
+    /// How far the texture is moved, after tiling.
+    pub offset: Vec2,
+}
+
+impl MeshOutline {
+    /// A mesh of `shape`, white, not metallic, without a texture.
+    #[must_use]
+    pub const fn new(shape: MeshShape) -> Self {
+        Self {
+            shape,
+            color: Color::WHITE,
+            metallic: 0.0,
+            roughness: DEFAULT_ROUGHNESS,
+            texture: None,
+            tiling: Vec2::ONE,
+            offset: Vec2::ZERO,
+        }
+    }
 }
 
 impl MeshTable {
@@ -121,6 +149,8 @@ impl MeshTable {
             metallic: self.metallic.unwrap_or_default(),
             roughness: self.roughness.unwrap_or(DEFAULT_ROUGHNESS),
             texture,
+            tiling: numbers(self.tiling, Vec2::ONE, "tiling")?,
+            offset: numbers(self.offset, Vec2::ZERO, "offset")?,
         })
     }
 
@@ -178,6 +208,8 @@ impl MeshTable {
                 .as_ref()
                 .map(|(_, filter)| (*filter).into())
                 .filter(|filter| *filter != FilterData::default()),
+            tiling: (outline.tiling != Vec2::ONE).then_some([outline.tiling.x, outline.tiling.y]),
+            offset: (outline.offset != Vec2::ZERO).then_some([outline.offset.x, outline.offset.y]),
         }
     }
 
@@ -388,6 +420,25 @@ const fn array3(vector: Vec3) -> [f32; 3] {
     [vector.x, vector.y, vector.z]
 }
 
+/// The vector of `written`, a mesh's `name` (its tiling or offset), or
+/// `default` if it is left out.
+///
+/// # Errors
+///
+/// Returns [`EngineError::Scene`] if it is not made of numbers.
+fn numbers(written: Option<[f32; 2]>, default: Vec2, name: &str) -> EngineResult<Vec2> {
+    let Some([x, y]) = written else {
+        return Ok(default);
+    };
+    if x.is_finite() && y.is_finite() {
+        Ok(Vec2::new(x, y))
+    } else {
+        Err(EngineError::Scene(format!(
+            "a mesh's {name} must be made of numbers"
+        )))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,15 +507,33 @@ mod tests {
             metallic: 0.0,
             roughness: 0.9,
             texture: Some((AssetPath::new("ground.png").unwrap(), TextureFilter::Smooth)),
+            tiling: Vec2::new(4.0, 2.0),
+            offset: Vec2::ZERO,
         };
 
         let text = toml::to_string(&MeshTable::from_outline(&outline)).unwrap();
 
         assert_eq!(mesh(&text).unwrap(), outline);
+        assert!(text.contains("tiling = [4.0, 2.0]"), "{text}");
         assert!(
-            !text.contains("metallic") && !text.contains("filter"),
+            !text.contains("metallic") && !text.contains("filter") && !text.contains("offset"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn textures_are_tiled_and_moved_as_tables_say() {
+        let floor =
+            mesh("shape = \"plane\"\nsize = [8.0, 8.0]\ntiling = [8.0, 4.0]\noffset = [0.5, 0.0]")
+                .unwrap();
+        let plain = mesh("shape = \"plane\"\nsize = [8.0, 8.0]").unwrap();
+
+        assert_eq!(
+            (floor.tiling, floor.offset),
+            (Vec2::new(8.0, 4.0), Vec2::new(0.5, 0.0))
+        );
+        assert_eq!((plain.tiling, plain.offset), (Vec2::ONE, Vec2::ZERO));
+        assert!(mesh("shape = \"plane\"\nsize = [1.0, 1.0]\ntiling = [nan, 1.0]").is_err());
     }
 
     #[test]

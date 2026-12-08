@@ -22,8 +22,8 @@ use crate::{AmbientLight, Color, Light, MAX_LIGHTS, MeshData, MeshVertex, Vertex
 /// 3D draws allowed per frame; bounds the size of the draw buffer.
 const MAX_DRAWS_PER_FRAME: u32 = 4096;
 /// Size of the `Draw` struct of `surface.wgsl`: two `mat4x4<f32>`, a
-/// `mat3x3<f32>` (three padded columns) and two `vec4<f32>`.
-const DRAW_SIZE: u32 = 208;
+/// `mat3x3<f32>` (three padded columns) and three `vec4<f32>`.
+const DRAW_SIZE: u32 = 224;
 /// Position (3 floats), normal (3) and texture coordinates (2).
 const FLOATS_PER_VERTEX: usize = 8;
 const BYTES_PER_FLOAT: usize = 4;
@@ -109,6 +109,9 @@ pub(crate) struct SurfaceUniforms {
     pub(crate) base_color: Color,
     pub(crate) metallic: f32,
     pub(crate) roughness: f32,
+    /// How the texture is tiled and moved over the texture coordinates.
+    pub(crate) tiling: Vec2,
+    pub(crate) offset: Vec2,
 }
 
 /// The lights of a frame, as the GPU needs them.
@@ -484,6 +487,10 @@ fn encode_uniforms(bytes: &mut Vec<u8>, draw: &SurfaceUniforms) {
         bytes,
         &[r, g, b, a, draw.metallic, draw.roughness, 0.0, 0.0],
     );
+    extend_with_f32s(
+        bytes,
+        &[draw.tiling.x, draw.tiling.y, draw.offset.x, draw.offset.y],
+    );
 }
 
 fn encode_vertices(vertices: &[MeshVertex]) -> Vec<u8> {
@@ -593,6 +600,8 @@ mod tests {
                 base_color: Color::WHITE,
                 metallic: 0.0,
                 roughness: 0.5,
+                tiling: Vec2::ONE,
+                offset: Vec2::ZERO,
             },
         );
 

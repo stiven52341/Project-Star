@@ -270,6 +270,16 @@ pub struct MeshFields<H: Host> {
     pub texture: Field<String>,
     /// `pixelated`
     pub pixelated: Field<bool>,
+    /// `tiling_x`: how many times the image fits across the mesh, along
+    /// its first texture coordinate.
+    pub tiling_x: Field<f32>,
+    /// `tiling_y`: the same along the second.
+    pub tiling_y: Field<f32>,
+    /// `offset_x`: how far the image is moved along its first texture
+    /// coordinate, after tiling.
+    pub offset_x: Field<f32>,
+    /// `offset_y`: the same along the second.
+    pub offset_y: Field<f32>,
 }
 
 /// How rough the surface of a new mesh is.
@@ -291,6 +301,10 @@ impl<H: Host> MeshFields<H> {
             roughness: Field::new(self.roughness.get()),
             texture: Field::new(self.texture.get()),
             pixelated: Field::new(self.pixelated.get()),
+            tiling_x: Field::new(self.tiling_x.get()),
+            tiling_y: Field::new(self.tiling_y.get()),
+            offset_x: Field::new(self.offset_x.get()),
+            offset_y: Field::new(self.offset_y.get()),
             color: Field::new(copied_color::<H>(&self.color.get())),
         }
     }
@@ -309,6 +323,10 @@ impl<H: Host> MeshFields<H> {
             roughness: Field::new(MESH_ROUGHNESS),
             texture: Field::new(String::new()),
             pixelated: Field::new(false),
+            tiling_x: Field::new(1.0),
+            tiling_y: Field::new(1.0),
+            offset_x: Field::new(0.0),
+            offset_y: Field::new(0.0),
         }
     }
 }

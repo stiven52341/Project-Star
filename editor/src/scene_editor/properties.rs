@@ -542,6 +542,16 @@ fn edit_mesh(
     }
     if let Some((_, filter)) = &mut mesh.texture {
         changed |= filter_row(ui, filter, keys);
+        changed |= vec2_row(
+            ui,
+            keyed(keys, texts.tiling, &["tiling_x", "tiling_y"]),
+            &mut mesh.tiling,
+        );
+        changed |= vec2_row(
+            ui,
+            keyed(keys, texts.texture_offset, &["offset_x", "offset_y"]),
+            &mut mesh.offset,
+        );
     }
     changed
 }

@@ -1,6 +1,8 @@
 //! How the surface of a 3D mesh looks, in the metallic-roughness model
 //! that glTF and most engines use.
 
+use star_math::Vec2;
+
 use crate::{Color, TextureId};
 
 /// Roughness of a new material: neither a mirror nor chalk.
@@ -22,6 +24,13 @@ pub struct Material {
     /// 0 for a mirror-like surface with sharp highlights, 1 for a matte one
     /// that spreads them out.
     pub roughness: f32,
+    /// How many times the texture fits across the mesh's texture
+    /// coordinates, along each of them: 4 tiles it four times (with a
+    /// texture that repeats), 0.5 shows half of it.
+    pub tiling: Vec2,
+    /// How far the texture is moved along the texture coordinates, after
+    /// tiling: 0.5 shifts it by half of itself.
+    pub offset: Vec2,
 }
 
 impl Material {
@@ -33,6 +42,8 @@ impl Material {
             base_color_texture: None,
             metallic: 0.0,
             roughness: DEFAULT_ROUGHNESS,
+            tiling: Vec2::ONE,
+            offset: Vec2::ZERO,
         }
     }
 
@@ -54,6 +65,15 @@ impl Material {
     #[must_use]
     pub const fn with_roughness(mut self, roughness: f32) -> Self {
         self.roughness = roughness;
+        self
+    }
+
+    /// The same material, its texture tiled `tiling` times and moved by
+    /// `offset`.
+    #[must_use]
+    pub const fn with_tiling(mut self, tiling: Vec2, offset: Vec2) -> Self {
+        self.tiling = tiling;
+        self.offset = offset;
         self
     }
 }

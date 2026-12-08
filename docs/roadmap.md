@@ -1859,9 +1859,14 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `anisotropy`, `max_size`), and the engine and the editor's
             view make them so; mipmaps made by the engine. Sprites keep
             their textures as before.
-      - [ ] T2. Tiling and offset of a mesh's material: in scenes, in
-            StarScript (compiled and interpreted, with a conformance
-            test) and in the inspector.
+      - [x] T2. Tiling and offset of a mesh's material: in scenes
+            (`[node.mesh]` `tiling` and `offset`), in StarScript
+            (`Mesh.tiling_x/y`, `offset_x/y` and the vectors `tiling` and
+            `offset`, compiled and interpreted, with a conformance
+            program, `mesh_tiling`), in the renderer (`Material::tiling`
+            and `offset`, applied to the texture coordinates in the
+            shader) and in the inspector, shown while the mesh has an
+            image, and keyable in animations.
       - [ ] T3. An import panel in the editor, in the image's tab, for
             those settings.
       - [ ] T4. GPU compressed formats per platform (BC7 on desktops,

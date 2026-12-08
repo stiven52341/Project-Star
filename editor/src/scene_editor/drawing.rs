@@ -320,6 +320,8 @@ fn draw_mesh(node: &NodeOutline, global: Mat4, gpu: &mut impl SceneGpu, frame: &
             .and_then(|(path, filter)| gpu.surface_texture(path, *filter)),
         metallic: outline.metallic,
         roughness: outline.roughness,
+        tiling: outline.tiling,
+        offset: outline.offset,
     };
     frame.draw_mesh_3d(mesh, material, global * Mat4::from_scale(scale));
 }

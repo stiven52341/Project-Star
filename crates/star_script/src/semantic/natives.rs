@@ -123,7 +123,7 @@ pub fn vector_constant(class: &str, name: &str) -> Option<&'static [f32]> {
 /// The fields of engine classes that are vectors made of other `float`
 /// fields of the object (decision 93): reading one gives a new vector with
 /// their values, and assigning one copies its components into them.
-const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 6] = [
+const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 8] = [
     (NODE_CLASS, "position", &["x", "y"]),
     (NODE_CLASS, "scale", &["scale_x", "scale_y"]),
     (NODE_3D_CLASS, "position_3d", &["x", "y", "z"]),
@@ -138,6 +138,8 @@ const VECTOR_PROPERTIES: [(&str, &str, &[&str]); 6] = [
         "velocity_3d",
         &["velocity_x", "velocity_y", "velocity_z"],
     ),
+    (MESH_CLASS, "tiling", &["tiling_x", "tiling_y"]),
+    (MESH_CLASS, "offset", &["offset_x", "offset_y"]),
 ];
 
 /// The `float` fields that the field `field` of the engine class `class`
@@ -952,6 +954,10 @@ fn add_mesh_class(classes: &mut ClassTable, node_3d: ClassId, color: ClassId) ->
             ("roughness", Type::Float),
             ("texture", Type::String),
             ("pixelated", Type::Bool),
+            ("tiling_x", Type::Float),
+            ("tiling_y", Type::Float),
+            ("offset_x", Type::Float),
+            ("offset_y", Type::Float),
         ])
         .map(|(name, ty)| native_field(name, ty))
         .collect();

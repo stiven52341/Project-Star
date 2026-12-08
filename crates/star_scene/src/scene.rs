@@ -356,6 +356,8 @@ fn load_mesh(mesh: &MeshOutline, assets: &mut impl SceneAssets) -> EngineResult<
         base_color_texture: texture,
         metallic: mesh.metallic,
         roughness: mesh.roughness,
+        tiling: mesh.tiling,
+        offset: mesh.offset,
     };
     Ok(MeshNode::new(assets.mesh(mesh.shape)?, material))
 }
@@ -443,6 +445,8 @@ fn outline_mesh(mesh: MeshNode, sources: &impl SceneSources) -> EngineResult<Mes
         metallic: material.metallic,
         roughness: material.roughness,
         texture,
+        tiling: material.tiling,
+        offset: material.offset,
     })
 }
 

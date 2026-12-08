@@ -308,6 +308,10 @@ fn mesh_value(mesh: &MeshOutline, property: &str) -> Option<FieldValue> {
         "color" => Some(color_value(mesh.color)),
         "metallic" => Some(float(mesh.metallic)),
         "roughness" => Some(float(mesh.roughness)),
+        "tiling_x" => Some(float(mesh.tiling.x)),
+        "tiling_y" => Some(float(mesh.tiling.y)),
+        "offset_x" => Some(float(mesh.offset.x)),
+        "offset_y" => Some(float(mesh.offset.y)),
         "pixelated" => mesh
             .texture
             .as_ref()
@@ -321,6 +325,10 @@ fn set_mesh(mesh: &mut MeshOutline, property: &str, value: &FieldValue) -> Optio
         "color" => Some(put(&mut mesh.color, color(value))),
         "metallic" => Some(put(&mut mesh.metallic, number(value))),
         "roughness" => Some(put(&mut mesh.roughness, number(value))),
+        "tiling_x" => Some(put(&mut mesh.tiling.x, number(value))),
+        "tiling_y" => Some(put(&mut mesh.tiling.y, number(value))),
+        "offset_x" => Some(put(&mut mesh.offset.x, number(value))),
+        "offset_y" => Some(put(&mut mesh.offset.y, number(value))),
         "pixelated" => mesh
             .texture
             .as_mut()
@@ -534,6 +542,21 @@ mod tests {
         assert_eq!(value(&hero, "color"), Some(red));
         assert_eq!(value(&hero, "frame"), Some(FieldValue::Int(2)));
         assert_eq!(hero.sprite.unwrap().texture.as_str(), "knight.png");
+    }
+
+    #[test]
+    fn meshes_move_their_images_by_their_script_names() {
+        let mut cube = NodeTemplate::Cube.build("Water".to_owned(), ProjectDimension::ThreeD, &[]);
+
+        assert_eq!(value(&cube, "tiling_x"), Some(FieldValue::Float(1.0)));
+        assert!(set_value(&mut cube, "tiling_y", &FieldValue::Float(4.0)));
+        assert!(set_value(&mut cube, "offset_x", &FieldValue::Float(0.5)));
+
+        let mesh = cube.mesh.unwrap();
+        assert_eq!(
+            (mesh.tiling, mesh.offset),
+            (Vec2::new(1.0, 4.0), Vec2::new(0.5, 0.0))
+        );
     }
 
     #[test]

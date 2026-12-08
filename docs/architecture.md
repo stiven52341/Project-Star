@@ -243,7 +243,9 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   optional `[node.mesh]` (`shape` `cube` with a `size` of three numbers,
   `plane` with two, or `sphere` with a `radius` and optional `segments` and
   `rings`; and its material: `color`, `metallic`, `roughness`, `texture`,
-  `filter`) and an optional `[node.light]` (`kind` `directional`, `point`
+  `filter`, and `tiling` and `offset` of two numbers each, how many times
+  the image fits across the mesh and how far it is moved, written only
+  when they are not `[1.0, 1.0]` and `[0.0, 0.0]`) and an optional `[node.light]` (`kind` `directional`, `point`
   or `spot`, `color` of three numbers, `intensity`, the `range` of point
   lights and spots, the `angle` in radians and `blend` of spots, and
   `shadows = true` with an optional `shadow_resolution` of 512, 1024,

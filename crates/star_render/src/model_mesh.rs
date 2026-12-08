@@ -52,6 +52,7 @@ pub fn upload_model(
                         .and_then(|index| textures.get(index).copied()),
                     metallic: part.material.metallic,
                     roughness: part.material.roughness,
+                    ..Material::default()
                 },
                 transform: Mat4::from_columns(part.transform),
                 skinned: part.skinned,

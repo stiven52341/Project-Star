@@ -517,12 +517,15 @@ impl ScriptNodes {
             file.roughness = mesh.roughness;
             file.texture.clone_from(&texture);
             file.filter = filter;
+            file.tiling = mesh.tiling;
+            file.offset = mesh.offset;
         });
         if updated.is_none() {
             let mut file = MeshFile::new(shape)
                 .with_color(mesh.color)
                 .with_metallic(mesh.metallic)
-                .with_roughness(mesh.roughness);
+                .with_roughness(mesh.roughness)
+                .with_tiling(mesh.tiling, mesh.offset);
             if let Some(path) = texture {
                 file = file.with_texture(path, filter);
             }
@@ -1127,6 +1130,8 @@ mod tests {
             roughness: 0.8,
             texture: "crate.png",
             pixelated: true,
+            tiling: Vec2::new(2.0, 2.0),
+            offset: Vec2::ZERO,
         }
     }
 

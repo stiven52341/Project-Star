@@ -36,6 +36,14 @@ struct Draw {
     base_color: vec4<f32>,
     // metallic, roughness, unused, unused.
     surface: vec4<f32>,
+    // xy: how many times the texture fits across its coordinates; zw:
+    // how far it is moved after that.
+    texture_place: vec4<f32>,
+}
+
+// Where the texture is read for `uv`, the mesh's coordinates.
+fn placed(uv: vec2<f32>) -> vec2<f32> {
+    return uv * draw.texture_place.xy + draw.texture_place.zw;
 }
 
 struct Light {
@@ -120,7 +128,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.clip_position = draw.model_view_projection * vec4<f32>(input.position, 1.0);
     output.world_position = (draw.model * vec4<f32>(input.position, 1.0)).xyz;
     output.world_normal = draw.normal_matrix * input.normal;
-    output.uv = input.uv;
+    output.uv = placed(input.uv);
     return output;
 }
 
@@ -161,7 +169,7 @@ fn vs_skinned(input: SkinnedVertexInput) -> VertexOutput {
     output.clip_position = draw.model_view_projection * position;
     output.world_position = (draw.model * position).xyz;
     output.world_normal = draw.normal_matrix * (skin * vec4<f32>(input.normal, 0.0)).xyz;
-    output.uv = input.uv;
+    output.uv = placed(input.uv);
     return output;
 }
 

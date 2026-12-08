@@ -217,6 +217,8 @@ impl SceneRenderer {
                 base_color: draw.material.base_color.in_target_space(target_format),
                 metallic: draw.material.metallic,
                 roughness: draw.material.roughness,
+                tiling: draw.material.tiling,
+                offset: draw.material.offset,
             }),
         )?;
         self.surface_pipeline.upload_joints(

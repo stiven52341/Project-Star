@@ -146,6 +146,8 @@ pub(super) static ENGLISH: Texts = Texts {
     mesh_section: "Mesh",
     metallic: "Metallic",
     roughness: "Roughness",
+    tiling: "Tiling",
+    texture_offset: "Offset",
     light_section: "Light",
     intensity: "Intensity",
     range: "Range",

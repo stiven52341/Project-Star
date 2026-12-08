@@ -284,6 +284,11 @@ fn show<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
             look.roughness.set(shown.roughness);
             look.texture.set(shown.texture.clone());
             look.pixelated.set(shown.pixelated);
+            let ([tiling_x, tiling_y], [offset_x, offset_y]) = (shown.tiling, shown.offset);
+            look.tiling_x.set(tiling_x);
+            look.tiling_y.set(tiling_y);
+            look.offset_x.set(offset_x);
+            look.offset_y.set(offset_y);
         })
         .ok_or_else(|| not_a("shows a mesh", "Mesh"))?;
     }

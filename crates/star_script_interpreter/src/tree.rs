@@ -342,6 +342,10 @@ pub(crate) enum EngineField {
     /// `Sprite` and `Body`).
     Metallic,
     Roughness,
+    /// `tiling_x` and `tiling_y` of `Mesh`: how many times its image fits
+    /// across it.
+    TilingX,
+    TilingY,
     /// `texture`, `width`, `height`, `layer`, `pixelated` and `color` of
     /// `Sprite` (`color` of `Light2D` too, `width` and `height` of
     /// `Body`).
@@ -379,7 +383,8 @@ pub(crate) enum EngineField {
     /// `shadows` and `shadow_resolution` of `Light`.
     Shadows,
     ShadowResolution,
-    /// The fields of `Body` beyond `kind`, `width` and `height`.
+    /// The fields of `Body` beyond `kind`, `width` and `height` (`offset_x`
+    /// and `offset_y` are `Mesh`'s too: how far its image is moved).
     Shape,
     Radius,
     Depth,
@@ -493,6 +498,10 @@ pub(crate) enum VectorProperty {
     Velocity,
     /// `velocity_3d` of `Body`: `velocity_x`, `velocity_y` and `velocity_z`.
     Velocity3D,
+    /// `tiling` of `Mesh`: `tiling_x` and `tiling_y`.
+    Tiling,
+    /// `offset` of `Mesh`: `offset_x` and `offset_y`.
+    TextureOffset,
 }
 
 impl VectorProperty {
@@ -513,6 +522,8 @@ impl VectorProperty {
                 EngineField::VelocityY,
                 EngineField::VelocityZ,
             ],
+            Self::Tiling => &[EngineField::TilingX, EngineField::TilingY],
+            Self::TextureOffset => &[EngineField::OffsetX, EngineField::OffsetY],
         }
     }
 }

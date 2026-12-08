@@ -60,6 +60,10 @@ pub struct ScriptMesh<'a> {
     pub texture: &'a str,
     /// Keeps the image's pixels sharp.
     pub pixelated: bool,
+    /// How many times the image fits across the mesh.
+    pub tiling: Vec2,
+    /// How far the image is moved, after tiling.
+    pub offset: Vec2,
 }
 
 impl<'a> ScriptMesh<'a> {
@@ -93,6 +97,8 @@ impl<'a> ScriptMesh<'a> {
             roughness: mesh.roughness,
             texture,
             pixelated: filter == TextureFilter::Pixelated,
+            tiling: mesh.tiling,
+            offset: mesh.offset,
         }
     }
 
@@ -392,6 +398,8 @@ mod tests {
             roughness: 0.5,
             texture: "",
             pixelated: false,
+            tiling: Vec2::ONE,
+            offset: Vec2::ZERO,
         }
     }
 
@@ -432,11 +440,14 @@ mod tests {
                 star_assets::AssetPath::new("floor.png").unwrap(),
                 TextureFilter::Pixelated,
             )),
+            tiling: Vec2::new(8.0, 4.0),
+            offset: Vec2::new(0.5, 0.25),
         };
         let mesh = ScriptMesh::from_outline(&outline);
 
         assert_eq!(mesh.to_shape().unwrap(), outline.shape);
         assert_eq!((mesh.texture, mesh.pixelated), ("floor.png", true));
+        assert_eq!((mesh.tiling, mesh.offset), (outline.tiling, outline.offset));
         let lamp = LightNode::Point {
             color: Color::WHITE,
             intensity: 2.0,

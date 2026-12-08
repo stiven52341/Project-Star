@@ -205,6 +205,8 @@ fn with_mesh<H: Host>(node: &H::Node, then: impl FnOnce(Option<ScriptMesh<'_>>))
                         roughness: look.roughness.get(),
                         texture,
                         pixelated: look.pixelated.get(),
+                        tiling: Vec2::new(look.tiling_x.get(), look.tiling_y.get()),
+                        offset: Vec2::new(look.offset_x.get(), look.offset_y.get()),
                     }));
                 }
             });

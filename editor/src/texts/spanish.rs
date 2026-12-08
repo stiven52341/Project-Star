@@ -146,6 +146,8 @@ pub(super) static SPANISH: Texts = Texts {
     mesh_section: "Malla",
     metallic: "Metálico",
     roughness: "Rugosidad",
+    tiling: "Repetición",
+    texture_offset: "Desplazamiento",
     light_section: "Luz",
     intensity: "Intensidad",
     range: "Alcance",

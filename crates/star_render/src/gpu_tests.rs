@@ -513,6 +513,53 @@ fn textures_tint_3d_surfaces() {
     assert_eq!(pixel(&gpu.render(&frame), SIZE / 2, SIZE / 2), BLUE);
 }
 
+/// The left and right of the middle row of a square filling the view,
+/// showing a texture of a red pixel beside a green one, repeated, placed
+/// by `tiling` and `offset`.
+fn tiled_sides(tiling: Vec2, offset: Vec2) -> ([u8; 4], [u8; 4]) {
+    let mut gpu = Gpu::new();
+    let wide = gpu
+        .scene
+        .create_mesh_3d(&MeshData::plane(Vec2::new(8.0, 8.0)).unwrap())
+        .unwrap();
+    let image = Image::from_rgba8(2, 1, [RED, GREEN].as_flattened().to_vec()).unwrap();
+    let halves = gpu
+        .scene
+        .create_texture(
+            &image,
+            TextureOptions {
+                wrap: crate::TextureWrap::Repeat,
+                ..TextureFilter::Pixelated.into()
+            },
+        )
+        .unwrap();
+    let mut frame = frame_3d();
+    frame.draw_mesh_3d(
+        wide,
+        Material::default()
+            .with_texture(halves)
+            .with_tiling(tiling, offset),
+        Mat4::from_rotation_x(FACE_THE_CAMERA),
+    );
+    let pixels = gpu.render(&frame);
+    (
+        pixel(&pixels, 1, SIZE / 2),
+        pixel(&pixels, SIZE - 2, SIZE / 2),
+    )
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn textures_are_tiled_and_moved_over_surfaces() {
+    let plain = tiled_sides(Vec2::ONE, Vec2::ZERO);
+    let moved = tiled_sides(Vec2::ONE, Vec2::new(0.5, 0.0));
+    let half = tiled_sides(Vec2::new(0.5, 1.0), Vec2::ZERO);
+
+    assert_eq!(plain, (RED, GREEN));
+    assert_eq!(moved, (GREEN, RED), "moved by half, the halves swap");
+    assert_eq!(half, (RED, RED), "half of it fits: only its red half");
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn skinned_meshes_follow_their_joints() {

@@ -549,7 +549,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Bone2D` (extends `Node`) | `init(name: string)`; field `length: float` (0.5): how far the bone reaches along its rotation. Bones are joints of cut-out characters: their sprites are their children and turn with them; they are not drawn while the game plays (decision 82). A scene's bone is a `[node.bone]` (`length = 0.5`) |
 | `Camera2D` (extends `Node`) | `init(name: string)`; fields `view_height: float` (2.0), `main: bool` (`false`) |
 | `Node3D` (extends `Node`) | `init(name: string)`; fields `z`, `pitch`, `yaw: float` (0.0), `scale_z: float` (1.0), `position_3d`, `scale_3d: Vec3` (vectors of `x`, `y`, `z` and of the three scales); `look_at(x: float, y: float, z: float)`, `global_z() -> float`, `global_position_3d() -> Vec3`, `set_global_position_3d(x: float, y: float, z: float)`, `translate_3d(x: float, y: float, z: float)`, `translate_global_3d(x: float, y: float, z: float)` |
-| `Mesh` (extends `Node3D`) | `init(name: string, shape: string)`; fields `shape: string`, `width`, `height`, `depth` (1.0), `radius` (0.5), `color: Color` (white), `metallic` (0.0), `roughness: float` (0.5), `texture: string` (`""`: none), `pixelated: bool` (`false`) |
+| `Mesh` (extends `Node3D`) | `init(name: string, shape: string)`; fields `shape: string`, `width`, `height`, `depth` (1.0), `radius` (0.5), `color: Color` (white), `metallic` (0.0), `roughness: float` (0.5), `texture: string` (`""`: none), `pixelated: bool` (`false`), `tiling_x`, `tiling_y` (1.0), `offset_x`, `offset_y` (0.0), and as vectors `tiling: Vec2` and `offset: Vec2` |
 | `Model` (extends `Node3D`) | `init(name: string, file: string)`; field `file: string`: the `.glb` or `.gltf` of the assets it shows, every mesh and material of it, placed and turned as the node (decision 83). A file that cannot be read is a warning, once, and the node shows nothing. A scene's model is a `[node.model]` (`file = "chars/knight.glb"`) |
 | `SoundPlayer` (extends `Node`) | `init(name: string, sound: string)`; fields `sound: string`: the sound file it plays, `volume: float` (1.0), `looping: bool` (`false`), `play_on_start: bool` (`true`), `group: string` (`""`), `spatial: bool` (`false`): whether it is heard from where it is, quieter with its distance to the camera (as loud as it plays within `near: float` (1.0), silent beyond `far: float` (20.0), fading between them) and panned to the side it is on; `play()`: plays its sound from the beginning (stopping the one it played), `stop()`, `is_playing() -> bool`. A player that plays on start plays the frame it starts, before its `start()`; removing it from the tree stops its sound (decision 87) |
 | `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2), `shadows: bool` (false), `shadow_resolution: int` (1024) |
@@ -961,8 +961,8 @@ class Space extends Game {
   π, as a node's `rotation`; `rotated(angle)` turns counterclockwise.
   `cross` is right-handed: `Vec3.RIGHT.cross(Vec3.UP)` is `Vec3.BACK`.
 - `position` and `scale` of a node, `position_3d` and `scale_3d` of a
-  `Node3D`, and `velocity` and `velocity_3d` of a `Body`, are its `float`
-  fields as a vector (decision 93). Reading one
+  `Node3D`, `velocity` and `velocity_3d` of a `Body`, and `tiling` and
+  `offset` of a `Mesh`, are its `float` fields as a vector (decision 93). Reading one
   gives a **new** vector with the node's values now, and assigning one
   copies its components into the node, so the node never shares a vector:
   `position += velocity * delta` moves it, while changing a vector read
@@ -1188,7 +1188,11 @@ class World3D extends Game {
   the sizes of its shape are used. Its surface is physically based:
   `color`, `metallic` (0 plastic, wood…; 1 metal) and `roughness` (0
   polished, 1 matte); `texture` is an image of the asset folder multiplied
-  by the color. A mesh of an unknown shape or a size that is not positive
+  by the color. `tiling` is how many times the image fits across the mesh
+  along each of its texture coordinates (4 shows it four times, with an
+  image whose settings repeat it, the default for meshes), and `offset`
+  moves it after tiling (`offset += Vec2(0.1, 0.0) * delta` makes water
+  flow). A mesh of an unknown shape or a size that is not positive
   is not shown, and the reason is written once to the error output.
 - A `Light` is `"directional"` (the sun: from far away, along the node's
   -z, wherever the node is), `"point"` (a lamp: from the node, in every

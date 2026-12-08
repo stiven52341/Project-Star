@@ -32,6 +32,11 @@ pub struct MeshFile {
     pub texture: Option<AssetPath>,
     /// How the image is sampled.
     pub filter: TextureFilter,
+    /// How many times the image fits across the mesh, along each of its
+    /// texture coordinates.
+    pub tiling: Vec2,
+    /// How far the image is moved, after tiling.
+    pub offset: Vec2,
     loaded: TextureSlot,
     /// The last shape that could not be drawn, so it is reported once.
     rejected: Option<MeshShape>,
@@ -49,6 +54,8 @@ impl MeshFile {
             roughness: DEFAULT_ROUGHNESS,
             texture: None,
             filter: TextureFilter::Smooth,
+            tiling: Vec2::ONE,
+            offset: Vec2::ZERO,
             loaded: TextureSlot::EMPTY,
             rejected: None,
         }
@@ -80,6 +87,15 @@ impl MeshFile {
     pub fn with_texture(mut self, path: AssetPath, filter: TextureFilter) -> Self {
         self.texture = Some(path);
         self.filter = filter;
+        self
+    }
+
+    /// The same mesh, its image tiled `tiling` times and moved by
+    /// `offset`.
+    #[must_use]
+    pub const fn with_tiling(mut self, tiling: Vec2, offset: Vec2) -> Self {
+        self.tiling = tiling;
+        self.offset = offset;
         self
     }
 
@@ -140,6 +156,8 @@ impl MeshFile {
             base_color_texture: texture,
             metallic: self.metallic,
             roughness: self.roughness,
+            tiling: self.tiling,
+            offset: self.offset,
         }
     }
 

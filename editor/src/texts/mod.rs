@@ -240,6 +240,10 @@ pub(crate) struct Texts {
     pub(crate) mesh_section: &'static str,
     pub(crate) metallic: &'static str,
     pub(crate) roughness: &'static str,
+    /// How many times a mesh's image fits across it.
+    pub(crate) tiling: &'static str,
+    /// How far a mesh's image is moved.
+    pub(crate) texture_offset: &'static str,
     pub(crate) light_section: &'static str,
     pub(crate) intensity: &'static str,
     pub(crate) range: &'static str,
