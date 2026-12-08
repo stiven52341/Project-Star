@@ -5,7 +5,7 @@ use star_engine::star_assets::BuiltinImage;
 use star_script::ShowFps;
 
 use super::{Language, Texts};
-use crate::scene_editor::{LightKind, Tool};
+use crate::scene_editor::{LightKind, Space, Tool};
 
 impl Texts {
     pub(crate) const fn tool_name(&self, tool: Tool) -> &'static str {
@@ -36,6 +36,22 @@ impl Texts {
                 "Arrastra una caja para escalar en un eje, o el cuadro para escalar por igual (R)",
             ),
         }
+    }
+
+    /// The button that switches the space of the handles, named after the
+    /// one they follow.
+    pub(crate) const fn space_name(&self, space: Space) -> &'static str {
+        match space {
+            Space::World => self.pick("Global", "Global"),
+            Space::Local => self.pick("Local", "Local"),
+        }
+    }
+
+    pub(crate) const fn space_hint(&self) -> &'static str {
+        self.pick(
+            "Whether the arrows and rings follow the world's axes (Global) or the node's own (Local); scaling always follows its own (X)",
+            "Si las flechas y los anillos siguen los ejes del mundo (Global) o los del propio nodo (Local); escalar siempre sigue los suyos (X)",
+        )
     }
 
     /// The title of the section of the `export` fields of `class`.

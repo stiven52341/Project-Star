@@ -51,7 +51,7 @@ pub(crate) use self::drawing::{
 };
 pub(crate) use self::dropping::AssetDrop;
 pub(crate) use self::gizmo::{
-    Drag, Handle, HandleShape, Lens, Target, Tip, Tool, handle_at, shapes,
+    Drag, Handle, HandleShape, Lens, Space, Target, Tip, Tool, handle_at, shapes,
 };
 use self::history::{KeyframeFiles, Now, SceneHistory, Snapshot};
 use self::image_settings::give_node_image_settings;

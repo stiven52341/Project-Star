@@ -942,11 +942,16 @@ selection.
 
 Over the node selected the view draws the handles of the tool chosen in
 its bar (or with `Q`, `W`, `E`, `R`): **View** only moves the camera,
-**Move** has arrows along the world's axes and a square that moves the
-node on the screen's plane (`z = 0` in 2D), **Rotate** has rings around
-the node's own axes (one around Z in 2D) and **Scale** has lines ending
-in boxes along its own axes, an orange one between X and Y that scales
-both at once, and a square that scales it evenly. The
+**Move** has arrows along the axes and a square that moves the node on
+the screen's plane (`z = 0` in 2D), **Rotate** has rings around the axes
+(one around Z in 2D) and **Scale** has lines ending in boxes along the
+node's own axes, an orange one between X and Y that scales both at
+once, and a square that scales it evenly. The button at the end of the
+bar (or `X`) switches the arrows' and the rings' `Space`: **Global**
+(the default) follows the world's axes, **Local** the node's own, turned
+as it is; scaling always follows its own. A ring turns a node around its
+own axis in local space (after its rotation), and around the world's,
+as its parent sees it, in global space (before it). The
 geometry is `scene_editor/gizmo.rs`, in the view's pixels and free of
 egui: a `Lens` places world points on screen and turns pixels into rays,
 handles keep a fixed size on screen, and a `Drag` computes the node's

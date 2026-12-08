@@ -1,11 +1,12 @@
-//! The tools of the scene view: the bar that chooses one, the keys that
-//! do too (`Q`, `W`, `E`, `R`, as in other editors) and the painting of
-//! the handles over the node selected.
+//! The tools of the scene view: the bar that chooses one and the space
+//! its handles follow, the keys that do too (`Q`, `W`, `E`, `R` and `X`,
+//! as in other editors) and the painting of the handles over the node
+//! selected.
 
 use eframe::egui;
 use star_engine::prelude::Vec2;
 
-use crate::scene_editor::{Handle, HandleShape, Tip, Tool};
+use crate::scene_editor::{Handle, HandleShape, Space, Tip, Tool};
 use crate::texts;
 
 const TOOLS: [(Tool, egui::Key); 4] = [
@@ -14,6 +15,8 @@ const TOOLS: [(Tool, egui::Key); 4] = [
     (Tool::Rotate, egui::Key::E),
     (Tool::Scale, egui::Key::R),
 ];
+/// Switches between the world's axes and the node's own.
+const SPACE_KEY: egui::Key = egui::Key::X;
 const TOOLBAR_PADDING: f32 = 4.0;
 const TOOLBAR_ROUNDING: u8 = 4;
 
@@ -34,8 +37,14 @@ const ARROW_HALF_WIDTH: f32 = 5.0;
 const BOX_HALF_SIDE: f32 = 4.5;
 
 /// The bar of tools at the top left of the view, `margin` in from its
-/// corner.
-pub(super) fn show_toolbar(ui: &mut egui::Ui, rect: egui::Rect, margin: f32, tool: &mut Tool) {
+/// corner, ending with the button that switches the handles' `space`.
+pub(super) fn show_toolbar(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    margin: f32,
+    tool: &mut Tool,
+    space: &mut Space,
+) {
     let texts = texts::current();
     let area = rect.shrink(margin);
     ui.scope_builder(
@@ -52,6 +61,14 @@ pub(super) fn show_toolbar(ui: &mut egui::Ui, rect: egui::Rect, margin: f32, too
                         for (choice, _) in TOOLS {
                             ui.selectable_value(tool, choice, texts.tool_name(choice))
                                 .on_hover_text(texts.tool_hint(choice));
+                        }
+                        ui.separator();
+                        if ui
+                            .button(texts.space_name(*space))
+                            .on_hover_text(texts.space_hint())
+                            .clicked()
+                        {
+                            *space = space.toggled();
                         }
                     });
                 });
@@ -70,6 +87,12 @@ pub(super) fn tool_from_keys(ui: &egui::Ui) -> Option<Tool> {
             .find(|(_, key)| input.key_pressed(*key))
             .map(|(tool, _)| *tool)
     })
+}
+
+/// Whether the key that switches the handles' space was pressed, unless a
+/// text field is being typed in.
+pub(super) fn space_toggled(ui: &egui::Ui) -> bool {
+    !ui.ctx().egui_wants_keyboard_input() && ui.input(|input| input.key_pressed(SPACE_KEY))
 }
 
 /// Paints `shapes`, placed in pixels from the top left of `rect`, with

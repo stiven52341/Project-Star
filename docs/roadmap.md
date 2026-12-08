@@ -1856,8 +1856,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
           other screens.
-    - [ ] Moving objects in local space in the editor's scene view (the
-          move/rotate handles along the node's own axes), as in Unity.
+    - [x] Moving objects in local space in the editor's scene view (the
+          move/rotate handles along the node's own axes), as in Unity: a
+          Global/Local button at the end of the view's tool bar, or `X`,
+          switches the arrows and the rings between the world's axes and
+          the node's own; scaling keeps its own.
     - [ ] 3D camera profiles: isometric, dimetric, trimetric, cavalier,
           military (planometric) and others, as presets of a `Camera3D`.
 - [ ] **Future — Consoles** (PlayStation, Xbox).

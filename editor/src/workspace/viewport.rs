@@ -17,12 +17,12 @@ use super::camera_preview::CameraPreview;
 use super::editor_camera::EditorCamera;
 use super::grid::grid_lines;
 use super::viewport_assets::ViewportAssets;
-use super::viewport_tools::{paint_handles, show_toolbar, tool_from_keys};
+use super::viewport_tools::{paint_handles, show_toolbar, space_toggled, tool_from_keys};
 use crate::drag_drop::released;
 use crate::project::ProjectDimension;
 use crate::scene_editor::{
-    AssetDrop, BodyMarks, ClassDrop, Drag, HandleShape, Lens, Marks, Ray, SceneDocument, Tool,
-    bone_lines, cone_lines, cross_lines, cube_lines, handle_at, pyramid_lines, ray_lines,
+    AssetDrop, BodyMarks, ClassDrop, Drag, HandleShape, Lens, Marks, Ray, SceneDocument, Space,
+    Tool, bone_lines, cone_lines, cross_lines, cube_lines, handle_at, pyramid_lines, ray_lines,
     reach_lines, shapes, square_lines, view_lines,
 };
 use crate::style::ERROR_COLOR;
@@ -52,6 +52,8 @@ pub(crate) struct SceneViewport {
     render_error: Option<String>,
     /// What dragging the node selected does.
     tool: Tool,
+    /// Whose axes the handles move and turn the node along.
+    space: Space,
     /// The handle being dragged, if one is.
     drag: Option<Drag>,
     /// What a camera of the scene sees.
@@ -104,6 +106,7 @@ impl SceneViewport {
             frame: Frame::new(),
             render_error: None,
             tool: Tool::default(),
+            space: Space::default(),
             drag: None,
         })
     }
@@ -121,6 +124,9 @@ impl SceneViewport {
             && let Some(tool) = tool_from_keys(ui)
         {
             self.tool = tool;
+        }
+        if response.hovered() && space_toggled(ui) {
+            self.space = self.space.toggled();
         }
         let lens = self.lens(rect);
         let handles = self.handles(scene.as_deref(), lens.as_ref());
@@ -166,7 +172,7 @@ impl SceneViewport {
         }
         self.paint_overlay(ui, &painter, rect);
         self.preview.paint(ui, &painter, rect);
-        show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool);
+        show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool, &mut self.space);
     }
 
     /// How the camera sees the view `rect`.
@@ -181,7 +187,7 @@ impl SceneViewport {
     /// The handles of the tool over the node selected in `scene`.
     fn handles(&self, scene: Option<&SceneDocument>, lens: Option<&Lens>) -> Vec<HandleShape> {
         match (scene.and_then(SceneDocument::gizmo_target), lens) {
-            (Some(target), Some(lens)) => shapes(self.tool, &target, lens),
+            (Some(target), Some(lens)) => shapes(self.tool, self.space, &target, lens),
             _ => Vec::new(),
         }
     }
@@ -204,6 +210,7 @@ impl SceneViewport {
                 .and_then(|from| {
                     Some(Drag {
                         tool: self.tool,
+                        space: self.space,
                         handle: handle_at(handles, from)?,
                         start: scene.gizmo_target()?,
                         from,

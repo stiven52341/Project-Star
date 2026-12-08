@@ -1,8 +1,9 @@
 //! The handles drawn over the node selected to move, turn and scale it
-//! with the pointer, as the tools of other editors do: arrows along the
-//! world's axes to move it, rings around its own axes to turn it, and
-//! lines with boxes along its own axes to scale it. A square in the
-//! middle moves it freely, or scales it the same on every axis.
+//! with the pointer, as the tools of other editors do: arrows to move it
+//! and rings to turn it, along and around the world's axes or the node's
+//! own ([`Space`]), and lines with boxes along its own axes to scale it. A
+//! square in the middle moves it freely, or scales it the same on every
+//! axis.
 //!
 //! This module only does the geometry, in the view's pixels (from its top
 //! left, Y downwards); the view paints the handles and reads the pointer.
@@ -43,6 +44,31 @@ pub(crate) enum Tool {
     Rotate,
     Scale,
 }
+
+/// Whose axes the arrows that move a node and the rings that turn it
+/// follow. Scaling always follows the node's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Space {
+    /// The world's: X to the right, Y up, Z toward the viewer.
+    #[default]
+    World,
+    /// The node's own, turned as it is.
+    Local,
+}
+
+impl Space {
+    /// The other space.
+    #[must_use]
+    pub(crate) const fn toggled(self) -> Self {
+        match self {
+            Self::World => Self::Local,
+            Self::Local => Self::World,
+        }
+    }
+}
+
+/// The world's axes, X, Y and Z.
+const WORLD_AXES: [Vec3; 3] = [Vec3::new(1.0, 0.0, 0.0), Vec3::UP, Vec3::new(0.0, 0.0, 1.0)];
 
 /// One part of the handles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,14 +179,16 @@ impl Target {
         }
     }
 
-    /// The axes of the tool: the world's for moving, the node's own,
-    /// turned as it is, for turning and scaling.
-    fn axes(&self, tool: Tool) -> Vec<Vec3> {
-        let world = [Vec3::new(1.0, 0.0, 0.0), Vec3::UP, Vec3::new(0.0, 0.0, 1.0)];
-        match (self, tool) {
-            (Self::Flat { .. }, Tool::Rotate) => vec![world[2]],
-            (Self::Flat { .. }, _) if tool == Tool::Move => world[..2].to_vec(),
-            (Self::Flat { parent, local }, _) => {
+    /// The axes of the tool in `space`: the node's own, turned as it is,
+    /// for scaling and in its local space, the world's otherwise. 2D nodes
+    /// only turn around Z.
+    fn axes(&self, tool: Tool, space: Space) -> Vec<Vec3> {
+        let world = WORLD_AXES;
+        let own = tool == Tool::Scale || space == Space::Local;
+        match self {
+            Self::Flat { .. } if tool == Tool::Rotate => vec![world[2]],
+            Self::Flat { .. } if !own => world[..2].to_vec(),
+            Self::Flat { parent, local } => {
                 let global = *parent * local.to_affine();
                 [Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)]
                     .into_iter()
@@ -170,8 +198,8 @@ impl Target {
                     })
                     .collect()
             }
-            (Self::Solid { .. }, Tool::Move) => world.to_vec(),
-            (Self::Solid { parent, local }, _) => {
+            Self::Solid { .. } if !own => world.to_vec(),
+            Self::Solid { parent, local } => {
                 let global = *parent * local.to_mat4();
                 world
                     .into_iter()
@@ -191,9 +219,9 @@ impl Target {
     }
 }
 
-/// The handles of `tool` for `target`, seen through `lens`. None for the
-/// view tool, or when the node is out of sight.
-pub(crate) fn shapes(tool: Tool, target: &Target, lens: &Lens) -> Vec<HandleShape> {
+/// The handles of `tool` in `space` for `target`, seen through `lens`.
+/// None for the view tool, or when the node is out of sight.
+pub(crate) fn shapes(tool: Tool, space: Space, target: &Target, lens: &Lens) -> Vec<HandleShape> {
     if tool == Tool::View {
         return Vec::new();
     }
@@ -204,7 +232,7 @@ pub(crate) fn shapes(tool: Tool, target: &Target, lens: &Lens) -> Vec<HandleShap
     };
     let length = HANDLE_PIXELS * per_pixel;
     let mut shapes: Vec<HandleShape> = target
-        .axes(tool)
+        .axes(tool, space)
         .into_iter()
         .enumerate()
         .filter_map(|(position, axis)| {
@@ -234,7 +262,7 @@ pub(crate) fn shapes(tool: Tool, target: &Target, lens: &Lens) -> Vec<HandleShap
         })
         .collect();
     if tool == Tool::Scale
-        && let Some(end) = diagonal(target, tool)
+        && let Some(end) = diagonal(target, tool, space)
             .and_then(|direction| lens.screen_point(origin + direction * length))
     {
         shapes.push(HandleShape {
@@ -280,11 +308,12 @@ pub(crate) fn handle_at(shapes: &[HandleShape], pointer: Vec2) -> Option<Handle>
         .map(|(handle, _)| handle)
 }
 
-/// A handle being dragged: what it does, to which node as it was when the
-/// drag began, and where the drag began.
+/// A handle being dragged: what it does, in which space, to which node as
+/// it was when the drag began, and where the drag began.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Drag {
     pub(crate) tool: Tool,
+    pub(crate) space: Space,
     pub(crate) handle: Handle,
     pub(crate) start: Target,
     pub(crate) from: Vec2,
@@ -310,7 +339,7 @@ impl Drag {
             Target::Flat { .. } if self.tool == Tool::Rotate => 0,
             _ => name,
         };
-        Some((name, *self.start.axes(self.tool).get(position)?))
+        Some((name, *self.start.axes(self.tool, self.space).get(position)?))
     }
 
     fn moved(&self, lens: &Lens, to: Vec2) -> Option<Target> {
@@ -368,15 +397,22 @@ impl Drag {
                 },
             },
             Target::Solid { parent, local } => {
-                let own_axis = [Vec3::new(1.0, 0.0, 0.0), Vec3::UP, Vec3::new(0.0, 0.0, 1.0)]
-                    .get(name)
-                    .copied()?;
+                let rotation = match self.space {
+                    // Turned around its own axis, before its own rotation.
+                    Space::Local => {
+                        local.rotation * Quat::from_axis_angle(*WORLD_AXES.get(name)?, angle)?
+                    }
+                    // Turned around the world's axis, as its parent sees it.
+                    Space::World => {
+                        let to_parent = parent.inverse()?;
+                        let in_parent =
+                            to_parent.transform_point(axis) - to_parent.transform_point(Vec3::ZERO);
+                        Quat::from_axis_angle(in_parent, angle)? * local.rotation
+                    }
+                };
                 Target::Solid {
                     parent,
-                    local: Transform3D {
-                        rotation: local.rotation * Quat::from_axis_angle(own_axis, angle)?,
-                        ..local
-                    },
+                    local: Transform3D { rotation, ..local },
                 }
             }
         })
@@ -391,7 +427,8 @@ impl Drag {
                 factors
             }
             Handle::AxesXY => {
-                let factor = self.ratio_along(lens, diagonal(&self.start, self.tool)?, to)?;
+                let factor =
+                    self.ratio_along(lens, diagonal(&self.start, self.tool, self.space)?, to)?;
                 [factor, factor, 1.0]
             }
             Handle::Center => {
@@ -435,9 +472,10 @@ impl Drag {
     }
 }
 
-/// The direction halfway between the X and Y axes of `tool` for `target`.
-fn diagonal(target: &Target, tool: Tool) -> Option<Vec3> {
-    let axes = target.axes(tool);
+/// The direction halfway between the X and Y axes of `tool` in `space`
+/// for `target`.
+fn diagonal(target: &Target, tool: Tool, space: Space) -> Option<Vec3> {
+    let axes = target.axes(tool, space);
     let (x, y) = (axes.first()?, axes.get(1)?);
     (*x + *y).normalized()
 }
@@ -568,6 +606,7 @@ mod tests {
     fn drag(tool: Tool, handle: Handle, start: Target, from: Vec2, to: Vec2) -> Transform2D {
         let drag = Drag {
             tool,
+            space: Space::World,
             handle,
             start,
             from,
@@ -590,7 +629,7 @@ mod tests {
 
     #[test]
     fn the_move_tool_has_two_arrows_and_a_square_in_2d() {
-        let shapes = shapes(Tool::Move, &flat(Vec2::ZERO), &lens_2d());
+        let shapes = shapes(Tool::Move, Space::World, &flat(Vec2::ZERO), &lens_2d());
 
         let handles: Vec<_> = shapes.iter().map(|shape| shape.handle).collect();
         assert_eq!(handles, [Handle::Axis(0), Handle::Axis(1), Handle::Center]);
@@ -598,7 +637,7 @@ mod tests {
 
     #[test]
     fn the_scale_tool_has_a_line_between_x_and_y() {
-        let shapes = shapes(Tool::Scale, &flat(Vec2::ZERO), &lens_2d());
+        let shapes = shapes(Tool::Scale, Space::World, &flat(Vec2::ZERO), &lens_2d());
 
         let handles: Vec<_> = shapes.iter().map(|shape| shape.handle).collect();
         assert_eq!(
@@ -616,7 +655,7 @@ mod tests {
 
     #[test]
     fn handles_are_grabbed_near_their_lines() {
-        let shapes = shapes(Tool::Move, &flat(Vec2::ZERO), &lens_2d());
+        let shapes = shapes(Tool::Move, Space::World, &flat(Vec2::ZERO), &lens_2d());
 
         assert_eq!(
             handle_at(&shapes, Vec2::new(100.0, 100.0)),
@@ -712,19 +751,107 @@ mod tests {
         assert!((scaled.scale.x - MIN_SCALE_FACTOR).abs() < EPSILON);
     }
 
-    #[test]
-    fn three_d_rings_turn_around_the_nodes_own_axes() {
+    /// A 3D view looking at the origin from 10 units along +Z.
+    fn lens_3d() -> Lens {
         let view_projection = Mat4::perspective(1.0, 1.0, 0.1, 100.0)
             * Mat4::look_at(Vec3::new(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::UP).unwrap();
-        let lens = Lens::new(view_projection, Vec2::new(VIEW, VIEW)).unwrap();
+        Lens::new(view_projection, Vec2::new(VIEW, VIEW)).unwrap()
+    }
+
+    /// A 3D node at the origin turned a right angle around Y: its own X
+    /// points along the world's -Z, its own Z along the world's X.
+    fn turned_solid() -> Target {
+        Target::Solid {
+            parent: Mat4::IDENTITY,
+            local: Transform3D::IDENTITY.with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+        }
+    }
+
+    fn drag_3d(tool: Tool, space: Space, handle: Handle, from: Vec2, to: Vec2) -> Transform3D {
+        let drag = Drag {
+            tool,
+            space,
+            handle,
+            start: turned_solid(),
+            from,
+        };
+        match drag.moved_to(&lens_3d(), to).unwrap() {
+            Target::Solid { local, .. } => local,
+            Target::Flat { .. } => panic!("a 3D node stays 3D"),
+        }
+    }
+
+    #[test]
+    fn local_arrows_move_along_the_nodes_own_axes() {
+        let shapes = shapes(Tool::Move, Space::Local, &turned_solid(), &lens_3d());
+        let x_end = shapes[0].points[1];
+        let world_x =
+            super::shapes(Tool::Move, Space::World, &turned_solid(), &lens_3d())[0].points[1];
+
+        // Its own Z points to the world's right: the drag to the right
+        // moves it along that one.
+        let moved = drag_3d(
+            Tool::Move,
+            Space::Local,
+            Handle::Axis(2),
+            Vec2::new(120.0, 100.0),
+            Vec2::new(140.0, 100.0),
+        );
+
+        assert!(
+            (x_end.x - 100.0).abs() < 1.0,
+            "own X points away: {x_end:?}"
+        );
+        assert!(world_x.x > 150.0, "the world's X points right: {world_x:?}");
+        assert!(moved.position.x > 0.1, "{:?}", moved.position);
+        assert!(moved.position.y.abs() < EPSILON && moved.position.z.abs() < EPSILON);
+    }
+
+    #[test]
+    fn world_rings_turn_around_the_worlds_axes() {
+        // The ring around Z faces the viewer; a quarter turn
+        // counterclockwise.
+        let turned = drag_3d(
+            Tool::Rotate,
+            Space::World,
+            Handle::Axis(2),
+            Vec2::new(150.0, 100.0),
+            Vec2::new(100.0, 50.0),
+        );
+
+        // Its own Z, along the world's X, stays across the world's Z: it
+        // is turned up to the world's Y.
+        let own_z = turned.rotation.rotate(Vec3::new(0.0, 0.0, 1.0));
+        assert!((own_z - Vec3::UP).length() < EPSILON, "{own_z:?}");
+    }
+
+    #[test]
+    fn scaling_follows_the_nodes_own_axes_in_both_spaces() {
+        for space in [Space::World, Space::Local] {
+            let shapes = shapes(Tool::Scale, space, &turned_solid(), &lens_3d());
+
+            assert!((shapes[0].points[1].x - 100.0).abs() < 1.0, "{space:?}");
+        }
+    }
+
+    #[test]
+    fn spaces_toggle() {
+        assert_eq!(Space::World.toggled(), Space::Local);
+        assert_eq!(Space::Local.toggled(), Space::World);
+    }
+
+    #[test]
+    fn three_d_rings_turn_around_the_nodes_own_axes() {
+        let lens = lens_3d();
         let start = Target::Solid {
             parent: Mat4::IDENTITY,
             local: Transform3D::IDENTITY,
         };
 
-        let rings = shapes(Tool::Rotate, &start, &lens);
+        let rings = shapes(Tool::Rotate, Space::Local, &start, &lens);
         let drag = Drag {
             tool: Tool::Rotate,
+            space: Space::Local,
             handle: Handle::Axis(2),
             start,
             from: Vec2::new(150.0, 100.0),
