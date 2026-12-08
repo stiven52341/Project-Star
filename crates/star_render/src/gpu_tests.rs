@@ -30,7 +30,14 @@ struct Gpu {
 
 impl Gpu {
     fn new() -> Self {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        Self::on(wgpu::Backends::all())
+    }
+
+    /// As [`Gpu::new`], on one of `backends`.
+    fn on(backends: wgpu::Backends) -> Self {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = backends;
+        let instance = wgpu::Instance::new(descriptor);
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
                 .expect("these tests need a GPU");
@@ -558,7 +565,11 @@ const BLOCK_PLACE: Vec3 = Vec3::new(-2.0, 2.0, 0.0);
 
 impl ShadowScene {
     fn new() -> Self {
-        let mut gpu = Gpu::new();
+        Self::on(Gpu::new())
+    }
+
+    /// The scene, drawn by `gpu`.
+    fn on(mut gpu: Gpu) -> Self {
         let ground = gpu
             .scene
             .create_mesh_3d(&MeshData::plane(Vec2::new(20.0, 20.0)).unwrap())
@@ -619,6 +630,25 @@ fn suns_cast_shadows_of_what_stands_in_their_way() {
     assert!(lit > 100, "{lit}");
     assert_eq!(shaded, 0);
     assert_eq!(side, lit, "the ground does not shade itself");
+}
+
+/// Regression: on OpenGL wgpu took the sun's map, of one layer, for a
+/// plain texture, and everything was drawn in shadow.
+#[test]
+#[ignore = "needs a GPU"]
+fn suns_cast_shadows_on_opengl_too() {
+    let mut scene = ShadowScene::on(Gpu::on(wgpu::Backends::GL));
+    let mut frame = scene.frame(Some(ShadowResolution::Low));
+    frame.draw_mesh_3d(
+        scene.block,
+        MATTE_WHITE,
+        Mat4::from_translation(BLOCK_PLACE),
+    );
+
+    let (shaded, side) = scene.center_and_side(&frame);
+
+    assert_eq!(shaded, 0);
+    assert!(side > 100, "the rest is lit: {side}");
 }
 
 #[test]

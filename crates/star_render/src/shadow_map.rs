@@ -26,7 +26,7 @@ impl ShadowMap {
             size: wgpu::Extent3d {
                 width: texels,
                 height: texels,
-                depth_or_array_layers: layers,
+                depth_or_array_layers: allocated_layers(layers),
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -76,6 +76,25 @@ impl ShadowMap {
         self.layers.get(layer)
     }
 }
+
+/// How many layers a texture of `layers` is made with. OpenGL has no
+/// layered views of a texture of its own: wgpu guesses there what a
+/// texture is from its layers, taking one for a plain texture, six for a
+/// cube and more in sixes for an array of cubes. The maps are read as
+/// arrays, so they never get those counts: the layer added is never drawn
+/// nor read. Without it the shaders read nothing from the maps there, and
+/// everything is in shadow.
+const fn allocated_layers(layers: u32) -> u32 {
+    if layers < 2 || layers % CUBE_FACES_U32 == 0 {
+        layers + 1
+    } else {
+        layers
+    }
+}
+
+/// [`CUBE_FACES`] as the type of a texture's layers.
+#[allow(clippy::cast_possible_truncation)]
+const CUBE_FACES_U32: u32 = CUBE_FACES as u32;
 
 /// The maps of a frame's shadows, and how they are read.
 pub(crate) struct ShadowMaps {
@@ -188,4 +207,19 @@ pub(crate) fn begin_shadow_pass<'encoder>(
         }),
         ..Default::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_are_never_taken_for_plain_textures_or_cubes() {
+        assert_eq!(allocated_layers(1), 2, "a plain texture");
+        assert_eq!(allocated_layers(6), 7, "a cube");
+        assert_eq!(allocated_layers(12), 13, "two cubes");
+        for layers in [2, 3, 4] {
+            assert_eq!(allocated_layers(layers), layers);
+        }
+    }
 }
