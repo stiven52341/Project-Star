@@ -1,8 +1,9 @@
 //! The settings of an image of the assets folder in the inspector
 //! (decision 88, part D), shown when the image is clicked in the assets
 //! panel: its filter, pixels per unit and anchor, which new sprites of it
-//! take. Every change is saved at once in the file beside the image, over
-//! what the file has then, so the slices cut in its tab stay.
+//! take, and how its textures on 3D meshes are made (decision 96). Every
+//! change is saved at once in the file beside the image, over what the
+//! file has then, so the slices cut in its tab stay.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,7 @@ use eframe::egui;
 use star_engine::prelude::{AssetFolder, AssetPath, TextureFilter};
 use star_engine::star_scene::ImageSettings;
 
+use super::texture_import_rows::texture_import_rows;
 use crate::image_settings_file::update_image_settings;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
@@ -91,7 +93,7 @@ impl ImageInspector {
                 return edit_slices;
             }
         };
-        let changed = egui::Grid::new("image_settings")
+        let mut changed = egui::Grid::new("image_settings")
             .num_columns(2)
             .spacing(PROPERTY_SPACING)
             .show(ui, |ui| edit_settings(ui, settings))
@@ -99,21 +101,40 @@ impl ImageInspector {
         if let Some(size) = self.pixels.and_then(|pixels| settings.size_of(pixels)) {
             ui.weak(texts.whole_image_units(size.x, size.y));
         }
+        ui.separator();
+        ui.strong(texts.on_3d_meshes());
+        ui.weak(texts.on_3d_meshes_hint());
+        changed |= egui::Grid::new("texture_import")
+            .num_columns(2)
+            .spacing(PROPERTY_SPACING)
+            .show(ui, |ui| texture_import_rows(ui, &mut settings.texture))
+            .inner;
         if changed {
-            let (filter, pixels_per_unit, anchor) =
-                (settings.filter, settings.pixels_per_unit, settings.anchor);
-            let saved = update_image_settings(&self.assets, &self.path, |on_disk| {
-                on_disk.filter = filter;
-                on_disk.pixels_per_unit = pixels_per_unit;
-                on_disk.anchor = anchor;
-            });
-            self.save_error = saved.err();
+            self.save_error = save_settings(&self.assets, &self.path, settings).err();
         }
         if let Some(error) = &self.save_error {
             ui.colored_label(ERROR_COLOR, texts.image_settings_unsaved(error));
         }
         edit_slices
     }
+}
+
+/// Writes the settings the inspector edits over those of the file beside
+/// the image at `path` of `assets`, keeping its slices as the file has
+/// them.
+fn save_settings(assets: &Path, path: &str, settings: &ImageSettings) -> Result<(), String> {
+    let (filter, pixels_per_unit, anchor, texture) = (
+        settings.filter,
+        settings.pixels_per_unit,
+        settings.anchor,
+        settings.texture,
+    );
+    update_image_settings(assets, path, |on_disk| {
+        on_disk.filter = filter;
+        on_disk.pixels_per_unit = pixels_per_unit;
+        on_disk.anchor = anchor;
+        on_disk.texture = texture;
+    })
 }
 
 /// The rows of the settings. Returns whether one changed.
@@ -193,6 +214,27 @@ mod tests {
         let settings = inspector.settings.unwrap();
         assert_eq!(settings.filter, TextureFilter::Pixelated);
         assert_eq!(inspector.pixels, None);
+    }
+
+    #[test]
+    fn saving_keeps_the_slices_and_writes_how_meshes_take_the_image() {
+        let assets = TestDirectory::new("image_inspector_save");
+        fs::create_dir_all(assets.path()).unwrap();
+        let file = assets.path().join("floor.png.image");
+        fs::write(
+            &file,
+            "format = 1\n\n[[slice]]\nname = \"tile\"\nregion = [0, 0, 8, 8]\n",
+        )
+        .unwrap();
+        let mut settings = ImageSettings::default();
+        settings.texture.wrap = star_engine::star_render::TextureWrap::Mirror;
+        settings.texture.max_size = Some(256);
+
+        save_settings(assets.path(), "floor.png", &settings).unwrap();
+
+        let saved = ImageSettings::from_text(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(saved.texture, settings.texture);
+        assert_eq!(saved.slices.len(), 1, "the slices stay");
     }
 
     #[test]

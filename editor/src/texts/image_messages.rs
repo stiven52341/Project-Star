@@ -1,8 +1,91 @@
 //! Texts of an image's settings in the inspector, in each language.
 
+use star_engine::star_render::TextureWrap;
+
 use super::{Language, Texts};
 
 impl Texts {
+    /// The title of the image's settings for 3D meshes.
+    pub(crate) const fn on_3d_meshes(&self) -> &'static str {
+        self.pick("On 3D meshes", "En mallas 3D")
+    }
+
+    pub(crate) const fn on_3d_meshes_hint(&self) -> &'static str {
+        self.pick(
+            "How meshes that show this image make its texture. Sprites take it as it is.",
+            "Cómo crean su textura las mallas que muestran esta imagen. Los sprites la usan tal cual.",
+        )
+    }
+
+    pub(crate) const fn texture_wrap(&self) -> &'static str {
+        self.pick("Wrap", "Bordes")
+    }
+
+    pub(crate) const fn texture_wrap_hint(&self) -> &'static str {
+        self.pick(
+            "What the mesh shows beyond the image's edges, when its tiling or offset take it there",
+            "Lo que muestra la malla más allá de los bordes de la imagen, cuando su repetición o su desplazamiento la llevan ahí",
+        )
+    }
+
+    pub(crate) const fn texture_wrap_name(&self, wrap: TextureWrap) -> &'static str {
+        match wrap {
+            TextureWrap::Repeat => self.pick("Repeat", "Repetir"),
+            TextureWrap::Clamp => {
+                self.pick("Clamp (stretch the edges)", "Fijar (estirar los bordes)")
+            }
+            TextureWrap::Mirror => self.pick("Mirror", "Espejo"),
+        }
+    }
+
+    pub(crate) const fn mipmaps(&self) -> &'static str {
+        self.pick("Mipmaps", "Mipmaps")
+    }
+
+    pub(crate) const fn mipmaps_hint(&self) -> &'static str {
+        self.pick(
+            "Smaller copies of the image for when it is seen far away, so it does not shimmer; they take a third more memory",
+            "Copias más pequeñas de la imagen para cuando se ve de lejos, así no parpadea; ocupan un tercio más de memoria",
+        )
+    }
+
+    pub(crate) const fn anisotropy(&self) -> &'static str {
+        self.pick("Anisotropic filtering", "Filtrado anisotrópico")
+    }
+
+    pub(crate) const fn anisotropy_hint(&self) -> &'static str {
+        self.pick(
+            "Keeps the image sharp on floors and walls seen at a slant; more costs more. Pixelated images ignore it",
+            "Mantiene nítida la imagen en suelos y paredes vistos de lado; más cuesta más. Las imágenes pixeladas lo ignoran",
+        )
+    }
+
+    pub(crate) fn anisotropy_name(&self, samples: u8) -> String {
+        if samples <= 1 {
+            self.pick("Off", "Desactivado").to_owned()
+        } else {
+            format!("{samples}×")
+        }
+    }
+
+    pub(crate) const fn max_size(&self) -> &'static str {
+        self.pick("Max size", "Tamaño máximo")
+    }
+
+    pub(crate) const fn max_size_hint(&self) -> &'static str {
+        self.pick(
+            "Bigger images are halved until their longest side fits, to save memory; the file keeps every pixel",
+            "Las imágenes más grandes se reducen a la mitad hasta que su lado más largo cabe, para ahorrar memoria; el archivo conserva todos sus píxeles",
+        )
+    }
+
+    pub(crate) fn max_size_name(&self, size: Option<u32>) -> String {
+        size.map_or_else(
+            || self.pick("No limit", "Sin límite").to_owned(),
+            |pixels| format!("{pixels} px"),
+        )
+    }
+
     pub(crate) const fn image_settings(&self) -> &'static str {
         self.pick("Image settings", "Ajustes de la imagen")
     }
@@ -41,5 +124,21 @@ impl Texts {
             Language::English => format!("The settings could not be saved: {error}"),
             Language::Spanish => format!("No se pudieron guardar los ajustes: {error}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texture_choices_are_named_in_the_language_shown() {
+        let spanish = Language::Spanish.texts();
+
+        assert_eq!(spanish.anisotropy_name(1), "Desactivado");
+        assert_eq!(spanish.anisotropy_name(8), "8×");
+        assert_eq!(spanish.max_size_name(None), "Sin límite");
+        assert_eq!(spanish.max_size_name(Some(1024)), "1024 px");
+        assert_eq!(spanish.texture_wrap_name(TextureWrap::Mirror), "Espejo");
     }
 }

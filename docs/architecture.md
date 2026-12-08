@@ -398,7 +398,11 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   `SceneGpu::surface_texture`), which `ImageSettingsLibrary::texture_import`
   reads once per image (again when the file changes); the texture
   library keys each texture by its path and options, so an image on a
-  sprite and on a mesh is two textures.
+  sprite and on a mesh is two textures. The editor edits them in the
+  image's inspector, under “On 3D meshes” (`workspace/texture_import_rows.rs`),
+  saved at once over the file like the rest of the inspector; the scene
+  view's `ImageSettingsLibrary` reads the file again when it changes, and
+  the new options make a new texture.
 
 ## Input
 

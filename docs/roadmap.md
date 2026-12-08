@@ -1867,8 +1867,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             and `offset`, applied to the texture coordinates in the
             shader) and in the inspector, shown while the mesh has an
             image, and keyable in animations.
-      - [ ] T3. An import panel in the editor, in the image's tab, for
-            those settings.
+      - [x] T3. An import panel in the editor for those settings: an
+            “On 3D meshes” section of the image's inspector (an image
+            clicked in the assets panel, where its other settings are,
+            as Unity's import inspector), with the wrap, mipmaps,
+            anisotropic filtering and the largest side, saved at once
+            beside the image; the scene view follows the change.
       - [ ] T4. GPU compressed formats per platform (BC7 on desktops,
             ASTC or ETC2 on mobiles) with quality levels, through a
             dependency the owner approves first (overlaps 17f).
