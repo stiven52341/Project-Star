@@ -1762,16 +1762,17 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] V2d. `Input.vector(left, right, up, down) -> Vec2`
               (`+y` up, never longer than 1); conformance program
               `input_vectors`.
-      - [ ] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
+      - [x] V3. Exported `Vec2`/`Vec3` fields in scenes (`[x, y]`) and the
             inspector (decision 94), in parts:
         - [x] V3a. `export var aim = Vec2(1, 0.5)` (and `Vec3`); scenes
               write `aim = [1, 0.5]` in `[node.fields]`, taken by the
               compiled and the interpreted game (game `node_game`), and
               “Compile” reports a vector of the wrong size; keys of
               animations of vector fields blend component by component.
-        - [ ] V3b. The inspector: a vector field's components, each
+        - [x] V3b. The inspector: a vector field's components, each
               dragged, with the class's value until the scene gives one,
-              and its key button for animations.
+              and its key button for animations. `@range` also goes on
+              vectors and keeps each component within it, in its steps.
       - [ ] V4. Vectors in blueprints.
     - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
           which plans cascades and distances on top of them).

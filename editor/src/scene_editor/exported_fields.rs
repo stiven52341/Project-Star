@@ -8,6 +8,7 @@ use eframe::egui;
 use star_engine::star_scene::FieldValue;
 use star_script::semantic::{
     COLOR_CLASS, ClassTable, FieldDefault, FieldInfo, InspectorHints, NumberRange, Type,
+    VEC2_CLASS, VEC3_CLASS,
 };
 
 use super::fields::DRAG_SPEED;
@@ -27,6 +28,8 @@ pub(super) enum FieldKind {
     Bool,
     Text,
     Color,
+    Vec2,
+    Vec3,
 }
 
 /// One `export` field of a class.
@@ -75,6 +78,8 @@ fn exported_field(classes: &ClassTable, field: &FieldInfo) -> Option<ExportedFie
         Type::Bool => FieldKind::Bool,
         Type::String => FieldKind::Text,
         Type::Class(id) if classes.class(*id).name == COLOR_CLASS => FieldKind::Color,
+        Type::Class(id) if classes.class(*id).name == VEC2_CLASS => FieldKind::Vec2,
+        Type::Class(id) if classes.class(*id).name == VEC3_CLASS => FieldKind::Vec3,
         _ => return None,
     };
     let default = field
@@ -112,6 +117,8 @@ const fn empty(kind: FieldKind) -> FieldValue {
         FieldKind::Bool => FieldValue::Bool(false),
         FieldKind::Text => FieldValue::Text(String::new()),
         FieldKind::Color => FieldValue::Color([1.0; 4]),
+        FieldKind::Vec2 => FieldValue::Vec2([0.0; 2]),
+        FieldKind::Vec3 => FieldValue::Vec3([0.0; 3]),
     }
 }
 
@@ -129,7 +136,9 @@ fn shown(kind: FieldKind, value: &FieldValue) -> Option<FieldValue> {
         (FieldKind::Decimal, FieldValue::Float(_))
         | (FieldKind::Bool, FieldValue::Bool(_))
         | (FieldKind::Text, FieldValue::Text(_))
-        | (FieldKind::Color, FieldValue::Color(_)) => Some(value.clone()),
+        | (FieldKind::Color, FieldValue::Color(_))
+        | (FieldKind::Vec2, FieldValue::Vec2(_))
+        | (FieldKind::Vec3, FieldValue::Vec3(_)) => Some(value.clone()),
         _ => None,
     }
 }
@@ -262,8 +271,51 @@ fn edit_value(
         (FieldKind::Color, FieldValue::Color(parts)) => {
             ui.color_edit_button_rgba_unmultiplied(parts).changed()
         }
+        (FieldKind::Vec2, FieldValue::Vec2(components)) => {
+            edit_components(ui, hints.range, components)
+        }
+        (FieldKind::Vec3, FieldValue::Vec3(components)) => {
+            edit_components(ui, hints.range, components)
+        }
         _ => false,
     }
+}
+
+/// The components of a vector, one beside the other, each dragged and, if
+/// the field has a range, kept within it in its steps.
+fn edit_components(ui: &mut egui::Ui, range: Option<NumberRange>, components: &mut [f32]) -> bool {
+    let mut changed = false;
+    for (component, name) in components.iter_mut().zip(COMPONENT_NAMES) {
+        let drag = egui::DragValue::new(component)
+            .speed(DRAG_SPEED)
+            .prefix(name);
+        let drag = match range {
+            Some(range) => drag.range(range.min..=range.max),
+            None => drag,
+        };
+        if ui.add(drag).changed() {
+            if let Some(range) = range {
+                *component = in_steps(range, *component);
+            }
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// What labels each component of a vector, in order.
+const COMPONENT_NAMES: [&str; 3] = ["x ", "y ", "z "];
+
+/// `value` moved to the closest step of `range` from its smallest value,
+/// if it has steps, and kept within it.
+#[allow(clippy::cast_possible_truncation)] // Components are `float`s.
+fn in_steps(range: NumberRange, value: f32) -> f32 {
+    let value = f64::from(value);
+    let stepped = match range.step {
+        Some(step) => range.min + ((value - range.min) / step).round() * step,
+        None => value,
+    };
+    stepped.clamp(range.min, range.max) as f32
 }
 
 /// How many lines a multiline text box shows.
@@ -339,6 +391,44 @@ mod tests {
 
         assert_eq!(fields[0].hints.header.as_deref(), Some("Motion"));
         assert!(fields[0].hints.range.is_some());
+    }
+
+    #[test]
+    fn vector_fields_start_from_their_class_or_from_zero() {
+        let source = "class Turret extends Node {\n  export var aim = Vec2(1, 0.5)\n  \
+                      export var spot = Vec3.FORWARD\n  export var sum = Vec2.ONE + Vec2.UP\n  \
+                      init() {\n    super.init(\"Turret\")\n  }\n}\n";
+        let checked = star_script::check_source(source).expect("valid program");
+
+        let fields = exported_fields(checked.analysis.classes(), "Turret").unwrap();
+
+        assert_eq!(fields[0].kind, FieldKind::Vec2);
+        assert_eq!(fields[0].default, FieldValue::Vec2([1.0, 0.5]));
+        assert_eq!(fields[1].kind, FieldKind::Vec3);
+        assert_eq!(fields[1].default, FieldValue::Vec3([0.0, 0.0, -1.0]));
+        assert_eq!(fields[2].default, FieldValue::Vec2([0.0, 0.0]));
+        assert_eq!(
+            shown(FieldKind::Vec2, &FieldValue::Vec3([1.0, 2.0, 3.0])),
+            None
+        );
+    }
+
+    #[test]
+    fn ranged_components_keep_to_the_steps_and_the_limits() {
+        let range = NumberRange {
+            min: -1.0,
+            max: 1.0,
+            step: Some(0.5),
+        };
+
+        assert!((in_steps(range, 0.3) - 0.5).abs() < f32::EPSILON);
+        assert!((in_steps(range, -0.2) - 0.0).abs() < f32::EPSILON);
+        assert!((in_steps(range, 4.0) - 1.0).abs() < f32::EPSILON);
+        let free = NumberRange {
+            step: None,
+            ..range
+        };
+        assert!((in_steps(free, 0.3) - 0.3).abs() < f32::EPSILON);
     }
 
     #[test]

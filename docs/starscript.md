@@ -378,7 +378,7 @@ export var notes = ""
 
 | Decorator | On | Does |
 |-----------|----|------|
-| `@range(min, max)`, `@range(min, max, step)` | numbers | a slider between `min` and `max` (`min` below `max`), in steps of `step` (positive) if given |
+| `@range(min, max)`, `@range(min, max, step)` | numbers, vectors | a slider between `min` and `max` (`min` below `max`), in steps of `step` (positive) if given; on a `Vec2` or `Vec3`, each component is kept between them |
 | `@tooltip("text")` | any | the help shown over the field |
 | `@header("title")` | any | a title over the field and those after it |
 | `@multiline` | `string` | a box of several lines |

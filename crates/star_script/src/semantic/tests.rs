@@ -1735,6 +1735,42 @@ fn engine_decorators_tell_the_inspector_how_to_show_export_fields() {
 }
 
 #[test]
+fn ranges_of_vectors_limit_their_components() {
+    let analysis = check_text(
+        "class Rock extends Node {\n\
+         @range(-1, 1)\n\
+         export var aim = Vec2.UP\n\
+         init() { super.init(\"Rock\") }\n\
+         }",
+    )
+    .expect("valid program");
+
+    let classes = analysis.classes();
+    let rock = classes.class(classes.find("Rock").unwrap());
+    assert_eq!(
+        rock.fields[0].hints.range,
+        Some(NumberRange {
+            min: -1.0,
+            max: 1.0,
+            step: None
+        })
+    );
+    assert_eq!(
+        errors(
+            "class Rock extends Node {\n\
+             @range(0, 1)\n\
+             export var tint = Color(1.0, 1.0, 1.0, 1.0)\n\
+             init() { super.init(\"Rock\") }\n\
+             }"
+        ),
+        [Kind::DecoratorField {
+            decorator: "range".to_owned(),
+            needs: "a number or a vector"
+        }]
+    );
+}
+
+#[test]
 fn decorators_must_fit_what_they_decorate() {
     assert_eq!(
         errors(

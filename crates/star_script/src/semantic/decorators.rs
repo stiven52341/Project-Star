@@ -1,8 +1,8 @@
 //! Decorators: `@name(arguments)` before a member.
 //!
 //! The engine's own tell the editor's inspector how to show an `export`
-//! field: `@range(min, max)` or `@range(min, max, step)` for numbers,
-//! `@tooltip("…")`, `@header("…")` and `@multiline` for texts. Their
+//! field: `@range(min, max)` or `@range(min, max, step)` for numbers and
+//! vectors, `@tooltip("…")`, `@header("…")` and `@multiline` for texts. Their
 //! arguments are plain values, read while checking.
 
 use crate::ast::{ClassDecl, Decorator, Member, MemberKind, ModifierKind};
@@ -169,8 +169,10 @@ impl Checker<'_> {
             decorator.arguments.iter().map(plain_value).collect();
         let expected = match name {
             RANGE_DECORATOR => {
-                if !ty.is_numeric() && *ty != Type::Error {
-                    return self.wrong_field(decorator, "a number");
+                // A vector's range limits each of its components.
+                let ranged = ty.is_numeric() || self.analysis.classes.is_vector(ty);
+                if !ranged && *ty != Type::Error {
+                    return self.wrong_field(decorator, "a number or a vector");
                 }
                 hints.range = values.as_deref().and_then(number_range);
                 (hints.range.is_none()).then_some(
