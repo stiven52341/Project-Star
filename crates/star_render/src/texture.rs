@@ -113,6 +113,12 @@ pub(crate) struct TextureBindings {
 }
 
 impl TextureBindings {
+    /// Whether textures are kept in sRGB, which the GPU decodes to linear
+    /// when it reads them.
+    pub(crate) fn is_srgb(&self) -> bool {
+        self.format.is_srgb()
+    }
+
     /// Prepares textures for a target of `target_format`. Images hold sRGB
     /// values: sRGB targets get sRGB textures, which the GPU decodes to
     /// linear and encodes again; other targets get the values unchanged.
@@ -172,22 +178,23 @@ impl TextureBindings {
                 rgba.extend_from_slice(&smaller.rgba);
             }
         }
-        let pixels = Pixels {
+        let pixels = TextureData {
             width: level.width,
             height: level.height,
             levels,
-            rgba: &rgba,
+            format: self.format,
+            bytes: &rgba,
         };
         Ok(self.create(device, queue, &pixels, options))
     }
 
     /// Copies `pixels`, which fit the GPU, to a texture read as `options`
     /// say.
-    fn create(
+    pub(crate) fn create(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        pixels: &Pixels<'_>,
+        pixels: &TextureData<'_>,
         options: TextureOptions,
     ) -> GpuTexture {
         let sampler = self
@@ -206,12 +213,12 @@ impl TextureBindings {
                 mip_level_count: pixels.levels,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: self.format,
+                format: pixels.format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            pixels.rgba,
+            pixels.bytes,
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -235,13 +242,15 @@ impl TextureBindings {
     }
 }
 
-/// RGBA8 pixels in sRGB, row by row: the image, then each of its
-/// `levels` after the first, half the size of the one before.
-struct Pixels<'a> {
-    width: u32,
-    height: u32,
-    levels: u32,
-    rgba: &'a [u8],
+/// What a texture is made of: its bytes in `format`, row by row, the
+/// whole image first, then each of its `levels` after the first, half the
+/// size of the one before.
+pub(crate) struct TextureData<'a> {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) levels: u32,
+    pub(crate) format: wgpu::TextureFormat,
+    pub(crate) bytes: &'a [u8],
 }
 
 impl TextureBindings {
@@ -251,11 +260,12 @@ impl TextureBindings {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) -> GpuTexture {
-        let white = Pixels {
+        let white = TextureData {
             width: 1,
             height: 1,
             levels: 1,
-            rgba: &[u8::MAX; 4],
+            format: self.format,
+            bytes: &[u8::MAX; 4],
         };
         self.create(device, queue, &white, TextureFilter::Pixelated.into())
     }
@@ -263,7 +273,7 @@ impl TextureBindings {
 
 /// Checks that the GPU can hold an image of `width` by `height`, whose
 /// sides may be at most `max_side` pixels.
-fn ensure_fits(width: u32, height: u32, max_side: u32) -> EngineResult<()> {
+pub(crate) fn ensure_fits(width: u32, height: u32, max_side: u32) -> EngineResult<()> {
     if width > max_side || height > max_side {
         return Err(EngineError::Rendering(format!(
             "this GPU supports textures of up to {max_side}x{max_side} pixels, got {width}x{height}"

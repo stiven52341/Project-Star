@@ -1897,10 +1897,18 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 the result in a KTX2 file packed with zstd and read it
                 back (`encode_compressed`, `decode_compressed`); the
                 compressed picture is `star_core::CompressedImage`.
-              - [ ] T4b. The renderer asks the GPU which compressed formats
-                it supports and uploads them; without any, it uploads
-                the uncompressed image. Check first whether the owner's
-                Intel Haswell on OpenGL takes BC7.
+              - [x] T4b. The renderer asks the GPU which compressed
+                formats it reads (`Renderer::compressed_formats`,
+                `reads_compressed`) and uploads them as they are
+                (`create_compressed_texture`,
+                `replace_compressed_texture`, sides multiples of 4,
+                mipmaps only if the options ask); whoever loads a texture
+                (T4c) gives the plain image when the GPU reads none of
+                its kept formats. The owner's Intel Haswell reads BC7 on
+                Vulkan, but on OpenGL Mesa's driver crashes when a BC7
+                texture is uploaded, so the renderer never asks OpenGL
+                for BC formats: it reads ASTC and ETC2 there. The editor
+                does not ask for compressed formats yet (T4c).
               - [ ] T4c. A `compression` setting in the `.image` file and in
                 the inspector's “On 3D meshes” section, off by default;
                 the result is kept in a cache of the project and made

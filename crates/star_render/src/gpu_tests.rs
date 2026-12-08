@@ -5,12 +5,14 @@
 
 use std::f32::consts::FRAC_PI_2;
 
+use star_assets::CompressionQuality;
 use star_math::{Mat4, Vec2, Vec3};
 
+use crate::compressed_texture::compression_features;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
-    AmbientLight, Camera, Color, DirectionalLight, Frame, Image, Material, MeshData, PointLight,
-    ShadowResolution, Sprite, TextureFilter, TextureId, TextureOptions,
+    AmbientLight, BlockFormat, Camera, Color, DirectionalLight, Frame, Image, Material, MeshData,
+    PointLight, ShadowResolution, Sprite, TextureFilter, TextureId, TextureOptions,
 };
 
 /// Width and height of the target, in pixels.
@@ -41,8 +43,11 @@ impl Gpu {
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
                 .expect("these tests need a GPU");
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+        let descriptor = wgpu::DeviceDescriptor {
+            required_features: compression_features(&adapter),
+            ..Default::default()
+        };
+        let (device, queue) = pollster::block_on(adapter.request_device(&descriptor)).unwrap();
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("test target"),
             size: extent(),
@@ -932,4 +937,139 @@ fn big_images_are_shrunk_to_their_largest_side() {
         .unwrap();
 
     assert_eq!(gpu.scene.texture_size(texture), Some([16, 16]));
+}
+
+/// An 8 x 8 image of four squares of 4 x 4 pixels, one block each: red,
+/// green on the top; blue, white below.
+fn four_blocks() -> Image {
+    let pixels: Vec<[u8; 4]> = (0..8)
+        .flat_map(|row| {
+            (0..8).map(move |column| match (column < 4, row < 4) {
+                (true, true) => RED,
+                (false, true) => GREEN,
+                (true, false) => BLUE,
+                (false, false) => [255; 4],
+            })
+        })
+        .collect();
+    Image::from_rgba8(8, 8, pixels.as_flattened().to_vec()).unwrap()
+}
+
+/// Whether `seen` is `expected`, give or take what compressing loses.
+fn close_to(seen: [u8; 4], expected: [u8; 4]) -> bool {
+    const LOSS: u8 = 12;
+    seen.iter()
+        .zip(expected)
+        .all(|(&seen, expected)| seen.abs_diff(expected) <= LOSS)
+}
+
+/// Draws `four_blocks` compressed in every format `gpu` reads, and checks
+/// that each shows its colors; returns the formats drawn.
+fn draw_compressed_blocks(gpu: &mut Gpu) -> Vec<BlockFormat> {
+    let image = four_blocks();
+    let formats = gpu.scene.compressed_formats();
+    for &format in &formats {
+        let compressed = star_assets::compress_image(
+            std::slice::from_ref(&image),
+            format,
+            CompressionQuality::Normal,
+        )
+        .unwrap();
+        let texture = gpu
+            .scene
+            .create_compressed_texture(&compressed, TextureFilter::Pixelated)
+            .unwrap();
+
+        let pixels = gpu.draw(&[full_screen(texture)]);
+
+        for (column, row, expected) in [(1, 1, RED), (6, 1, GREEN), (1, 6, BLUE), (6, 6, [255; 4])]
+        {
+            let seen = pixel(&pixels, column, row);
+            assert!(
+                close_to(seen, expected),
+                "{format:?} at {column}, {row}: {seen:?}"
+            );
+        }
+    }
+    formats
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn compressed_textures_show_their_colors() {
+    let formats = draw_compressed_blocks(&mut Gpu::new());
+
+    println!("compressed formats this GPU reads: {formats:?}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn compressed_textures_show_their_colors_on_opengl_too() {
+    let formats = draw_compressed_blocks(&mut Gpu::on(wgpu::Backends::GL));
+
+    println!("compressed formats this GPU reads on OpenGL: {formats:?}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn compressed_textures_keep_their_mipmaps_only_if_asked() {
+    let mut gpu = Gpu::new();
+    let Some(&format) = gpu.scene.compressed_formats().first() else {
+        return;
+    };
+    // The board, then even grays: what its mipmaps average to.
+    let gray = |side: u32| {
+        let pixels = vec![[128, 128, 128, 255]; (side * side) as usize];
+        Image::from_rgba8(side, side, pixels.as_flattened().to_vec()).unwrap()
+    };
+    let levels: Vec<Image> = std::iter::once(checkerboard(64))
+        .chain((0..6).map(|level| gray(32 >> level)))
+        .collect();
+    let compressed =
+        star_assets::compress_image(&levels, format, CompressionQuality::Normal).unwrap();
+    let with = TextureOptions {
+        mipmaps: true,
+        ..TextureFilter::Pixelated.into()
+    };
+    let blended = gpu
+        .scene
+        .create_compressed_texture(&compressed, with)
+        .unwrap();
+    let sharp = gpu
+        .scene
+        .create_compressed_texture(&compressed, TextureFilter::Pixelated)
+        .unwrap();
+
+    let without = gpu.draw(&[full_screen(sharp)]);
+    let mipmapped = gpu.draw(&[full_screen(blended)]);
+
+    assert_eq!(gpu.scene.texture_size(blended), Some([64, 64]));
+    assert!(
+        without.iter().all(|seen| seen[0] < 40 || seen[0] > 215),
+        "without mipmaps each pixel shows one of the board's"
+    );
+    let shown = pixel(&mipmapped, 3, 3)[0];
+    assert!(close_to([shown; 4], [128; 4]), "an even gray: {shown}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn formats_the_gpu_does_not_read_are_an_error() {
+    let mut gpu = Gpu::new();
+    let readable = gpu.scene.compressed_formats();
+    let Some(unread) = BlockFormat::ALL
+        .into_iter()
+        .find(|format| !readable.contains(format))
+    else {
+        return;
+    };
+    let compressed =
+        star_assets::compress_image(&[four_blocks()], unread, CompressionQuality::Fast).unwrap();
+
+    let result = gpu
+        .scene
+        .create_compressed_texture(&compressed, TextureFilter::Pixelated);
+
+    assert!(result.is_err());
+    assert!(!gpu.scene.reads_compressed(unread));
 }

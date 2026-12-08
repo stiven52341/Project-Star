@@ -13,7 +13,10 @@ pub use wgpu;
 use crate::depth::DepthBuffer;
 use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
-use crate::{Frame, Image, Mesh3dId, MeshData, MeshId, TextureId, TextureOptions, Vertex};
+use crate::{
+    BlockFormat, CompressedImage, Frame, Image, Mesh3dId, MeshData, MeshId, TextureId,
+    TextureOptions, Vertex,
+};
 
 /// Non-sRGB storage holding sRGB-encoded values: UI toolkits such as egui
 /// sample textures expecting gamma-encoded colors, and an `...Srgb` format
@@ -160,6 +163,53 @@ impl OffscreenRenderer {
         options: impl Into<TextureOptions>,
     ) -> EngineResult<()> {
         self.scene.replace_texture(id, image, options)
+    }
+
+    /// The formats of compressed textures this GPU reads (none on some):
+    /// textures in another format must be given as plain images.
+    #[must_use]
+    pub fn compressed_formats(&self) -> Vec<BlockFormat> {
+        self.scene.compressed_formats()
+    }
+
+    /// Whether this GPU reads textures compressed in `format`.
+    #[must_use]
+    pub fn reads_compressed(&self, format: BlockFormat) -> bool {
+        self.scene.reads_compressed(format)
+    }
+
+    /// Uploads a texture already compressed for the GPU, read as `options`
+    /// say (with its mipmaps only if they ask for them; its largest side
+    /// was chosen when it was compressed).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError::Rendering`](star_core::EngineError::Rendering)
+    /// if this GPU does not read its format (see
+    /// [`Self::reads_compressed`]), its sides are not multiples of 4
+    /// pixels, or it is too big for the GPU.
+    pub fn create_compressed_texture(
+        &mut self,
+        image: &CompressedImage,
+        options: impl Into<TextureOptions>,
+    ) -> EngineResult<TextureId> {
+        self.scene.create_compressed_texture(image, options)
+    }
+
+    /// Changes the texture `id` to a texture already compressed for the
+    /// GPU, e.g. after its file changed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::create_compressed_texture`], or if `id` is not a texture
+    /// of this renderer.
+    pub fn replace_compressed_texture(
+        &mut self,
+        id: TextureId,
+        image: &CompressedImage,
+        options: impl Into<TextureOptions>,
+    ) -> EngineResult<()> {
+        self.scene.replace_compressed_texture(id, image, options)
     }
 
     /// Width and height in pixels of the texture `id`, if it is one of

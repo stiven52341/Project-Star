@@ -1,8 +1,9 @@
 //! Draws frames into any color target: a window surface or an offscreen texture.
 
-use star_core::{EngineError, EngineResult};
+use star_core::{BlockFormat, CompressedImage, EngineError, EngineResult};
 use wgpu::util::DeviceExt as _;
 
+use crate::compressed_texture::{readable_formats, reads};
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
@@ -155,6 +156,49 @@ impl SceneRenderer {
             self.texture_bindings
                 .upload(&self.device, &self.queue, image, options.into())?;
         Ok(TextureId(self.textures.insert(texture)))
+    }
+
+    /// The compressed formats this GPU reads.
+    pub(crate) fn compressed_formats(&self) -> Vec<BlockFormat> {
+        readable_formats(self.device.features())
+    }
+
+    /// Whether this GPU reads textures compressed in `format`.
+    pub(crate) fn reads_compressed(&self, format: BlockFormat) -> bool {
+        reads(self.device.features(), format)
+    }
+
+    /// Uploads the blocks of `image`, to be drawn as `options` say.
+    pub(crate) fn create_compressed_texture(
+        &mut self,
+        image: &CompressedImage,
+        options: impl Into<TextureOptions>,
+    ) -> EngineResult<TextureId> {
+        let texture = self.texture_bindings.upload_compressed(
+            &self.device,
+            &self.queue,
+            image,
+            options.into(),
+        )?;
+        Ok(TextureId(self.textures.insert(texture)))
+    }
+
+    /// Changes the texture `id` to the blocks of `image`.
+    pub(crate) fn replace_compressed_texture(
+        &mut self,
+        id: TextureId,
+        image: &CompressedImage,
+        options: impl Into<TextureOptions>,
+    ) -> EngineResult<()> {
+        self.texture(id)?;
+        let texture = self.texture_bindings.upload_compressed(
+            &self.device,
+            &self.queue,
+            image,
+            options.into(),
+        )?;
+        self.textures.replace(id.0, texture);
+        Ok(())
     }
 
     /// Changes the image of the texture `id`, which keeps being drawn by the

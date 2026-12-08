@@ -3449,6 +3449,7 @@ name = "star_render"
 version = "0.1.0"
 dependencies = [
  "pollster",
+ "star_assets",
  "star_core",
  "star_math",
  "star_platform",

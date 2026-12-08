@@ -15,6 +15,10 @@ star_platform.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 
+[dev-dependencies]
+# Compresses textures for the GPU tests of compressed formats.
+star_assets.workspace = true
+
 [lints]
 workspace = true
 
