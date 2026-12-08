@@ -1792,7 +1792,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               components; `Body` offers `velocity` and `velocity_3d`
               (they were already there, as fields of its class). The
               movement templates stay as they are.
-    - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
+    - [x] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
           which plans cascades and distances on top of them). Plan agreed
           with the owner (decision 95):
       - [x] S1. The sun's shadow in the renderer: `ShadowResolution`
