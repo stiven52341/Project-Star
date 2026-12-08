@@ -6,8 +6,8 @@ use star_platform::{Window, WindowSize};
 use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
-    Frame, GpuInfo, GraphicsBackend, Image, Mesh3dId, MeshData, MeshId, TextureFilter, TextureId,
-    Vertex,
+    Frame, GpuInfo, GraphicsBackend, Image, Mesh3dId, MeshData, MeshId, ShadowResolution,
+    TextureFilter, TextureId, Vertex,
 };
 
 /// Settings that control how the renderer is created.
@@ -17,6 +17,9 @@ pub struct RendererConfig {
     pub backend: GraphicsBackend,
     /// Synchronize frames with the display refresh rate to avoid tearing.
     pub vsync: bool,
+    /// The sharpest shadows any light casts: lights that ask for sharper
+    /// ones get these, so weaker devices can be spared their cost.
+    pub max_shadow_resolution: ShadowResolution,
 }
 
 impl Default for RendererConfig {
@@ -24,6 +27,7 @@ impl Default for RendererConfig {
         Self {
             backend: GraphicsBackend::Auto,
             vsync: true,
+            max_shadow_resolution: ShadowResolution::Ultra,
         }
     }
 }
@@ -59,13 +63,14 @@ impl Renderer {
         let (device, queue) = request_device(&adapter)?;
         let surface_config =
             surface_configuration(&surface, &adapter, window.size(), config.vsync)?;
-        let scene = SceneRenderer::new(
+        let mut scene = SceneRenderer::new(
             device,
             queue,
             surface_config.format,
             surface_config.width,
             surface_config.height,
         );
+        scene.limit_shadows(config.max_shadow_resolution);
 
         let renderer = Self {
             window: window.clone(),

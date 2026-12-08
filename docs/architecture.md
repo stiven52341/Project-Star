@@ -663,8 +663,11 @@ game → star_engine::App ──(GraphicsBackend: Auto | Vulkan | DirectX12 | Me
   (`shadow_map.rs`: depth textures kept between frames and remade when
   their size changes; the sun's alone, the spots' and the faces of the
   point lights' cubes as layers of two textures, each as sharp as the
-  sharpest of its lights asks, since arrays of cube textures are missing
-  on some GPUs) by the
+  sharpest of its lights asks, and no sharper than the GPU holds nor than
+  `RendererConfig::max_shadow_resolution`, which games set with
+  `App::with_max_shadow_resolution` and projects with
+  `max_shadow_resolution` in `project.toml`; since arrays of cube textures
+  are missing on some GPUs) by the
   `vs_shadow` entry points of `surface.wgsl`, both faces and with a depth
   bias, seen from the light whose view a dynamic offset picks. `fs_main`
   dims each of those lights where its map is nearer to it, reading it 3×3
@@ -1453,7 +1456,13 @@ dimension = "3d"
 platforms = ["windows", "linux", "android"]
 main_scene = "scenes/level.scene"
 show_fps = "editor"
+max_shadow_resolution = 2048
 ```
+
+`max_shadow_resolution` (512, 1024, 2048 or 4096 texels; left out, the
+sharpest) caps every light's shadows, for “Play”, “Play compiled” and
+exported games alike; the editor chooses it in Project > “Max shadow
+resolution” (`project/shadow_limit.rs`).
 
 The main scene is chosen with a right click on a scene in the assets
 (“Set as main scene”); the first scene created becomes it, and renaming

@@ -24,7 +24,7 @@ mod viewport_assets;
 mod viewport_tools;
 
 use eframe::{egui, egui_wgpu};
-use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION};
+use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION, ShadowResolution};
 use star_script::{ShowFps, Span};
 
 pub(crate) use self::asset_files::{AssetFileError, NewAsset};
@@ -49,7 +49,8 @@ use crate::editor_log::LogHistory;
 use crate::game_run::{EngineWarmUp, PlayMode, PlayRequest};
 use crate::last_scenes::LastSceneStore;
 use crate::project::{
-    ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_show_fps, set_show_fps,
+    ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_shadow_limit,
+    read_show_fps, set_shadow_limit, set_show_fps,
 };
 use crate::project_check::Problem;
 use crate::scene_editor::AssetFiles;
@@ -133,6 +134,8 @@ pub(crate) struct EditorWindow {
     about_open: bool,
     /// When the game shows its frames per second, as `project.toml` says.
     show_fps: ShowFps,
+    /// The sharpest shadows of the project's game.
+    shadow_limit: ShadowResolution,
     /// A size of the icons chosen this frame, to hand to the preferences.
     icon_size_chosen: Option<u16>,
     /// The image clicked last in the assets panel, whose settings the
@@ -168,6 +171,7 @@ impl EditorWindow {
         let mut live_check = LiveCheck::new();
         live_check.request();
         let show_fps = read_show_fps(project.directory());
+        let shadow_limit = read_shadow_limit(project.directory());
         let mut documents = Documents::new();
         if let Some(scene) = last_scene.scene(assets.directory()) {
             documents.open_scene(assets.directory(), scene, dimension);
@@ -190,6 +194,7 @@ impl EditorWindow {
             audio: EditorAudio::default(),
             about_open: false,
             show_fps,
+            shadow_limit,
             icon_size_chosen: None,
             image_inspector: None,
         }
@@ -352,6 +357,7 @@ impl EditorWindow {
             compiling: self.problems.is_compiling(),
             playing: self.output.is_playing(),
             show_fps: self.show_fps,
+            shadow_limit: self.shadow_limit,
         };
         let mut action = None;
         egui::Panel::top("menu_bar").show(ui, |ui| {
@@ -387,6 +393,12 @@ impl EditorWindow {
                 Some(MenuAction::SetShowFps(choice)) => {
                     match set_show_fps(self.project.directory(), choice) {
                         Ok(()) => self.show_fps = choice,
+                        Err(error) => log::warn!("{error}"),
+                    }
+                }
+                Some(MenuAction::SetShadowLimit(limit)) => {
+                    match set_shadow_limit(self.project.directory(), limit) {
+                        Ok(()) => self.shadow_limit = limit,
                         Err(error) => log::warn!("{error}"),
                     }
                 }

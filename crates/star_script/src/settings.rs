@@ -67,6 +67,9 @@ pub struct GameSettings {
     /// The groups of sounds and their volumes when the game starts
     /// (decision 87), by name.
     pub sound_groups: Vec<(String, f32)>,
+    /// How many texels wide the sharpest shadow maps are, if the project
+    /// lowers them: 512, 1024, 2048 or 4096 (`max_shadow_resolution`).
+    pub max_shadow_resolution: Option<u32>,
 }
 
 impl GameSettings {

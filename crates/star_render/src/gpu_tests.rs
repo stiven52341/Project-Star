@@ -623,6 +623,28 @@ fn suns_cast_shadows_of_what_stands_in_their_way() {
 
 #[test]
 #[ignore = "needs a GPU"]
+fn games_can_make_every_shadow_less_sharp() {
+    let mut scene = ShadowScene::new();
+    let gpu_largest = scene.gpu.scene.max_shadow_texels();
+    scene.gpu.scene.limit_shadows(ShadowResolution::Low);
+    let mut frame = scene.frame(Some(ShadowResolution::Ultra));
+    frame.draw_mesh_3d(
+        scene.block,
+        MATTE_WHITE,
+        Mat4::from_translation(BLOCK_PLACE),
+    );
+
+    let (shaded, side) = scene.center_and_side(&frame);
+
+    assert_eq!(scene.gpu.scene.max_shadow_texels(), 512);
+    assert_eq!(shaded, 0, "still a shadow");
+    assert!(side > 100, "{side}");
+    scene.gpu.scene.limit_shadows(ShadowResolution::Ultra);
+    assert_eq!(scene.gpu.scene.max_shadow_texels(), gpu_largest.min(4096));
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn skinned_meshes_cast_shadows_where_their_joints_take_them() {
     let mut scene = ShadowScene::new();
     let cube = MeshData::cube(Vec3::ONE * 2.0).unwrap();

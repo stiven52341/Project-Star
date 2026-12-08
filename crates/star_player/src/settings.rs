@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use star_engine::prelude::ShadowResolution;
 use star_script::{GameSettings, InputAction, MainScene, ShowFps};
 
 /// The parts of `project.toml` that change how scripts are compiled; the
@@ -40,6 +41,10 @@ struct ProjectSection {
     /// `"never"`.
     #[serde(default)]
     show_fps: Option<String>,
+    /// How many texels wide the sharpest shadow maps are: 512, 1024, 2048
+    /// or 4096.
+    #[serde(default)]
+    max_shadow_resolution: Option<u32>,
 }
 
 /// `[input]`
@@ -76,6 +81,13 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
             )
         })?,
     };
+    if let Some(texels) = file.project.max_shadow_resolution
+        && ShadowResolution::from_texels(texels).is_none()
+    {
+        return Err(format!(
+            "max_shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
+        ));
+    }
     let title = file.project.name;
     let main_scene = file
         .project
@@ -96,6 +108,7 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
         main_scene,
         show_fps,
         sound_groups: file.audio.groups.into_iter().collect(),
+        max_shadow_resolution: file.project.max_shadow_resolution,
     })
 }
 
@@ -112,6 +125,20 @@ mod tests {
             [("effects".to_owned(), 1.0), ("music".to_owned(), 0.5)]
         );
         assert!(read_game_settings("[audio.groups]\nmusic = -1.0\n").is_err());
+    }
+
+    #[test]
+    fn projects_may_lower_their_shadows() {
+        let read =
+            |text: &str| read_game_settings(text).map(|settings| settings.max_shadow_resolution);
+
+        assert_eq!(read("[project]\nname = \"Demo\"\n"), Ok(None));
+        assert_eq!(
+            read("[project]\nmax_shadow_resolution = 2048\n"),
+            Ok(Some(2048))
+        );
+        let error = read("[project]\nmax_shadow_resolution = 3000\n").unwrap_err();
+        assert!(error.contains("3000"), "{error}");
     }
 
     #[test]

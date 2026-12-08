@@ -115,6 +115,18 @@ impl Texts {
         )
     }
 
+    /// The Project menu's entry of the sharpest shadows of the game.
+    pub(crate) const fn shadow_limit(&self) -> &'static str {
+        self.pick("Max shadow resolution", "Resolución máxima de sombras")
+    }
+
+    pub(crate) const fn shadow_limit_hint(&self) -> &'static str {
+        self.pick(
+            "Lights that ask for sharper shadows cast these: lower it to spare weaker devices",
+            "Las luces que pidan sombras más nítidas usan esta: bájala para aliviar a los dispositivos menos potentes",
+        )
+    }
+
     pub(crate) const fn shadow_resolution(&self) -> &'static str {
         self.pick("Shadow resolution", "Resolución de sombra")
     }

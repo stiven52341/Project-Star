@@ -156,6 +156,27 @@ fn programs_without_a_game_play_the_main_scene() {
 }
 
 #[test]
+fn games_lower_their_shadows_as_the_project_says() {
+    let lowered = crate::GameSettings {
+        max_shadow_resolution: Some(1024),
+        ..Default::default()
+    };
+
+    let game = "class MyGame extends Game {}";
+    let limited = crate::compile_source_with(game, &lowered).expect("valid program");
+    let unlimited = rust(game);
+
+    assert!(
+        limited
+            .code
+            .contains(".with_max_shadow_resolution(::star_engine::prelude::ShadowResolution::from_texels(1024)"),
+        "{}",
+        limited.code
+    );
+    assert!(!unlimited.contains("with_max_shadow_resolution"));
+}
+
+#[test]
 fn console_programs_do_not_need_the_engine() {
     let program = compile_source("class A { static func main() {} }").expect("valid program");
 

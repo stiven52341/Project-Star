@@ -1403,6 +1403,12 @@ pub(super) fn game_entry_point(
         ShowFps::Always => "true",
         ShowFps::Never => "false",
     };
+    // Checked when `project.toml` was read: the sharpest is never wrong.
+    let shadow_limit = settings.max_shadow_resolution.map_or_else(String::new, |texels| {
+        format!(
+            "\n        .with_max_shadow_resolution(::star_engine::prelude::ShadowResolution::from_texels({texels}).unwrap_or(::star_engine::prelude::ShadowResolution::Ultra))"
+        )
+    });
     let main = format!(
         "
 /// Starts the program: runs the game in a window of the engine.
@@ -1423,7 +1429,7 @@ fn run_() -> ::star_engine::star_core::EngineResult<()> {{
         .with_title({title})
         .with_actions(actions_)
         .with_fps_shown({fps_shown})
-        .with_sound_groups(::std::vec![{sound_groups}]);
+        .with_sound_groups(::std::vec![{sound_groups}]){shadow_limit};
     {SCRIPT_ENGINE}::game::run::<crate::classes::Host_>(app_, &ACTION_NAMES_, || {{
         let game_: crate::classes::Game::Ref = {new_game};
         ::std::result::Result::Ok(game_)

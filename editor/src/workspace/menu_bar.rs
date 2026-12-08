@@ -1,6 +1,7 @@
 //! Top menu of the editor window.
 
 use eframe::egui;
+use star_engine::prelude::ShadowResolution;
 use star_script::ShowFps;
 
 use crate::language_menu::show_language_menu;
@@ -38,6 +39,8 @@ pub(crate) enum MenuAction {
     ChangeLanguage(Language),
     /// Changes when the game shows its frames per second.
     SetShowFps(ShowFps),
+    /// Changes the sharpest shadows of the game.
+    SetShadowLimit(ShadowResolution),
     /// Opens the tab of the groups of sounds.
     OpenMixer,
 }
@@ -62,6 +65,8 @@ pub(crate) struct MenuState {
     pub(crate) playing: bool,
     /// When the game shows its frames per second.
     pub(crate) show_fps: ShowFps,
+    /// The sharpest shadows of the game.
+    pub(crate) shadow_limit: ShadowResolution,
 }
 
 /// The menu, with its entries enabled as `state` allows.
@@ -72,6 +77,7 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
         playing,
         steps,
         show_fps,
+        shadow_limit,
     } = state;
     let mut action = None;
     egui::MenuBar::new().ui(ui, |ui| {
@@ -106,6 +112,9 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
             if let Some(chosen) = show_fps_menu(ui, show_fps) {
                 action = Some(MenuAction::SetShowFps(chosen));
             }
+            if let Some(chosen) = shadow_limit_menu(ui, shadow_limit) {
+                action = Some(MenuAction::SetShadowLimit(chosen));
+            }
             if ui.button(texts::current().open_mixer()).clicked() {
                 action = Some(MenuAction::OpenMixer);
             }
@@ -132,6 +141,26 @@ fn show_fps_menu(ui: &mut egui::Ui, current: ShowFps) -> Option<ShowFps> {
         for choice in ShowFps::ALL {
             if ui
                 .radio(choice == current, texts.show_fps_choice(choice))
+                .clicked()
+                && choice != current
+            {
+                chosen = Some(choice);
+            }
+        }
+    });
+    chosen
+}
+
+/// The choices of the sharpest shadows of the game, `current` marked.
+/// Returns the one clicked, if it is another.
+fn shadow_limit_menu(ui: &mut egui::Ui, current: ShadowResolution) -> Option<ShadowResolution> {
+    let texts = texts::current();
+    let mut chosen = None;
+    ui.menu_button(texts.shadow_limit(), |ui| {
+        for choice in ShadowResolution::ALL {
+            if ui
+                .radio(choice == current, texts.shadow_resolution_name(choice))
+                .on_hover_text(texts.shadow_limit_hint())
                 .clicked()
                 && choice != current
             {

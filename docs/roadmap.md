@@ -1813,7 +1813,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             textures are missing on some GPUs), each face seeing a little
             more than a right angle; the shader picks the face by the axis
             a point is farthest along.
-      - [ ] S4. The `Light` node's `shadows` and `shadow_resolution`, in
+      - [x] S4. The `Light` node's `shadows` and `shadow_resolution`, in
             scenes, in StarScript (compiled and interpreted, with a
             conformance test) and in the editor's inspector, and a
             project's highest shadow resolution. In parts:
@@ -1830,8 +1830,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               and the resolution while it is on), kept when the light's
               kind changes; the scene view draws the shadows through the
               same renderer as the game.
-        - [ ] S4d. A project's highest shadow resolution in
-              `project.toml`, to lower every light's on weaker devices.
+        - [x] S4d. A project's highest shadow resolution:
+              `max_shadow_resolution` in `[project]` of `project.toml`
+              (texels), honored by Play, Play compiled and exported games
+              (`App::with_max_shadow_resolution`,
+              `RendererConfig::max_shadow_resolution`), chosen in the
+              editor's Project menu.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full

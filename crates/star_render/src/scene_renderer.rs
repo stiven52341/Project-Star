@@ -6,7 +6,7 @@ use wgpu::util::DeviceExt as _;
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
-use crate::shadow::{CUBE_FACES, FrameShadows};
+use crate::shadow::{CUBE_FACES, FrameShadows, ShadowResolution};
 use crate::shadow_map::begin_shadow_pass;
 use crate::shadow_pipeline::{SUN_VIEW, point_view, spot_view};
 use crate::sprite_pipeline::{SpriteLights, SpritePipeline};
@@ -43,6 +43,9 @@ pub(crate) struct SceneRenderer {
     textures: Store<GpuTexture>,
     /// What 3D materials without a texture show: one white pixel.
     white_texture: GpuTexture,
+    /// How many texels wide shadow maps are at most: what the GPU can
+    /// hold, or less if the game says so.
+    max_shadow_texels: u32,
 }
 
 impl SceneRenderer {
@@ -77,6 +80,7 @@ impl SceneRenderer {
             meshes: Store::default(),
             surface_meshes: Store::default(),
             textures: Store::default(),
+            max_shadow_texels: device.limits().max_texture_dimension_2d,
             device,
             queue,
             target_format,
@@ -89,6 +93,22 @@ impl SceneRenderer {
 
     pub(crate) fn queue(&self) -> &wgpu::Queue {
         &self.queue
+    }
+
+    /// Makes shadow maps no sharper than `resolution`, nor than the GPU
+    /// can hold.
+    pub(crate) fn limit_shadows(&mut self, resolution: ShadowResolution) {
+        self.max_shadow_texels = self
+            .device
+            .limits()
+            .max_texture_dimension_2d
+            .min(resolution.texels());
+    }
+
+    /// How many texels wide shadow maps are at most.
+    #[cfg(test)]
+    pub(crate) const fn max_shadow_texels(&self) -> u32 {
+        self.max_shadow_texels
     }
 
     /// Matches the depth buffer to a new target size.
@@ -210,7 +230,7 @@ impl SceneRenderer {
             frame.lights(),
             frame.camera(),
             aspect_ratio,
-            self.device.limits().max_texture_dimension_2d,
+            self.max_shadow_texels,
         );
         self.surface_pipeline
             .prepare_shadows(&self.device, &self.queue, &shadows);
