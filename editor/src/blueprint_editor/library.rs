@@ -18,12 +18,15 @@ use crate::texts;
 /// rather than calls.
 pub(super) const EVENTS: [&str; 3] = ["start", "update", "animation_finished"];
 /// The members of nodes that place them, gathered under “Transform”.
-const TRANSFORM_MEMBERS: [(&str, &str); 22] = [
+const TRANSFORM_MEMBERS: [(&str, &str); 28] = [
+    (NODE_CLASS, "position"),
     (NODE_CLASS, "x"),
     (NODE_CLASS, "y"),
     (NODE_CLASS, "rotation"),
+    (NODE_CLASS, "scale"),
     (NODE_CLASS, "scale_x"),
     (NODE_CLASS, "scale_y"),
+    (NODE_CLASS, "global_position"),
     (NODE_CLASS, "global_x"),
     (NODE_CLASS, "global_y"),
     (NODE_CLASS, "global_rotation"),
@@ -32,11 +35,14 @@ const TRANSFORM_MEMBERS: [(&str, &str); 22] = [
     (NODE_CLASS, "translate"),
     (NODE_CLASS, "translate_global"),
     (NODE_CLASS, "rotate"),
+    (NODE_3D_CLASS, "position_3d"),
     (NODE_3D_CLASS, "z"),
     (NODE_3D_CLASS, "pitch"),
     (NODE_3D_CLASS, "yaw"),
+    (NODE_3D_CLASS, "scale_3d"),
     (NODE_3D_CLASS, "scale_z"),
     (NODE_3D_CLASS, "look_at"),
+    (NODE_3D_CLASS, "global_position_3d"),
     (NODE_3D_CLASS, "global_z"),
     (NODE_3D_CLASS, "set_global_position_3d"),
     (NODE_3D_CLASS, "translate_3d"),
@@ -343,6 +349,38 @@ mod tests {
         assert!(labels(&transform.own).contains(&"translate(x, y)"));
         assert!(labels(&transform.own).contains(&"global_x() -> float"));
         assert!(!labels(&transform.own).contains(&"translate_3d(x, y, z)"));
+    }
+
+    #[test]
+    fn transforms_offer_vectors_beside_their_components() {
+        let library = Library::new(Some("Mesh"));
+        let transform = group(&library, texts::current().transform);
+        let own = labels(&transform.own);
+
+        for label in [
+            "position: Vec2",
+            "Set position: Vec2",
+            "scale: Vec2",
+            "global_position() -> Vec2",
+            "position_3d: Vec3",
+            "scale_3d: Vec3",
+            "global_position_3d() -> Vec3",
+        ] {
+            assert!(own.contains(&label), "{label} in {own:?}");
+        }
+        assert!(labels(&transform.of_other).contains(&".position: Vec2"));
+        let sprite = Library::new(Some("Sprite"));
+        let flat = labels(&group(&sprite, texts::current().transform).own);
+        assert!(!flat.contains(&"position_3d: Vec3"));
+    }
+
+    #[test]
+    fn bodies_offer_their_velocity_as_vectors() {
+        let library = Library::new(Some("Sprite"));
+        let body = labels(&group(&library, "Body").of_other);
+
+        assert!(body.contains(&".velocity: Vec2"), "{body:?}");
+        assert!(body.contains(&".velocity_3d: Vec3"), "{body:?}");
     }
 
     #[test]

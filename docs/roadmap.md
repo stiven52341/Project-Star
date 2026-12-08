@@ -1703,7 +1703,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             (conformance programs `null_checks` and `null_check_fault`).
             Decision 90.
   - To add:
-    - [ ] `Vec2` and `Vec3` as StarScript types, in parts (decision 91:
+    - [x] `Vec2` and `Vec3` as StarScript types, in parts (decision 91:
           shared objects with `float` components and `copy()`, chosen by
           the owner on 2026-12-06), each compiled and interpreted:
       - [x] V1a. `Vec2(x, y)`, `Vec3(x, y, z)`, their fields, `copy()`
@@ -1773,7 +1773,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               dragged, with the class's value until the scene gives one,
               and its key button for animations. `@range` also goes on
               vectors and keeps each component within it, in its steps.
-      - [ ] V4. Vectors in blueprints, in parts (agreed 2026-12-07 with
+      - [x] V4. Vectors in blueprints, in parts (agreed 2026-12-07 with
             the recommended options; operators and the members of `Vec2`
             and `Vec3` already work, since blueprints are checked as their
             StarScript translation):
@@ -1787,9 +1787,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (`Vec2.UP`…) in the menu as filled-in `literal` nodes, both
               in the `Vec2` and `Vec3` groups of the functions.
               Vectors are split with the `.x`/`.y` nodes already there.
-        - [ ] V4c. “Transform” offers `position`, `scale`,
-              `global_position()` and their 3D forms; `Body` offers
-              `velocity`. The movement templates stay as they are.
+        - [x] V4c. “Transform” offers `position`, `scale`,
+              `global_position()` and their 3D forms beside their
+              components; `Body` offers `velocity` and `velocity_3d`
+              (they were already there, as fields of its class). The
+              movement templates stay as they are.
     - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
           which plans cascades and distances on top of them).
     - [ ] A ready-made 3D movement script with physics (part of 16b's
