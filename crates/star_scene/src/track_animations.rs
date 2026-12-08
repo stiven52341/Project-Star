@@ -288,6 +288,8 @@ fn same_kind(first: &FieldValue, other: &FieldValue) -> bool {
         FieldValue::Int(_) | FieldValue::Float(_) => 1,
         FieldValue::Text(_) => 2,
         FieldValue::Color(_) => 3,
+        FieldValue::Vec2(_) => 4,
+        FieldValue::Vec3(_) => 5,
     };
     kind(first) == kind(other)
 }

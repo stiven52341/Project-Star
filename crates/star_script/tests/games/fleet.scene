@@ -25,6 +25,8 @@ position = [-2.0, 0.0]
 speed = 4
 label = "wing"
 tint = [0.25, 1.0, 1.0, 1.0]
+aim = [1, 0.5]
+spot = [0.0, 2.0, -1.0]
 
 [[node]]
 name = "Lookout"

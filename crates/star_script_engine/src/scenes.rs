@@ -191,6 +191,8 @@ pub(crate) fn scene_value(value: FieldValue) -> SceneValue {
         FieldValue::Float(number) => SceneValue::Float(number),
         FieldValue::Text(text) => SceneValue::Text(text),
         FieldValue::Color(color) => SceneValue::Color(color),
+        FieldValue::Vec2(components) => SceneValue::Vec2(components),
+        FieldValue::Vec3(components) => SceneValue::Vec3(components),
     }
 }
 

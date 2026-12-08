@@ -108,5 +108,16 @@ fn edit_value(ui: &mut egui::Ui, value: &mut FieldValue) -> bool {
             .changed(),
         FieldValue::Text(text) => ui.text_edit_singleline(text).changed(),
         FieldValue::Color(color) => ui.color_edit_button_rgba_unmultiplied(color).changed(),
+        FieldValue::Vec2(components) => edit_components(ui, components),
+        FieldValue::Vec3(components) => edit_components(ui, components),
     }
+}
+
+/// The components of a vector, one beside the other.
+fn edit_components(ui: &mut egui::Ui, components: &mut [f32]) -> bool {
+    components.iter_mut().fold(false, |changed, component| {
+        ui.add(egui::DragValue::new(component).speed(DRAG_SPEED))
+            .changed()
+            | changed
+    })
 }

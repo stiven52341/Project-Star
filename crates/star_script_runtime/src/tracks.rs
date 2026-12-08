@@ -154,8 +154,8 @@ impl Track {
     }
 }
 
-/// The value `amount` of the way from `from` to `to`: decimals and colors
-/// blend; whole numbers, `bool`s and texts keep `from`.
+/// The value `amount` of the way from `from` to `to`: decimals, colors and
+/// vectors blend; whole numbers, `bool`s and texts keep `from`.
 fn blend(from: &SceneValue, to: &SceneValue, amount: f32) -> SceneValue {
     let number = |value: &SceneValue| match value {
         #[expect(
@@ -169,11 +169,13 @@ fn blend(from: &SceneValue, to: &SceneValue, amount: f32) -> SceneValue {
     let decimals = matches!(from, SceneValue::Float(_)) || matches!(to, SceneValue::Float(_));
     match (from, to) {
         (SceneValue::Color(start), SceneValue::Color(end)) => {
-            let mut mixed = *start;
-            for (channel, end) in mixed.iter_mut().zip(end) {
-                *channel += (end - *channel) * amount;
-            }
-            SceneValue::Color(mixed)
+            SceneValue::Color(between(*start, end, amount))
+        }
+        (SceneValue::Vec2(start), SceneValue::Vec2(end)) => {
+            SceneValue::Vec2(between(*start, end, amount))
+        }
+        (SceneValue::Vec3(start), SceneValue::Vec3(end)) => {
+            SceneValue::Vec3(between(*start, end, amount))
         }
         _ if decimals => match (number(from), number(to)) {
             (Some(start), Some(end)) => {
@@ -185,13 +187,27 @@ fn blend(from: &SceneValue, to: &SceneValue, amount: f32) -> SceneValue {
     }
 }
 
+/// The components `amount` of the way from `start` to `end`, each on its own.
+fn between<const COUNT: usize>(
+    mut start: [f32; COUNT],
+    end: &[f32; COUNT],
+    amount: f32,
+) -> [f32; COUNT] {
+    for (component, end) in start.iter_mut().zip(end) {
+        *component += (end - *component) * amount;
+    }
+    start
+}
+
 /// The value `amount` of the way from `from` to `to` when two animations
-/// are mixed: decimals and colors blend, and whole numbers, `bool`s and
+/// are mixed: decimals, colors and vectors blend, and whole numbers, `bool`s and
 /// texts jump to `to` halfway.
 pub(crate) fn mix(from: &SceneValue, to: &SceneValue, amount: f32) -> SceneValue {
     let continuous = matches!(
         (from, to),
         (SceneValue::Color(_), SceneValue::Color(_))
+            | (SceneValue::Vec2(_), SceneValue::Vec2(_))
+            | (SceneValue::Vec3(_), SceneValue::Vec3(_))
             | (
                 SceneValue::Float(_),
                 SceneValue::Float(_) | SceneValue::Int(_)
@@ -601,6 +617,39 @@ mod tests {
         assert_eq!(
             fade.sample(0.5),
             Some(SceneValue::Color([0.5, 1.0, 1.0, 0.5]))
+        );
+    }
+
+    #[test]
+    fn vectors_blend_component_by_component() {
+        let aim = track(
+            "",
+            "aim",
+            Ease::Linear,
+            vec![
+                key(0.0, SceneValue::Vec2([0.0, 4.0])),
+                key(1.0, SceneValue::Vec2([2.0, 0.0])),
+            ],
+        );
+        let spot = track(
+            "",
+            "spot",
+            Ease::Linear,
+            vec![
+                key(0.0, SceneValue::Vec3([0.0, 0.0, -2.0])),
+                key(1.0, SceneValue::Vec3([1.0, 2.0, 2.0])),
+            ],
+        );
+
+        assert_eq!(aim.sample(0.5), Some(SceneValue::Vec2([1.0, 2.0])));
+        assert_eq!(spot.sample(0.5), Some(SceneValue::Vec3([0.5, 1.0, 0.0])));
+        assert_eq!(
+            mix(
+                &SceneValue::Vec2([0.0, 0.0]),
+                &SceneValue::Vec2([4.0, 2.0]),
+                0.25
+            ),
+            SceneValue::Vec2([1.0, 0.5])
         );
     }
 

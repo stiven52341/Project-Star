@@ -7,7 +7,7 @@ use super::Context;
 use super::conversions::{RC, RUNTIME};
 use super::names::ident;
 use super::writer::Writer;
-use crate::semantic::{COLOR_CLASS, ClassId, ClassOrigin, FieldInfo, Type};
+use crate::semantic::{COLOR_CLASS, ClassId, ClassOrigin, FieldInfo, Type, VEC2_CLASS, VEC3_CLASS};
 
 /// Parameter of `set_scene_fields_`: the class the scene names.
 const CLASS_ARGUMENT: &str = "class_";
@@ -180,6 +180,11 @@ fn field_value(context: Context<'_>, owner: ClassId, field: &FieldInfo) -> Strin
         Type::Class(id) if classes.class(*id).name == COLOR_CLASS => format!(
             "{value}::Color(<crate::classes::Host_ as {RUNTIME}::nodes::Host>::channels(&{target}.get()))"
         ),
+        Type::Class(id) if classes.is_vector(&field.ty) => format!(
+            "{value}::{}({}::HasFields::fields(&*{target}.get()).components())",
+            classes.class(*id).name,
+            context.class_path(*id)
+        ),
         // Analysis lets only the types above be exported.
         _ => format!(
             "return ::std::result::Result::Err({RUNTIME}::scene_fields::no_property({FIELD_ARGUMENT}))"
@@ -229,6 +234,20 @@ fn set_field(context: Context<'_>, owner: ClassId, field: &FieldInfo) -> String 
             return format!(
                 "{{ let [r_, g_, b_, a_] = {}; {target}.set({color}::new(r_, g_, b_, a_)) }}",
                 read("color")
+            );
+        }
+        Type::Class(id) if classes.class(*id).name == VEC2_CLASS => {
+            let vector = context.class_path(*id);
+            return format!(
+                "{{ let [x_, y_] = {}; {target}.set({vector}::new(x_, y_)) }}",
+                read("vec2")
+            );
+        }
+        Type::Class(id) if classes.class(*id).name == VEC3_CLASS => {
+            let vector = context.class_path(*id);
+            return format!(
+                "{{ let [x_, y_, z_] = {}; {target}.set({vector}::new(x_, y_, z_)) }}",
+                read("vec3")
             );
         }
         // Analysis lets only the types above be exported.

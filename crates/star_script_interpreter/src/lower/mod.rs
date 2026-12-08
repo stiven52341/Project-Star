@@ -317,6 +317,12 @@ fn export_kind(analysis: &Analysis, ty: &Type) -> Option<ExportKind> {
         {
             ExportKind::Color
         }
+        Type::Class(class) if analysis.classes().class(*class).name == EngineClass::Vec2.name() => {
+            ExportKind::Vec2
+        }
+        Type::Class(class) if analysis.classes().class(*class).name == EngineClass::Vec3.name() => {
+            ExportKind::Vec3
+        }
         _ => return None,
     })
 }

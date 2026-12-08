@@ -55,6 +55,8 @@ fn load_scenes_from_memory() {
                     ("speed".to_owned(), SceneValue::Int(4)),
                     ("label".to_owned(), SceneValue::Text("wing".to_owned())),
                     ("tint".to_owned(), SceneValue::Color([0.25, 1.0, 1.0, 1.0])),
+                    ("aim".to_owned(), SceneValue::Vec2([1.0, 0.5])),
+                    ("spot".to_owned(), SceneValue::Vec3([0.0, 2.0, -1.0])),
                 ];
                 nodes.push(scene_node("Lookout", Some("Camera2D"), Some(0)));
             }
@@ -62,6 +64,9 @@ fn load_scenes_from_memory() {
             "misspelled.scene" => nodes[1].class = Some("Dron".to_owned()),
             "wrong.scene" => {
                 nodes[1].fields = vec![("speed".to_owned(), SceneValue::Text("fast".to_owned()))];
+            }
+            "flat.scene" => {
+                nodes[1].fields = vec![("spot".to_owned(), SceneValue::Vec2([1.0, 0.5]))];
             }
             "broken.scene" => nodes[1].class = Some("Broken".to_owned()),
             _ => return Err("missing".to_owned()),
@@ -104,9 +109,9 @@ fn space_scene() -> Vec<SceneNode> {
 }
 
 /// The classes the scenes name, and a game that loads them.
-const FLEET_GAME: &str = "class Drone extends Node {\n export var speed = 1.0\n export var label = \"none\"\n export var tint = Color(1.0, 1.0, 1.0, 1.0)\n \
+const FLEET_GAME: &str = "class Drone extends Node {\n export var speed = 1.0\n export var label = \"none\"\n export var tint = Color(1.0, 1.0, 1.0, 1.0)\n export var aim = Vec2.ZERO\n export var spot = Vec3(0.0, 0.0, 0.0)\n \
      init() {\n super.init(\"Drone\")\n Debug.print(\"drone init\")\n }\n \
-     override func start() {\n Debug.print(\"drone start \" + name + \" \" + speed.to_string() + \" \" + label + \" \" + tint.r.to_string())\n }\n}\n\
+     override func start() {\n Debug.print(\"drone start \" + name + \" \" + speed.to_string() + \" \" + label + \" \" + tint.r.to_string() + \" \" + aim.to_string() + \" \" + spot.to_string())\n }\n}\n\
      class Broken extends Node {\n init() {\n super.init(\"Broken\")\n Debug.print([1][2].to_string())\n }\n}\n\
      class Fleet extends Game {\n override func start() {\n \
      const fleet = Scene.load(\"fleet.scene\")\n if fleet != null {\n add_child(fleet)\n \
@@ -114,6 +119,7 @@ const FLEET_GAME: &str = "class Drone extends Node {\n export var speed = 1.0\n 
      Debug.print(Scene.find_by_tag(\"ship\").length().to_string())\n }\n \
      Debug.print((Scene.load(\"misspelled.scene\") == null).to_string())\n \
      Debug.print((Scene.load(\"wrong.scene\") == null).to_string())\n \
+     Debug.print((Scene.load(\"flat.scene\") == null).to_string())\n \
      Debug.print((Scene.load(\"missing.scene\") == null).to_string())\n }\n \
      override func update(delta: float) {\n quit()\n }\n}\n";
 
@@ -127,7 +133,7 @@ fn scenes_create_the_program_s_classes_with_their_exported_values() {
     // as compiled.
     assert_eq!(
         printed,
-        "drone init\nFleet 2 true\n1\ntrue\ndrone init\ntrue\ntrue\ndrone start Wingman 4.0 wing 0.25\n"
+        "drone init\nFleet 2 true\n1\ntrue\ndrone init\ntrue\ndrone init\ntrue\ntrue\ndrone start Wingman 4.0 wing 0.25 (1.0, 0.5) (0.0, 2.0, -1.0)\n"
     );
     assert!(result.is_ok(), "{result:?}");
 }

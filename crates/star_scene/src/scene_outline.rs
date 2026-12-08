@@ -669,6 +669,20 @@ mod tests {
     }
 
     #[test]
+    fn vectors_of_export_fields_are_read_by_their_size() {
+        let text = "format = 1\n[[node]]\nname = \"Rock\"\nclass = \"Rock\"\n\
+                    [node.fields]\naim = [1, 0.5]\nspot = [0.0, 2.0, -1.0]\n";
+
+        let outline = SceneOutline::from_text(text).unwrap();
+        let fields = &outline.nodes()[0].fields;
+        let written = SceneOutline::from_text(&outline.to_text().unwrap()).unwrap();
+
+        assert_eq!(fields["aim"], FieldValue::Vec2([1.0, 0.5]));
+        assert_eq!(fields["spot"], FieldValue::Vec3([0.0, 2.0, -1.0]));
+        assert_eq!(written, outline);
+    }
+
+    #[test]
     fn outlines_name_images_by_path_and_fill_in_defaults() {
         let outline = SceneOutline::from_text(
             r#"

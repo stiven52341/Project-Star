@@ -446,7 +446,7 @@ impl fmt::Display for SemanticErrorKind {
             ),
             Self::UnexportableType { field, ty } => write!(
                 formatter,
-                "`{field}` cannot be `export`: its type `{ty}` is not a number, `bool`, `string` or `Color`"
+                "`{field}` cannot be `export`: its type `{ty}` is not a number, `bool`, `string`, `Color`, `Vec2` or `Vec3`"
             ),
             Self::MissingValue(name) => write!(
                 formatter,

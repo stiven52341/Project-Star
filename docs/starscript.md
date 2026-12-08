@@ -356,8 +356,8 @@ compiler prevents it, unless the program says with `!` that a value is not
   included).
 - **`export var`**: a field of a node that scenes, and so the editor's
   inspector, can give a value: `export var speed = 2.5`. Only classes that
-  extend `Node` have them; the field holds a number, a `bool`, a `string`
-  or a `Color`, and cannot be `private`. The value written in the class is
+  extend `Node` have them; the field holds a number, a `bool`, a `string`,
+  a `Color`, a `Vec2` or a `Vec3`, and cannot be `private`. The value written in the class is
   the one used when the scene gives none.
 
 ### Decorators
@@ -806,10 +806,10 @@ class Space extends Game {
   `layer`, `pixelated`, `color`, `columns`, `rows`, `frame`; a mesh's or a
   light's numbers and `color`; a camera's `view_height` or `fov`) or else
   an `export` field of its class. Keys take the values scenes give fields:
-  `true`/`false`, whole numbers, decimals, texts and colors (`[r, g, b,
-  a]`); all the keys of a track are of one kind, in order of time, within
-  the length. Decimals and colors follow the interpolation between two
-  keys; whole numbers, `bool`s and texts jump from one key's value to the
+  `true`/`false`, whole numbers, decimals, texts, colors (`[r, g, b,
+  a]`) and vectors (`[x, y]`, `[x, y, z]`); all the keys of a track are of
+  one kind, in order of time, within the length. Decimals, colors and
+  vectors follow the interpolation between two keys; whole numbers, `bool`s and texts jump from one key's value to the
   next (so `frame` steps through cells). Before its first key a track has
   that key's value, and after its last, the last one's.
   While a game runs, `play("attack")` starts an animation from its start
@@ -1003,7 +1003,9 @@ class Space extends Game {
   the reason, with the node's name, is written once.
 - A node with a class can give its `export` fields values, in a
   `[node.fields]` table: `speed = 2.5`, `lives = 3`, `alive = true`,
-  `title = "Boss"`, `tint = [1.0, 0.0, 0.0, 1.0]` (a `Color`). They are
+  `title = "Boss"`, `tint = [1.0, 0.0, 0.0, 1.0]` (a `Color`),
+  `aim = [1.0, 0.5]` (a `Vec2`), `spot = [0.0, 2.0, -1.0]` (a `Vec3`;
+  vectors take whole numbers too). They are
   set after `init`, so they win over the values of the class; a field
   of decimals also takes a whole number. A value for a field that is not
   `export`, or that does not fit its type, stops the scene as an unknown

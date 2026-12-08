@@ -44,8 +44,8 @@ impl PropertyTrack {
     }
 }
 
-/// The value `amount` of the way from `from` to `to`: decimals and colors
-/// blend; whole numbers, `bool`s and texts keep `from`.
+/// The value `amount` of the way from `from` to `to`: decimals, colors and
+/// vectors blend; whole numbers, `bool`s and texts keep `from`.
 fn blend(from: &FieldValue, to: &FieldValue, amount: f32) -> FieldValue {
     let number = |value: &FieldValue| match value {
         #[expect(
@@ -59,11 +59,13 @@ fn blend(from: &FieldValue, to: &FieldValue, amount: f32) -> FieldValue {
     let decimals = matches!(from, FieldValue::Float(_)) || matches!(to, FieldValue::Float(_));
     match (from, to) {
         (FieldValue::Color(start), FieldValue::Color(end)) => {
-            let mut mixed = *start;
-            for (channel, end) in mixed.iter_mut().zip(end) {
-                *channel += (end - *channel) * amount;
-            }
-            FieldValue::Color(mixed)
+            FieldValue::Color(between(*start, end, amount))
+        }
+        (FieldValue::Vec2(start), FieldValue::Vec2(end)) => {
+            FieldValue::Vec2(between(*start, end, amount))
+        }
+        (FieldValue::Vec3(start), FieldValue::Vec3(end)) => {
+            FieldValue::Vec3(between(*start, end, amount))
         }
         _ if decimals => match (number(from), number(to)) {
             (Some(start), Some(end)) => {
@@ -73,6 +75,18 @@ fn blend(from: &FieldValue, to: &FieldValue, amount: f32) -> FieldValue {
         },
         _ => from.clone(),
     }
+}
+
+/// The components `amount` of the way from `start` to `end`, each on its own.
+fn between<const COUNT: usize>(
+    mut start: [f32; COUNT],
+    end: &[f32; COUNT],
+    amount: f32,
+) -> [f32; COUNT] {
+    for (component, end) in start.iter_mut().zip(end) {
+        *component += (end - *component) * amount;
+    }
+    start
 }
 
 #[cfg(test)]
@@ -128,6 +142,27 @@ mod tests {
         assert!(float(slide.value_at(0.0)).abs() < 1e-6);
         assert!((float(slide.value_at(2.0)) - 2.0).abs() < 1e-6);
         assert_eq!(slide.value_at(5.0), Some(FieldValue::Int(4)));
+    }
+
+    #[test]
+    fn vectors_blend_component_by_component() {
+        let aim = track(
+            Interpolation::Linear,
+            vec![
+                (0.0, FieldValue::Vec2([0.0, 4.0])),
+                (1.0, FieldValue::Vec2([2.0, 0.0])),
+            ],
+        );
+        let spot = track(
+            Interpolation::Linear,
+            vec![
+                (0.0, FieldValue::Vec3([0.0, 0.0, -2.0])),
+                (1.0, FieldValue::Vec3([1.0, 2.0, 2.0])),
+            ],
+        );
+
+        assert_eq!(aim.value_at(0.5), Some(FieldValue::Vec2([1.0, 2.0])));
+        assert_eq!(spot.value_at(0.5), Some(FieldValue::Vec3([0.5, 1.0, 0.0])));
     }
 
     #[test]

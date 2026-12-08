@@ -91,7 +91,7 @@ fn exported_field(classes: &ClassTable, field: &FieldInfo) -> Option<ExportedFie
 }
 
 /// A first value of a class, as scenes write values.
-#[allow(clippy::cast_possible_truncation)] // Color parts are from 0 to 1.
+#[allow(clippy::cast_possible_truncation)] // Color parts are from 0 to 1, vectors are `float`s.
 fn plain(default: &FieldDefault) -> FieldValue {
     match default {
         FieldDefault::Bool(truth) => FieldValue::Bool(*truth),
@@ -99,6 +99,8 @@ fn plain(default: &FieldDefault) -> FieldValue {
         FieldDefault::Float(number) => FieldValue::Float(*number),
         FieldDefault::Text(text) => FieldValue::Text(text.clone()),
         FieldDefault::Color(parts) => FieldValue::Color(parts.map(|part| part as f32)),
+        FieldDefault::Vec2(parts) => FieldValue::Vec2(parts.map(|part| part as f32)),
+        FieldDefault::Vec3(parts) => FieldValue::Vec3(parts.map(|part| part as f32)),
     }
 }
 

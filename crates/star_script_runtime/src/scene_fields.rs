@@ -18,6 +18,10 @@ pub enum SceneValue {
     Text(String),
     /// Red, green, blue and opacity, from `0.0` to `1.0`.
     Color([f32; 4]),
+    /// A `Vec2`: `x` and `y`.
+    Vec2([f32; 2]),
+    /// A `Vec3`: `x`, `y` and `z`.
+    Vec3([f32; 3]),
 }
 
 /// Why `value` does not fit the field `field`, of type `ty`.
@@ -127,6 +131,30 @@ pub fn color(field: &str, value: &SceneValue) -> Result<[f32; 4], String> {
     }
 }
 
+/// `value` for the `Vec2` field `field`, as `[x, y]`.
+///
+/// # Errors
+///
+/// Returns why if it is not two numbers.
+pub fn vec2(field: &str, value: &SceneValue) -> Result<[f32; 2], String> {
+    match value {
+        SceneValue::Vec2(components) => Ok(*components),
+        _ => Err(mismatch(field, "Vec2")),
+    }
+}
+
+/// `value` for the `Vec3` field `field`, as `[x, y, z]`.
+///
+/// # Errors
+///
+/// Returns why if it is not three numbers.
+pub fn vec3(field: &str, value: &SceneValue) -> Result<[f32; 3], String> {
+    match value {
+        SceneValue::Vec3(components) => Ok(*components),
+        _ => Err(mismatch(field, "Vec3")),
+    }
+}
+
 /// Why a scene cannot give a value to `field` of `class`: it is not one of
 /// its `export` fields.
 #[must_use]
@@ -173,5 +201,19 @@ mod tests {
         );
         assert!(color("tint", &SceneValue::Bool(true)).is_err());
         assert!(text("title", &SceneValue::Int(1)).is_err());
+    }
+
+    #[test]
+    fn vectors_fit_only_their_own_size() {
+        assert_eq!(vec2("aim", &SceneValue::Vec2([1.0, 0.5])), Ok([1.0, 0.5]));
+        assert_eq!(
+            vec3("spot", &SceneValue::Vec3([0.0, 2.0, -1.0])),
+            Ok([0.0, 2.0, -1.0])
+        );
+        assert_eq!(
+            vec2("aim", &SceneValue::Vec3([0.0, 2.0, -1.0])),
+            Err("the field `aim` takes a value of type `Vec2`".to_owned())
+        );
+        assert!(vec3("spot", &SceneValue::Vec2([1.0, 0.5])).is_err());
     }
 }

@@ -11,8 +11,9 @@ use std::sync::Arc;
 use star_script_runtime::nodes::Host as _;
 use star_script_runtime::scene_fields::{self, SceneValue};
 use star_script_runtime::scene_tree::{self, NewNode};
+use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
 
-use super::{Machine, engine};
+use super::{Machine, engine, vectors};
 use crate::error::RunError;
 use crate::host::{Interpreted, NodeObject};
 use crate::play;
@@ -125,6 +126,8 @@ impl Machine {
             Value::Bool(truth) => SceneValue::Bool(truth),
             Value::String(text) => SceneValue::Text(text.to_string()),
             Value::Color(color) => SceneValue::Color(Interpreted::channels(&color)),
+            Value::Vec2(vector) => SceneValue::Vec2(vector.engine.components()),
+            Value::Vec3(vector) => SceneValue::Vec3(vector.engine.components()),
             _ => return Err(scene_fields::no_property(name)),
         })
     }
@@ -230,6 +233,14 @@ fn scene_value(field: &ExportedField, value: &SceneValue) -> Result<Value, Strin
         ExportKind::Color => {
             let [r, g, b, a] = scene_fields::color(name, value)?;
             Value::Color(Interpreted::color(r, g, b, a))
+        }
+        ExportKind::Vec2 => {
+            let [x, y] = scene_fields::vec2(name, value)?;
+            vectors::vec2(Vec2Fields::new(x, y))
+        }
+        ExportKind::Vec3 => {
+            let [x, y, z] = scene_fields::vec3(name, value)?;
+            vectors::vec3(Vec3Fields::new(x, y, z))
         }
     })
 }

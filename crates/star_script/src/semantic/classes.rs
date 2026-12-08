@@ -308,7 +308,7 @@ impl ClassTable {
     }
 
     /// Whether a field of type `ty` can be exported: a scene can write a
-    /// number, a truth value, a text or a color.
+    /// number, a truth value, a text, a color or a vector.
     #[must_use]
     pub fn is_exportable(&self, ty: &Type) -> bool {
         match ty {
@@ -319,7 +319,7 @@ impl ClassTable {
             | Type::Double
             | Type::Bool
             | Type::String => true,
-            Type::Class(id) => self.class(*id).name == COLOR_CLASS,
+            Type::Class(id) => self.class(*id).name == COLOR_CLASS || self.is_vector(ty),
             _ => false,
         }
     }

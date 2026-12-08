@@ -1613,6 +1613,39 @@ fn nodes_export_fields_scenes_can_write() {
 }
 
 #[test]
+fn nodes_export_vectors_with_their_plain_first_values() {
+    let analysis = check_text(
+        "class Turret extends Node {\n\
+         export var aim = Vec2(1, 0.5)\n\
+         export var spot = Vec3(0.0, 2.0, -1.0)\n\
+         export var facing = Vec2.UP\n\
+         export var ahead = Vec3.FORWARD\n\
+         export var sum = Vec2(1.0, 1.0) + Vec2.ONE\n\
+         init() { super.init(\"Turret\") }\n\
+         }",
+    )
+    .expect("valid program");
+
+    let classes = analysis.classes();
+    let turret = classes.class(classes.find("Turret").unwrap());
+    let defaults: Vec<_> = turret
+        .fields
+        .iter()
+        .map(|field| (field.is_exported, field.default.clone()))
+        .collect();
+    assert_eq!(
+        defaults,
+        [
+            (true, Some(FieldDefault::Vec2([1.0, 0.5]))),
+            (true, Some(FieldDefault::Vec3([0.0, 2.0, -1.0]))),
+            (true, Some(FieldDefault::Vec2([0.0, 1.0]))),
+            (true, Some(FieldDefault::Vec3([0.0, 0.0, -1.0]))),
+            (true, None),
+        ]
+    );
+}
+
+#[test]
 fn computed_first_values_have_no_plain_default() {
     let analysis = check_text(
         "class Spot extends Node {\n\

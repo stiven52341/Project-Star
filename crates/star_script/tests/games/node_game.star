@@ -21,13 +21,15 @@ class Drone extends Node {
     export var speed = 1.0
     export var label = "none"
     export var tint = Color(1.0, 1.0, 1.0, 1.0)
+    export var aim = Vec2.ZERO
+    export var spot = Vec3(0.0, 0.0, 0.0)
 
     init() {
         super.init("Drone")
     }
 
     override func start() {
-        Debug.print("drone start " + name + " " + x.to_string() + " " + speed.to_string() + " " + label + " " + tint.r.to_string())
+        Debug.print("drone start " + name + " " + x.to_string() + " " + speed.to_string() + " " + label + " " + tint.r.to_string() + " " + aim.to_string() + " " + spot.to_string())
     }
 }
 

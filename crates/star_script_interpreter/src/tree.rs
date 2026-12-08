@@ -55,6 +55,8 @@ pub(crate) enum ExportKind {
     Bool,
     String,
     Color,
+    Vec2,
+    Vec3,
 }
 
 /// What starts a program.

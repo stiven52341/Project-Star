@@ -4,7 +4,9 @@
 
 use star_engine::star_core::EngineError;
 use star_engine::star_scene::{FieldValue, NodeOutline, SceneOutline};
-use star_script::semantic::{COLOR_CLASS, ClassTable, FieldInfo, NODE_CLASS, Type};
+use star_script::semantic::{
+    COLOR_CLASS, ClassTable, FieldInfo, NODE_CLASS, Type, VEC2_CLASS, VEC3_CLASS,
+};
 
 use super::Problem;
 use crate::texts;
@@ -108,6 +110,8 @@ fn fits(classes: &ClassTable, value: &FieldValue, ty: &Type) -> bool {
         | (FieldValue::Bool(_), Type::Bool)
         | (FieldValue::Text(_), Type::String) => true,
         (FieldValue::Color(_), Type::Class(id)) => classes.class(*id).name == COLOR_CLASS,
+        (FieldValue::Vec2(_), Type::Class(id)) => classes.class(*id).name == VEC2_CLASS,
+        (FieldValue::Vec3(_), Type::Class(id)) => classes.class(*id).name == VEC3_CLASS,
         _ => false,
     }
 }
@@ -169,6 +173,23 @@ mod tests {
                 "assets/level.scene: node \"Big rock\": `Rock` has no `export` field `ghost`",
                 "assets/level.scene: node \"Big rock\": `Rock` has no `export` field `hidden`",
                 "assets/level.scene: node \"Big rock\": the field `lives` takes a value of type `int`",
+            ]
+        );
+    }
+
+    #[test]
+    fn vectors_go_to_export_fields_of_their_size() {
+        let source = "class Rock extends Node {\n  export var aim = Vec2.UP\n  \
+                      export var spot = Vec3.ZERO\n  init() {\n    super.init(\"Rock\")\n  }\n}\n";
+        let fine = format!("{SCENE_WITH_ROCK}[node.fields]\naim = [1, 0.5]\nspot = [0, 1, 2]\n");
+        let swapped = format!("{SCENE_WITH_ROCK}[node.fields]\naim = [0, 1, 2]\nspot = [1, 0.5]\n");
+
+        assert_eq!(messages(source, &fine), Vec::<String>::new());
+        assert_eq!(
+            messages(source, &swapped),
+            [
+                "assets/level.scene: node \"Big rock\": the field `aim` takes a value of type `Vec2`",
+                "assets/level.scene: node \"Big rock\": the field `spot` takes a value of type `Vec3`",
             ]
         );
     }
