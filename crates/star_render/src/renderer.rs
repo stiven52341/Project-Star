@@ -7,7 +7,7 @@ use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
     Frame, GpuInfo, GraphicsBackend, Image, Mesh3dId, MeshData, MeshId, ShadowResolution,
-    TextureFilter, TextureId, Vertex,
+    TextureId, TextureOptions, Vertex,
 };
 
 /// Settings that control how the renderer is created.
@@ -120,7 +120,9 @@ impl Renderer {
         self.scene.create_mesh_3d(mesh)
     }
 
-    /// Uploads `image` to the GPU, to be drawn with `filter`.
+    /// Uploads `image` to the GPU, made and read as `options` say: a
+    /// [`TextureFilter`](crate::TextureFilter) alone gives a texture as
+    /// sprites take it.
     ///
     /// # Errors
     ///
@@ -129,9 +131,9 @@ impl Renderer {
     pub fn create_texture(
         &mut self,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<TextureId> {
-        self.scene.create_texture(image, filter)
+        self.scene.create_texture(image, options)
     }
 
     /// Changes the image of the texture `id`, e.g. after its file changed;
@@ -146,9 +148,9 @@ impl Renderer {
         &mut self,
         id: TextureId,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<()> {
-        self.scene.replace_texture(id, image, filter)
+        self.scene.replace_texture(id, image, options)
     }
 
     /// Width and height in pixels of the texture `id`, if it is one of

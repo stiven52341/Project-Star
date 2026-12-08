@@ -41,6 +41,9 @@ const CAMERA_PYRAMID_DEPTH: f32 = 1.0;
 /// the node is then drawn without them.
 pub(crate) trait SceneGpu {
     fn texture(&mut self, path: &AssetPath, filter: TextureFilter) -> Option<TextureId>;
+    /// The texture of the image at `path` on a 3D surface, drawn with
+    /// `filter` and made as the image's settings say.
+    fn surface_texture(&mut self, path: &AssetPath, filter: TextureFilter) -> Option<TextureId>;
     /// Width and height in pixels of `texture`, given by [`Self::texture`].
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]>;
     /// The rectangle of the slice called `slice` of the image at `image`,
@@ -314,7 +317,7 @@ fn draw_mesh(node: &NodeOutline, global: Mat4, gpu: &mut impl SceneGpu, frame: &
         base_color_texture: outline
             .texture
             .as_ref()
-            .and_then(|(path, filter)| gpu.texture(path, *filter)),
+            .and_then(|(path, filter)| gpu.surface_texture(path, *filter)),
         metallic: outline.metallic,
         roughness: outline.roughness,
     };
@@ -664,6 +667,14 @@ mod tests {
                 self.textures += 1;
                 TextureId::from_index(self.textures)
             })
+        }
+
+        fn surface_texture(
+            &mut self,
+            path: &AssetPath,
+            filter: TextureFilter,
+        ) -> Option<TextureId> {
+            self.texture(path, filter)
         }
 
         fn texture_size(&self, _texture: TextureId) -> Option<[u32; 2]> {

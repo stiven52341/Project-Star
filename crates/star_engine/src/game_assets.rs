@@ -19,9 +19,9 @@ use star_scene::{
 };
 
 use crate::EngineWorld as _;
+use crate::image_settings_library::ImageSettingsLibrary;
 use crate::mesh_file::MeshFile;
 use crate::model_library::{ModelLibrary, upload_to};
-use crate::slice_library::SliceLibrary;
 use crate::sound_library::SoundLibrary;
 use crate::sound_players::{SoundPlayers, listener_of};
 use crate::sprite_file::SpriteFile;
@@ -42,15 +42,16 @@ pub(crate) struct GameAssets {
     /// triangles from.
     unshaped: HashSet<Entity>,
     sound_players: SoundPlayers,
-    /// The slices of the images, for sprites that name one.
-    slices: SliceLibrary,
+    /// The settings of the images: their slices, for sprites that name
+    /// one, and how their textures on 3D surfaces are made.
+    image_settings: ImageSettingsLibrary,
 }
 
 impl GameAssets {
     /// The assets of `folder`, watched for changes if `hot_reload`.
     pub(crate) fn new(folder: AssetFolder, hot_reload: bool) -> Self {
         Self {
-            slices: SliceLibrary::new(folder.clone(), hot_reload),
+            image_settings: ImageSettingsLibrary::new(folder.clone(), hot_reload),
             folder,
             textures: TextureLibrary::new(hot_reload),
             sounds: SoundLibrary::default(),
@@ -76,6 +77,22 @@ impl GameAssets {
         let folder = &self.folder;
         self.textures.load(folder, path, filter, |path| {
             renderer.create_texture(&folder.load_image(path)?, filter)
+        })
+    }
+
+    /// The texture of the image at `path` on a 3D surface, drawn with
+    /// `filter` and made as the image's settings say, loaded and uploaded
+    /// the first time.
+    pub(crate) fn load_surface_texture(
+        &mut self,
+        renderer: &mut Renderer,
+        path: AssetPath,
+        filter: TextureFilter,
+    ) -> EngineResult<TextureId> {
+        let options = self.image_settings.texture_import(&path).options(filter);
+        let folder = &self.folder;
+        self.textures.load(folder, path, options, |path| {
+            renderer.create_texture(&folder.load_image(path)?, options)
         })
     }
 
@@ -162,7 +179,7 @@ impl GameAssets {
                 let named = file
                     .slice
                     .as_deref()
-                    .and_then(|slice| self.slices.region_of(&file.path, slice));
+                    .and_then(|slice| self.image_settings.region_of(&file.path, slice));
                 let region = match (named.or(file.region), renderer.texture_size(texture)) {
                     (Some(region), Some(size)) => region.in_texture(size),
                     _ => TextureRegion::FULL,
@@ -201,7 +218,7 @@ impl GameAssets {
                 Err(error) => return file.reject(&error, |error| log::warn!("{error}")),
             };
             let material = file.material(
-                |path, filter| self.load_texture(renderer, path.clone(), filter),
+                |path, filter| self.load_surface_texture(renderer, path.clone(), filter),
                 |error| log::warn!("{error}"),
             );
             frame.draw_mesh_3d(mesh, material, global.matrix() * Mat4::from_scale(scale));
@@ -300,16 +317,16 @@ impl GameAssets {
     }
 
     /// Uploads again the textures whose files changed, and reads again the
-    /// slices of the images whose settings changed. A file that cannot be
+    /// settings of the images whose files changed. A file that cannot be
     /// loaded, e.g. one an image editor is still writing, only logs a warning:
     /// the texture keeps its last image until the file changes again.
     pub(crate) fn reload_changed_textures(&mut self, renderer: &mut Renderer, elapsed: Duration) {
-        self.slices.forget_changed(elapsed);
+        self.image_settings.forget_changed(elapsed);
         let folder = &self.folder;
         self.textures.reload_changed(elapsed, |texture| {
             let reloaded = folder
                 .load_image(&texture.path)
-                .and_then(|image| renderer.replace_texture(texture.id, &image, texture.filter));
+                .and_then(|image| renderer.replace_texture(texture.id, &image, texture.options));
             match reloaded {
                 Ok(()) => log::info!("Reloaded \"{}\"", texture.path),
                 Err(error) => log::warn!("Cannot reload \"{}\": {error}", texture.path),
@@ -330,12 +347,21 @@ impl SceneAssets for SceneLoader<'_> {
             .load_texture(self.renderer, path.clone(), filter)
     }
 
+    fn surface_texture(
+        &mut self,
+        path: &AssetPath,
+        filter: TextureFilter,
+    ) -> EngineResult<TextureId> {
+        self.assets
+            .load_surface_texture(self.renderer, path.clone(), filter)
+    }
+
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]> {
         self.renderer.texture_size(texture)
     }
 
     fn slice_region(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion> {
-        self.assets.slices.region_of(image, slice)
+        self.assets.image_settings.region_of(image, slice)
     }
 
     fn mesh(&mut self, shape: MeshShape) -> EngineResult<Mesh3dId> {

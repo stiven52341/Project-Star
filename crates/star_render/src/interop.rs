@@ -13,7 +13,7 @@ pub use wgpu;
 use crate::depth::DepthBuffer;
 use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
-use crate::{Frame, Image, Mesh3dId, MeshData, MeshId, TextureFilter, TextureId, Vertex};
+use crate::{Frame, Image, Mesh3dId, MeshData, MeshId, TextureId, TextureOptions, Vertex};
 
 /// Non-sRGB storage holding sRGB-encoded values: UI toolkits such as egui
 /// sample textures expecting gamma-encoded colors, and an `...Srgb` format
@@ -131,7 +131,9 @@ impl OffscreenRenderer {
         self.scene.create_mesh_3d(mesh)
     }
 
-    /// Uploads `image` to the GPU, to be drawn with `filter`.
+    /// Uploads `image` to the GPU, made and read as `options` say: a
+    /// [`TextureFilter`](crate::TextureFilter) alone gives a texture as
+    /// sprites take it.
     ///
     /// # Errors
     ///
@@ -140,9 +142,9 @@ impl OffscreenRenderer {
     pub fn create_texture(
         &mut self,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<TextureId> {
-        self.scene.create_texture(image, filter)
+        self.scene.create_texture(image, options)
     }
 
     /// Changes the image of the texture `id`, after its file changed; what
@@ -155,9 +157,9 @@ impl OffscreenRenderer {
         &mut self,
         id: TextureId,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<()> {
-        self.scene.replace_texture(id, image, filter)
+        self.scene.replace_texture(id, image, options)
     }
 
     /// Width and height in pixels of the texture `id`, if it is one of

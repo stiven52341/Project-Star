@@ -1852,7 +1852,21 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
     - [ ] Textures on 3D objects, chosen in the editor, with import
           options such as compression (study how Unity's texture import
           settings work first; overlaps 17f). Materials already read a
-          base color texture (9b) and glTF models bring theirs.
+          base color texture (9b) and glTF models bring theirs. Plan
+          agreed with the owner (decision 96):
+      - [x] T1. Import settings in the engine: an image's `.image` file
+            says how its textures on meshes are made (`wrap`, `mipmaps`,
+            `anisotropy`, `max_size`), and the engine and the editor's
+            view make them so; mipmaps made by the engine. Sprites keep
+            their textures as before.
+      - [ ] T2. Tiling and offset of a mesh's material: in scenes, in
+            StarScript (compiled and interpreted, with a conformance
+            test) and in the inspector.
+      - [ ] T3. An import panel in the editor, in the image's tab, for
+            those settings.
+      - [ ] T4. GPU compressed formats per platform (BC7 on desktops,
+            ASTC or ETC2 on mobiles) with quality levels, through a
+            dependency the owner approves first (overlaps 17f).
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
           other screens.

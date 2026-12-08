@@ -5,14 +5,15 @@ use std::time::Duration;
 
 use star_assets::{AssetFolder, AssetPath, FileWatcher};
 use star_core::EngineResult;
-use star_render::{TextureFilter, TextureId};
+use star_render::{TextureId, TextureOptions};
 
-/// A texture made from an asset file: the same image drawn with another
-/// filter is another texture on the GPU.
+/// A texture made from an asset file: the same image with other options
+/// (another filter, or as a 3D surface takes it) is another texture on the
+/// GPU.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LoadedTexture<Id> {
     pub(crate) path: AssetPath,
-    pub(crate) filter: TextureFilter,
+    pub(crate) options: TextureOptions,
     pub(crate) id: Id,
 }
 
@@ -23,7 +24,7 @@ pub(crate) struct LoadedTexture<Id> {
 ///
 /// Generic over the texture ids only so the tests need no GPU.
 pub(crate) struct TextureLibrary<Id = TextureId> {
-    loaded: HashMap<(AssetPath, TextureFilter), Id>,
+    loaded: HashMap<(AssetPath, TextureOptions), Id>,
     watcher: Option<FileWatcher<LoadedTexture<Id>>>,
 }
 
@@ -36,16 +37,18 @@ impl<Id: Copy> TextureLibrary<Id> {
         }
     }
 
-    /// The texture of the file at `path` in `folder` with `filter`; `upload`
-    /// creates it the first time.
+    /// The texture of the file at `path` in `folder` with `options` (or a
+    /// filter alone, as sprites take it); `upload` creates it the first
+    /// time.
     pub(crate) fn load(
         &mut self,
         folder: &AssetFolder,
         path: AssetPath,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
         upload: impl FnOnce(&AssetPath) -> EngineResult<Id>,
     ) -> EngineResult<Id> {
-        let key = (path, filter);
+        let options = options.into();
+        let key = (path, options);
         if let Some(&id) = self.loaded.get(&key) {
             return Ok(id);
         }
@@ -54,7 +57,7 @@ impl<Id: Copy> TextureLibrary<Id> {
         if let (Some(watcher), Some(file)) = (&mut self.watcher, folder.file_of(&key.0)) {
             let texture = LoadedTexture {
                 path: key.0.clone(),
-                filter,
+                options,
                 id,
             };
             watcher.watch(texture, file);
@@ -84,6 +87,7 @@ mod tests {
 
     use star_assets::DEFAULT_CHECK_INTERVAL;
     use star_core::EngineError;
+    use star_render::{TextureFilter, TextureOptions};
 
     use super::*;
 
@@ -141,6 +145,30 @@ mod tests {
     }
 
     #[test]
+    fn surfaces_and_sprites_of_one_image_are_other_textures() {
+        let mut library = TextureLibrary::new(false);
+        let mut uploads = 0;
+        let mut upload = |_: &AssetPath| {
+            uploads += 1;
+            Ok(uploads)
+        };
+        let surface = TextureOptions {
+            mipmaps: true,
+            ..TextureFilter::Smooth.into()
+        };
+
+        let sprite = library.load(
+            &folder(),
+            path("hero.png"),
+            TextureFilter::Smooth,
+            &mut upload,
+        );
+        let on_mesh = library.load(&folder(), path("hero.png"), surface, &mut upload);
+
+        assert_eq!((sprite.unwrap(), on_mesh.unwrap()), (1, 2));
+    }
+
+    #[test]
     fn failed_loads_are_retried() {
         let mut library = TextureLibrary::new(false);
 
@@ -185,7 +213,7 @@ mod tests {
             reloaded,
             [LoadedTexture {
                 path: path("hero.png"),
-                filter: TextureFilter::Pixelated,
+                options: TextureFilter::Pixelated.into(),
                 id: 3,
             }]
         );

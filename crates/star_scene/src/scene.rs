@@ -76,6 +76,20 @@ pub trait SceneAssets {
     /// Whatever keeps the texture from being loaded.
     fn texture(&mut self, path: &AssetPath, filter: TextureFilter) -> EngineResult<TextureId>;
 
+    /// The texture of the image at `path` of the asset folder on a 3D
+    /// surface, drawn with `filter` and made as the image's settings say
+    /// ([`TextureImport`](crate::TextureImport)): tiled, with mipmaps…
+    ///
+    /// # Errors
+    ///
+    /// Whatever keeps the texture or the image's settings from being
+    /// loaded.
+    fn surface_texture(
+        &mut self,
+        path: &AssetPath,
+        filter: TextureFilter,
+    ) -> EngineResult<TextureId>;
+
     /// Width and height in pixels of `texture`, given by
     /// [`texture`](Self::texture): what a sprite's region is cut from.
     fn texture_size(&self, texture: TextureId) -> Option<[u32; 2]>;
@@ -335,7 +349,7 @@ fn load_mesh(mesh: &MeshOutline, assets: &mut impl SceneAssets) -> EngineResult<
     let texture = mesh
         .texture
         .as_ref()
-        .map(|(path, filter)| assets.texture(path, *filter))
+        .map(|(path, filter)| assets.surface_texture(path, *filter))
         .transpose()?;
     let material = Material {
         base_color: mesh.color,
@@ -531,6 +545,14 @@ mod tests {
             let mut loaded = self.textures.borrow_mut();
             loaded.push((path.clone(), filter));
             Ok(TextureId::from_index(loaded.len() - 1))
+        }
+
+        fn surface_texture(
+            &mut self,
+            path: &AssetPath,
+            filter: TextureFilter,
+        ) -> EngineResult<TextureId> {
+            self.texture(path, filter)
         }
 
         fn texture_size(&self, _texture: TextureId) -> Option<[u32; 2]> {

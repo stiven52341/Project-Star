@@ -151,6 +151,7 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
 | 93 | **Vector properties of engine objects give copies** | Chosen 2026-12-07 with the recommended option (the owner said to go on with V2): `position`, `scale` of `Node` and `position_3d`, `scale_3d` of `Node3D` (and later `velocity` of `Body`) are made of the object's `float` fields. Reading one gives a new vector; assigning one copies its components into the fields, so a node never shares a vector with the script. Assigning a component (`node.position.x = 1.0`) is a compile error (`AssignToCopiedVector`), as C# does with Unity's `transform.position`, since it would only change the copy. A live vector tied to the node was set aside: the node's fields would have to become shared vectors in the runtime, the scene sync, tweens and animations. A 3D node keeps `position` as its `x`, `y` (fields cannot change type in a subclass) and adds `position_3d`, as `translate_3d` does. `semantic::vector_property` lists them; the generated Rust reads and writes the fields, the interpreter has `EngineField::Vector` |
 | 94 | **Scenes write vectors as arrays of their size** | Chosen 2026-12-07 with the recommended options (the owner said to go on with V3): an `export` field can be a `Vec2` or `Vec3`, and a scene writes it as `[x, y]` or `[x, y, z]` (whole numbers are taken). The size tells it from a color (`[r, g, b, a]`): `star_scene::FieldValue` and the runtime's `SceneValue` have `Vec2` and `Vec3`, and setting one makes a new vector in the field (the generated `set_scene_fields_`, the interpreter's `ExportKind::Vec2`/`Vec3`). Keys of animations of such fields blend component by component, as colors do. The inspector shows a vector's first value when the class writes it as `Vec2(1, 2)` with numbers or as a constant (`Vec2.UP`). In the inspector (V3b) a vector is its components side by side, and `@range` on a vector keeps each component within it. Tweens of vector fields were left out: tweens take a number or a color |
 | 95 | **3D shadows are shadow maps, and lighting grows in quality profiles up to path tracing done with compute shaders** | Agreed with the owner (2026-12-07): they want strategies that keep games fast, and path tracing at several levels depending on the game. Shadows are shadow maps (depth drawn from the light, compared per pixel, edges softened with 3×3 percentage-closer filtering over a comparing sampler): every backend and every phone runs them, at a resolution the light chooses (`ShadowResolution`: 512, 1024, 2048 or 4096 texels, capped by the GPU's largest texture). Done in parts: S1 the sun (the first `DirectionalLight` of a frame whose `shadow` is set; its map covers a sphere around what the camera sees up to `SUN_SHADOW_DISTANCE`, moving only in whole texels so standing shadows do not shimmer), S2 spot lights, S3 point lights, S4 the `Light` node, scenes, StarScript and the editor; cascades and budgets stay in 17h. Lighting will come in profiles a project picks and a game can lower: basic (shadow maps and baked lightmaps), high (plus screen-space ambient occlusion and reflections), hybrid path tracing (rays for soft shadows and reflections over the rasterized frame) and full path tracing (accumulated and denoised, for high-end GPUs); the same path tracer bakes the lightmaps of the basic profile in the editor, so even mobile games get path-traced light. Rays are traced by the engine's own compute shaders over its own bounding volume hierarchy, which every backend runs without `unsafe`. Rejected for now: wgpu's hardware ray queries, which in wgpu 30 are experimental, Vulkan-only and need `unsafe` to enable (rule 3.1); the tracer keeps room for them once they are stable. |
+| 96 | **Textures on 3D surfaces are made as their image's import settings say, kept beside it** | Agreed with the owner on 2026-12-08, after Unity's texture import settings, in parts: (T1) the image's settings file (`.image`, decision 88) gains how its textures on meshes are made: `wrap` (clamp, repeat, mirror), `mipmaps`, `anisotropy` (1 to 16) and `max_size` (`star_scene::TextureImport`, read into `star_render::TextureOptions`); mipmaps are made by the engine when the image is uploaded, averaged in linear light and weighted by alpha, without a dependency; (T2) a mesh's material gains tiling and offset; (T3) the editor gets an import panel for them; (T4) GPU compressed formats per platform, with a dependency the owner approves first (overlaps 17f). Sprites keep their textures as before (clamped, without mipmaps), so the slices of a sheet never bleed into each other: the same image on a sprite and on a mesh is two textures. Unlike the starting values of sprites (decision 88), these settings are read while the game plays, since nothing in a scene copies them |
 
 ## ECS
 
@@ -367,7 +368,7 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   A sprite names a slice with `slice` (scenes' `[node.sprite]`,
   `SpriteOutline::slice`, `SpriteFile::slice`, StarScript's
   `Sprite.slice`): while the image has it, the sprite shows its rectangle
-  instead of `region`. `star_engine::SliceLibrary` reads each image's
+  instead of `region`. `star_engine::ImageSettingsLibrary` reads each image's
   slices once and, with hot reload, again when the settings file changes
   (a `FileWatcher` of every file asked for, even before it exists), so
   sprites follow their slice; the engine's sprites, the editor's view and
@@ -379,6 +380,23 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   once per image, from `SpriteFields::new`, which compiled and interpreted
   games share. Games read the whole asset folder (and Android packages
   it whole), so the settings travel with them.
+- The same file says how the image's **textures on 3D surfaces** are made
+  (decision 96): `wrap = "clamp" | "repeat" | "mirror"` (default repeat),
+  `mipmaps` (default true), `anisotropy` (1, 2, 4, 8 or 16; default 1)
+  and `max_size` (a power of two from 32 to 16384; none by default), each
+  written only when not its default: `star_scene::TextureImport`, whose
+  `options(filter)` gives a `star_render::TextureOptions` with the mesh's
+  own filter. `Renderer::create_texture` takes those options (or a
+  `TextureFilter` alone, which gives a texture as sprites take it:
+  clamped, every pixel, no mipmaps); `star_render::mipmaps` halves the
+  image until it fits `max_size` and makes its mipmaps, averaging in
+  linear light weighted by alpha, and samplers are made once for each set
+  of options. Meshes ask for surface textures (`SceneAssets::surface_texture`,
+  the engine's `GameAssets::load_surface_texture`, the editor's
+  `SceneGpu::surface_texture`), which `ImageSettingsLibrary::texture_import`
+  reads once per image (again when the file changes); the texture
+  library keys each texture by its path and options, so an image on a
+  sprite and on a mesh is two textures.
 
 ## Input
 
@@ -1036,7 +1054,7 @@ added to a node, when a sprite is given another image, and with “Apply
 image settings” in its inspector; an image or settings that cannot be read
 leave the sprite as it was, with a warning in the console. The sprite's
 “Slice” row chooses one of the image's slices by name (read only while the
-list is open), and the view draws it through the same `SliceLibrary`,
+list is open), and the view draws it through the same `ImageSettingsLibrary`,
 which notices when the settings change.
 
 An image's **slices** (decision 88, part B2) are edited in a tab of their

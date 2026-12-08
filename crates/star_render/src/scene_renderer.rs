@@ -17,8 +17,8 @@ use crate::vertex::encode_vertices;
 use star_math::{Mat4, Vec2};
 
 use crate::{
-    AmbientLight, Color, Frame, Image, Mesh3dId, MeshData, MeshId, Sprite, TextureFilter,
-    TextureId, Vertex,
+    AmbientLight, Color, Frame, Image, Mesh3dId, MeshData, MeshId, Sprite, TextureId,
+    TextureOptions, Vertex,
 };
 
 /// GPU resources shared by every render target: device, pipelines, meshes
@@ -57,7 +57,7 @@ impl SceneRenderer {
         width: u32,
         height: u32,
     ) -> Self {
-        let texture_bindings = TextureBindings::new(&device, target_format);
+        let mut texture_bindings = TextureBindings::new(&device, target_format);
         let white_texture = texture_bindings.upload_white(&device, &queue);
         Self {
             depth_buffer: DepthBuffer::new(&device, width, height),
@@ -149,11 +149,11 @@ impl SceneRenderer {
     pub(crate) fn create_texture(
         &mut self,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<TextureId> {
-        let texture = self
-            .texture_bindings
-            .upload(&self.device, &self.queue, image, filter)?;
+        let texture =
+            self.texture_bindings
+                .upload(&self.device, &self.queue, image, options.into())?;
         Ok(TextureId(self.textures.insert(texture)))
     }
 
@@ -163,12 +163,12 @@ impl SceneRenderer {
         &mut self,
         id: TextureId,
         image: &Image,
-        filter: TextureFilter,
+        options: impl Into<TextureOptions>,
     ) -> EngineResult<()> {
         self.texture(id)?;
-        let texture = self
-            .texture_bindings
-            .upload(&self.device, &self.queue, image, filter)?;
+        let texture =
+            self.texture_bindings
+                .upload(&self.device, &self.queue, image, options.into())?;
         self.textures.replace(id.0, texture);
         Ok(())
     }

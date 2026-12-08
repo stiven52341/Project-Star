@@ -24,6 +24,7 @@ mod material;
 mod mesh;
 mod mesh_data;
 mod mesh_pipeline;
+mod mipmaps;
 mod model_mesh;
 mod renderer;
 mod scene_renderer;
@@ -61,5 +62,5 @@ pub use shadow::{MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, SUN_SHADOW_DISTANCE, Shado
 pub use skinning::MAX_JOINTS;
 pub use sprite::{PixelRegion, Sprite, SpriteSheet, TextureRegion};
 pub use star_core::Image;
-pub use texture::{TextureFilter, TextureId};
+pub use texture::{MAX_ANISOTROPY, TextureFilter, TextureId, TextureOptions, TextureWrap};
 pub use vertex::Vertex;

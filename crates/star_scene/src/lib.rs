@@ -43,6 +43,7 @@ mod sound_player_node;
 mod sprite_body;
 mod sprite_frames;
 mod sprite_node;
+mod texture_import;
 mod track_animations;
 mod track_sampling;
 mod transform;
@@ -77,6 +78,7 @@ pub use sprite_frames::{
     ClipFrames, DEFAULT_CLIP_SPEED, FRAMES_EXTENSION, FrameClip, SpriteFrames,
 };
 pub use sprite_node::{SpriteNode, draw_sprite_nodes};
+pub use texture_import::{ANISOTROPY_CHOICES, MAX_SIZE_CHOICES, TextureImport};
 pub use track_animations::{
     ANIMATIONS_EXTENSION, Interpolation, Key, MethodCall, PATH_SEPARATOR, PropertyTrack,
     TrackAnimation, TrackAnimations,

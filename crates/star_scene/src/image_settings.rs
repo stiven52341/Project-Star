@@ -15,6 +15,7 @@ use star_render::{PixelRegion, Sprite, TextureFilter};
 use crate::image_slices::ImageSlice;
 use crate::scene_file::FilterData;
 use crate::scene_outline::SpriteOutline;
+use crate::texture_import::{TextureImport, WrapData};
 
 /// The version of the layout this engine writes and reads.
 const FORMAT_VERSION: u32 = 1;
@@ -35,6 +36,8 @@ pub struct ImageSettings {
     pub anchor: Vec2,
     /// Named rectangles of the image, each with a name of its own.
     pub slices: Vec<ImageSlice>,
+    /// How its textures on 3D surfaces are made and read.
+    pub texture: TextureImport,
 }
 
 impl Default for ImageSettings {
@@ -46,6 +49,7 @@ impl Default for ImageSettings {
             pixels_per_unit: None,
             anchor: Sprite::CENTER,
             slices: Vec::new(),
+            texture: TextureImport::default(),
         }
     }
 }
@@ -102,6 +106,12 @@ impl ImageSettings {
             pixels_per_unit: file.pixels_per_unit,
             anchor: file.anchor.map_or(Sprite::CENTER, |[x, y]| Vec2::new(x, y)),
             slices: file.slices.into_iter().map(ImageSlice::from).collect(),
+            texture: TextureImport {
+                wrap: file.wrap.into(),
+                mipmaps: file.mipmaps,
+                anisotropy: file.anisotropy,
+                max_size: file.max_size,
+            },
         };
         settings.validate()?;
         Ok(settings)
@@ -121,6 +131,10 @@ impl ImageSettings {
             pixels_per_unit: self.pixels_per_unit,
             anchor: (self.anchor != Sprite::CENTER).then_some([self.anchor.x, self.anchor.y]),
             slices: self.slices.iter().map(SliceData::from).collect(),
+            wrap: self.texture.wrap.into(),
+            mipmaps: self.texture.mipmaps,
+            anisotropy: self.texture.anisotropy,
+            max_size: self.texture.max_size,
         };
         toml::to_string(&file)
             .map_err(|error| invalid(&format!("cannot write the image settings: {error}")))
@@ -133,14 +147,16 @@ impl ImageSettings {
     }
 
     /// Checks that the pixels per unit, if given, are a number above zero,
-    /// that the anchor is made of numbers, and that every slice has a name
-    /// of its own and some pixels.
+    /// that the anchor is made of numbers, that every slice has a name of
+    /// its own and some pixels, and that the texture's settings are among
+    /// their choices.
     ///
     /// # Errors
     ///
     /// Returns [`EngineError::Asset`] naming the first value that is not.
     pub fn validate(&self) -> EngineResult<()> {
         validate_slices(&self.slices)?;
+        self.texture.validate()?;
         if self
             .pixels_per_unit
             .is_some_and(|pixels| !(pixels.is_finite() && pixels > 0.0))
@@ -235,8 +251,50 @@ struct SettingsFile {
     pixels_per_unit: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     anchor: Option<[f32; 2]>,
+    #[serde(default, skip_serializing_if = "is_repeat")]
+    wrap: WrapData,
+    #[serde(default = "mipmaps_on", skip_serializing_if = "is_on")]
+    mipmaps: bool,
+    #[serde(default = "one_sample", skip_serializing_if = "is_one_sample")]
+    anisotropy: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_size: Option<u32>,
     #[serde(rename = "slice", default, skip_serializing_if = "Vec::is_empty")]
     slices: Vec<SliceData>,
+}
+
+// Left out of files while they have their defaults, which
+// `TextureImport::default` gives.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+fn is_repeat(wrap: &WrapData) -> bool {
+    *wrap == WrapData::Repeat
+}
+
+const fn mipmaps_on() -> bool {
+    true
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+const fn is_on(mipmaps: &bool) -> bool {
+    *mipmaps
+}
+
+const fn one_sample() -> u8 {
+    1
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+const fn is_one_sample(anisotropy: &u8) -> bool {
+    *anisotropy == 1
 }
 
 /// One `[[slice]]` table: its name and `region = [x, y, width, height]`.
@@ -269,7 +327,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use star_render::{Color, SpriteSheet};
+    use star_render::{Color, SpriteSheet, TextureWrap};
 
     use super::*;
 
@@ -288,6 +346,12 @@ mod tests {
                 ImageSlice::new("coin", PixelRegion::new(0, 0, 16, 16)),
                 ImageSlice::new("gem", PixelRegion::new(16, 0, 16, 16)),
             ],
+            texture: TextureImport {
+                wrap: TextureWrap::Mirror,
+                mipmaps: false,
+                anisotropy: 4,
+                max_size: Some(512),
+            },
         }
     }
 
@@ -330,10 +394,25 @@ mod tests {
         assert!(text.contains("filter = \"pixelated\""), "{text}");
         assert!(text.contains("pixels_per_unit = 32.0"), "{text}");
         assert!(
+            text.contains("wrap = \"mirror\"\nmipmaps = false\nanisotropy = 4\nmax_size = 512"),
+            "{text}"
+        );
+        assert!(
             text.contains("[[slice]]\nname = \"gem\"\nregion = [16, 0, 16, 16]"),
             "{text}"
         );
         assert_eq!(ImageSettings::from_text(&text).unwrap(), pixel_art());
+    }
+
+    #[test]
+    fn textures_of_settings_without_their_values_take_the_defaults() {
+        let settings = ImageSettings::from_text("format = 1").unwrap();
+
+        assert_eq!(settings.texture, TextureImport::default());
+        let written = ImageSettings::default().to_text().unwrap();
+        assert!(!written.contains("wrap"), "{written}");
+        assert!(!written.contains("mipmaps"), "{written}");
+        assert!(ImageSettings::from_text("format = 1\nanisotropy = 3").is_err());
     }
 
     #[test]

@@ -1,30 +1,31 @@
-//! The slices of the images of an asset folder (decision 88, part B), for
-//! the sprites that name one: each image's are read once from the settings
-//! beside it, and read again when that file changes, so sprites follow
-//! their slice when the sheet is cut again.
+//! The settings of the images of an asset folder (decision 88, part B):
+//! the slices that sprites name and how textures on 3D surfaces are made.
+//! Each image's are read once from the file beside it, and read again
+//! when that file changes, so sprites follow their slice when the sheet
+//! is cut again, and surfaces their new settings.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use star_assets::{AssetFolder, AssetPath, FileWatcher};
 use star_render::PixelRegion;
-use star_scene::{ImageSettings, ImageSlice};
+use star_scene::{ImageSettings, TextureImport};
 
-/// The slices of the images of a folder, read when first needed.
+/// The settings of the images of a folder, read when first needed.
 #[derive(Debug)]
-pub struct SliceLibrary {
+pub struct ImageSettingsLibrary {
     folder: AssetFolder,
-    /// The slices of each image read so far; none if its settings could
-    /// not be read.
-    read: HashMap<AssetPath, Vec<ImageSlice>>,
+    /// The settings of each image read so far; the defaults if its file
+    /// could not be read.
+    read: HashMap<AssetPath, ImageSettings>,
     /// The settings files watched, by their image, if they are watched.
     watcher: Option<FileWatcher<AssetPath>>,
     watched: HashSet<AssetPath>,
 }
 
-impl SliceLibrary {
-    /// The slices of the images of `folder`; `hot_reload` decides whether
-    /// their settings are read again when they change.
+impl ImageSettingsLibrary {
+    /// The settings of the images of `folder`; `hot_reload` decides
+    /// whether they are read again when they change.
     #[must_use]
     pub fn new(folder: AssetFolder, hot_reload: bool) -> Self {
         Self {
@@ -39,17 +40,39 @@ impl SliceLibrary {
     /// if it has one. Settings that cannot be read are logged once each
     /// time they change, and give no slices.
     pub fn region_of(&mut self, image: &AssetPath, slice: &str) -> Option<PixelRegion> {
-        if !self.read.contains_key(image) {
-            self.load(image);
-        }
-        self.read
-            .get(image)?
+        self.settings(image)
+            .slices
             .iter()
             .find(|candidate| candidate.name == slice)
             .map(|found| found.region)
     }
 
-    /// Lets `elapsed` time pass, and forgets the slices of every image
+    /// How the textures of `image` on 3D surfaces are made. Settings that
+    /// cannot be read are logged once each time they change, and give the
+    /// defaults.
+    pub fn texture_import(&mut self, image: &AssetPath) -> TextureImport {
+        self.settings(image).texture
+    }
+
+    /// The settings of `image`, read the first time.
+    fn settings(&mut self, image: &AssetPath) -> &ImageSettings {
+        let Self {
+            folder,
+            read,
+            watcher,
+            watched: already_watched,
+        } = self;
+        read.entry(image.clone()).or_insert_with(|| {
+            watch(folder, watcher.as_mut(), already_watched, image);
+            ImageSettings::read(folder, image)
+                .inspect_err(|error| {
+                    log::warn!("the settings of \"{image}\" are not used: {error}");
+                })
+                .unwrap_or_default()
+        })
+    }
+
+    /// Lets `elapsed` time pass, and forgets the settings of every image
     /// whose settings changed, so they are read again when next needed.
     pub fn forget_changed(&mut self, elapsed: Duration) {
         if let Some(watcher) = &mut self.watcher {
@@ -59,30 +82,26 @@ impl SliceLibrary {
             });
         }
     }
+}
 
-    fn load(&mut self, image: &AssetPath) {
-        let slices = ImageSettings::read(&self.folder, image)
-            .inspect_err(|error| log::warn!("the slices of \"{image}\" are not used: {error}"))
-            .map(|settings| settings.slices)
-            .unwrap_or_default();
-        self.read.insert(image.clone(), slices);
-        self.watch(image);
-    }
-
-    /// Watches the settings of `image`, even before they exist, so making
-    /// them is noticed too.
-    fn watch(&mut self, image: &AssetPath) {
-        let Some(watcher) = &mut self.watcher else {
-            return;
-        };
-        let file = ImageSettings::path_of(image)
-            .ok()
-            .and_then(|settings| self.folder.file_of(&settings));
-        if let Some(file) = file
-            && self.watched.insert(image.clone())
-        {
-            watcher.watch(image.clone(), file);
-        }
+/// Watches the settings of `image` with `watcher`, if there is one, even
+/// before they exist, so making them is noticed too.
+fn watch(
+    folder: &AssetFolder,
+    watcher: Option<&mut FileWatcher<AssetPath>>,
+    already_watched: &mut HashSet<AssetPath>,
+    image: &AssetPath,
+) {
+    let Some(watcher) = watcher else {
+        return;
+    };
+    let file = ImageSettings::path_of(image)
+        .ok()
+        .and_then(|settings| folder.file_of(&settings));
+    if let Some(file) = file
+        && already_watched.insert(image.clone())
+    {
+        watcher.watch(image.clone(), file);
     }
 }
 
@@ -112,7 +131,7 @@ mod tests {
     fn slices_are_found_by_name() {
         let (folder, root) = folder("found");
         fs::write(root.join("items.png.image"), SLICES).unwrap();
-        let mut library = SliceLibrary::new(folder, false);
+        let mut library = ImageSettingsLibrary::new(folder, false);
 
         assert_eq!(
             library.region_of(&items(), "coin"),
@@ -125,7 +144,7 @@ mod tests {
     fn images_without_settings_have_no_slices() {
         let (folder, root) = folder("none");
         fs::write(root.join("broken.png.image"), "format = 9").unwrap();
-        let mut library = SliceLibrary::new(folder, false);
+        let mut library = ImageSettingsLibrary::new(folder, false);
 
         assert_eq!(library.region_of(&items(), "coin"), None);
         let broken = AssetPath::new("broken.png").unwrap();
@@ -135,7 +154,7 @@ mod tests {
     #[test]
     fn with_hot_reload_slices_cut_again_are_followed() {
         let (folder, root) = folder("reload");
-        let mut library = SliceLibrary::new(folder, true);
+        let mut library = ImageSettingsLibrary::new(folder, true);
         assert_eq!(library.region_of(&items(), "coin"), None);
 
         fs::write(root.join("items.png.image"), SLICES).unwrap();
@@ -148,9 +167,31 @@ mod tests {
     }
 
     #[test]
+    fn textures_on_surfaces_are_made_as_the_settings_say() {
+        let (folder, root) = folder("surfaces");
+        fs::write(
+            root.join("items.png.image"),
+            "format = 1\nwrap = \"mirror\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("other.png.image"), "format = 1\nanisotropy = 3\n").unwrap();
+        let mut library = ImageSettingsLibrary::new(folder, false);
+
+        let mirrored = library.texture_import(&items());
+        let invalid = library.texture_import(&AssetPath::new("other.png").unwrap());
+
+        assert_eq!(mirrored.wrap, star_render::TextureWrap::Mirror);
+        assert_eq!(
+            invalid,
+            TextureImport::default(),
+            "invalid settings give the defaults"
+        );
+    }
+
+    #[test]
     fn without_hot_reload_slices_are_read_once() {
         let (folder, root) = folder("once");
-        let mut library = SliceLibrary::new(folder, false);
+        let mut library = ImageSettingsLibrary::new(folder, false);
         assert_eq!(library.region_of(&items(), "coin"), None);
 
         fs::write(root.join("items.png.image"), SLICES).unwrap();

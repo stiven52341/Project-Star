@@ -10,7 +10,7 @@ use star_math::{Mat4, Vec2, Vec3};
 use crate::scene_renderer::SceneRenderer;
 use crate::{
     AmbientLight, Camera, Color, DirectionalLight, Frame, Image, Material, MeshData, PointLight,
-    ShadowResolution, Sprite, TextureFilter, TextureId,
+    ShadowResolution, Sprite, TextureFilter, TextureId, TextureOptions,
 };
 
 /// Width and height of the target, in pixels.
@@ -819,4 +819,70 @@ fn skinned_draws_take_at_most_their_joints() {
     );
 
     assert!(drawn.is_err());
+}
+
+/// A checkerboard of black and white pixels, `side` pixels square.
+fn checkerboard(side: u32) -> Image {
+    let pixels: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let (x, y) = (index % side, index / side);
+            if (x + y) % 2 == 0 {
+                [0, 0, 0, 255]
+            } else {
+                [255; 4]
+            }
+        })
+        .collect();
+    Image::from_rgba8(side, side, pixels.as_flattened().to_vec()).unwrap()
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn mipmaps_blend_textures_drawn_small() {
+    // 64 pixels drawn on 8: each pixel of the view covers 8 by 8 of them.
+    // Pixelated, so without mipmaps each shows only one of them.
+    let board = checkerboard(64);
+    let mut gpu = Gpu::new();
+    let sharp = gpu
+        .scene
+        .create_texture(&board, TextureFilter::Pixelated)
+        .unwrap();
+    let blended = gpu
+        .scene
+        .create_texture(
+            &board,
+            TextureOptions {
+                mipmaps: true,
+                ..TextureFilter::Pixelated.into()
+            },
+        )
+        .unwrap();
+
+    let without = gpu.draw(&[full_screen(sharp)]);
+    let with = gpu.draw(&[full_screen(blended)]);
+
+    let gray = pixel(&with, 3, 3)[0];
+    assert!((170..=205).contains(&gray), "an even gray: {gray}");
+    assert!(
+        without.iter().all(|seen| seen[0] == 0 || seen[0] == 255),
+        "without mipmaps each pixel shows one of the board's"
+    );
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn big_images_are_shrunk_to_their_largest_side() {
+    let mut gpu = Gpu::new();
+    let texture = gpu
+        .scene
+        .create_texture(
+            &checkerboard(64),
+            TextureOptions {
+                max_size: Some(16),
+                ..TextureFilter::Smooth.into()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(gpu.scene.texture_size(texture), Some([16, 16]));
 }
