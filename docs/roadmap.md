@@ -1912,7 +1912,30 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               - [ ] T4c. A `compression` setting in the `.image` file and in
                 the inspector's “On 3D meshes” section, off by default;
                 the result is kept in a cache of the project and made
-                again when the image or its settings change.
+                again when the image or its settings change. Not started
+                (stopped on 2026-12-08); proposed split, one part per
+                go, to agree with the owner when resuming:
+                - T4c1. The setting: `TextureImport` gains `compression`
+                  (off, or a quality: fast, normal, high) in the `.image`
+                  file, validated, and a row in the inspector's “On 3D
+                  meshes” section. Nothing is compressed yet.
+                - T4c2. The editor makes the cache: for every image
+                  with compression on, the KTX2 files of each format
+                  (BC7, ASTC 4x4, ETC2) from the engine's mipmaps, made
+                  again when the image or its settings change, in a
+                  cache folder of the project that is not one of its
+                  assets. The mipmap chain lives today in
+                  `star_render::mipmaps` (crate-private): it has to be
+                  shared first. Images whose sides are not multiples of
+                  4 stay plain (the inspector says why).
+                - T4c3. Using it: `ImageSettingsLibrary`/the game's
+                  asset loading and the editor's scene view upload the
+                  kept file in a format the GPU reads
+                  (`Renderer::compressed_formats`), else the plain image
+                  as today. The editor's eframe device must ask for the
+                  compression features first
+                  (`WgpuSetupCreateNew::device_descriptor`), never BC on
+                  OpenGL, as the renderer does.
               - [ ] T4d. Exporting a game makes the compressed textures of
                 each platform's format.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
