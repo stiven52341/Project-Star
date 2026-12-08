@@ -5,8 +5,8 @@ use std::path::Path;
 
 use eframe::egui;
 use star_engine::prelude::{
-    BodyKind, BodySettings, LightNode, MeshShape, Quat, Shape2d, Shape3d, ShapeKind, ShapeKind3d,
-    TextureFilter, Transform2D, Transform3D, Vec2, Vec3,
+    BodyKind, BodySettings, LightNode, MeshShape, Quat, ShadowResolution, Shape2d, Shape3d,
+    ShapeKind, ShapeKind3d, TextureFilter, Transform2D, Transform3D, Vec2, Vec3,
 };
 use star_engine::star_assets::{AssetFolder, AssetPath, BuiltinImage};
 use star_engine::star_render::{
@@ -614,7 +614,7 @@ fn edit_light(ui: &mut egui::Ui, light: &mut LightNode, keys: Option<&KeyButtons
     let choices = LightKind::ALL.map(|choice| (choice, texts.light_kind_name(choice)));
     let mut changed = choice_row(ui, texts.body_kind, &mut kind, &choices);
     if changed {
-        *light = new_light(kind);
+        *light = of_kind(*light, kind);
     }
     let (LightNode::Directional {
         color, intensity, ..
@@ -632,7 +632,40 @@ fn edit_light(ui: &mut egui::Ui, light: &mut LightNode, keys: Option<&KeyButtons
     if let LightNode::Spot { angle, blend, .. } = light {
         changed |= spot_rows(ui, angle, blend, keys);
     }
-    changed
+    changed | shadow_rows(ui, shadow_of(light))
+}
+
+/// A new light of `kind` in place of `light`: it keeps casting the shadow
+/// it did, as that is no matter of its kind.
+fn of_kind(light: LightNode, kind: LightKind) -> LightNode {
+    let mut relit = new_light(kind);
+    *shadow_of(&mut relit) = light.shadow();
+    relit
+}
+
+/// The shadow `light` casts, to change it.
+const fn shadow_of(light: &mut LightNode) -> &mut Option<ShadowResolution> {
+    match light {
+        LightNode::Directional { shadow, .. }
+        | LightNode::Point { shadow, .. }
+        | LightNode::Spot { shadow, .. } => shadow,
+    }
+}
+
+/// Whether a light casts shadows, and how sharp they are when it does.
+fn shadow_rows(ui: &mut egui::Ui, shadow: &mut Option<ShadowResolution>) -> bool {
+    let texts = texts::current();
+    let mut casts = shadow.is_some();
+    let toggled = checkbox_hint_row(ui, texts.shadows(), &mut casts, texts.shadows_hint());
+    if toggled {
+        *shadow = casts.then(ShadowResolution::default);
+    }
+    let Some(resolution) = shadow else {
+        return toggled;
+    };
+    let choices =
+        ShadowResolution::ALL.map(|choice| (choice, texts.shadow_resolution_name(choice)));
+    toggled | choice_row(ui, texts.shadow_resolution(), resolution, &choices)
 }
 
 /// What every light has: its color and how bright it is.
@@ -1043,5 +1076,18 @@ mod tests {
         assert!(!replace_if_valid(&mut value, Some(1)));
         assert!(replace_if_valid(&mut value, Some(2)));
         assert_eq!(value, 2);
+    }
+
+    #[test]
+    fn lights_keep_their_shadow_when_their_kind_changes() {
+        let sun = of_kind(new_light(LightKind::Directional), LightKind::Directional);
+        let mut shadowed = sun;
+        *shadow_of(&mut shadowed) = Some(ShadowResolution::Ultra);
+
+        let spot = of_kind(shadowed, LightKind::Spot);
+
+        assert!(matches!(spot, LightNode::Spot { .. }));
+        assert_eq!(spot.shadow(), Some(ShadowResolution::Ultra));
+        assert_eq!(of_kind(sun, LightKind::Point).shadow(), None);
     }
 }

@@ -644,6 +644,8 @@ fn colored_loop(corners: &[Vec3], color: Color) -> Vec<Vertex> {
 
 #[cfg(test)]
 mod tests {
+    use star_engine::prelude::{Light, ShadowResolution};
+
     use super::*;
 
     const EPSILON: f32 = 1e-5;
@@ -911,6 +913,20 @@ mod tests {
         assert_eq!(frame.lights_2d().len(), 1);
         assert!(frame.lights().is_empty(), "no preview sun");
         assert!(frame.ambient_light().intensity.abs() < EPSILON);
+    }
+
+    #[test]
+    fn scene_lights_cast_their_shadows_in_the_view() {
+        let lamp = "[[node]]\nname = \"Lamp\"\n[node.transform_3d]\n\
+                    [node.light]\nkind = \"point\"\nrange = 4.0\n\
+                    shadows = true\nshadow_resolution = 512\n";
+
+        let (frame, _) = draw(&outline(lamp), None);
+
+        let [Light::Point(lamp)] = frame.lights() else {
+            panic!("the lamp shines alone: {:?}", frame.lights());
+        };
+        assert_eq!(lamp.shadow, Some(ShadowResolution::Low));
     }
 
     #[test]

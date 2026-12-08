@@ -1,6 +1,6 @@
 //! Texts about scenes and the values of their nodes, in each language.
 
-use star_engine::prelude::{BodyKind, TextureFilter};
+use star_engine::prelude::{BodyKind, ShadowResolution, TextureFilter};
 use star_engine::star_assets::BuiltinImage;
 use star_script::ShowFps;
 
@@ -101,6 +101,34 @@ impl Texts {
         match filter {
             TextureFilter::Smooth => self.pick("Smooth", "Suave"),
             TextureFilter::Pixelated => self.pick("Pixelated", "Pixelado"),
+        }
+    }
+
+    pub(crate) const fn shadows(&self) -> &'static str {
+        self.pick("Shadows", "Sombras")
+    }
+
+    pub(crate) const fn shadows_hint(&self) -> &'static str {
+        self.pick(
+            "Whether the light casts shadows of the meshes in its way. In each frame only the first directional light, the first 4 spots and the first 2 point lights that cast them do",
+            "Si la luz proyecta sombras de las mallas que encuentra. En cada fotograma solo las proyectan la primera luz direccional, los 4 primeros focos y las 2 primeras luces puntuales que las tengan",
+        )
+    }
+
+    pub(crate) const fn shadow_resolution(&self) -> &'static str {
+        self.pick("Shadow resolution", "Resolución de sombra")
+    }
+
+    /// The name of a resolution of shadows, with its texels.
+    pub(crate) const fn shadow_resolution_name(
+        &self,
+        resolution: ShadowResolution,
+    ) -> &'static str {
+        match resolution {
+            ShadowResolution::Low => self.pick("Low (512)", "Baja (512)"),
+            ShadowResolution::Medium => self.pick("Medium (1024)", "Media (1024)"),
+            ShadowResolution::High => self.pick("High (2048)", "Alta (2048)"),
+            ShadowResolution::Ultra => self.pick("Ultra (4096)", "Ultra (4096)"),
         }
     }
 

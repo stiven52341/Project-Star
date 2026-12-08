@@ -1826,8 +1826,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               scenes loaded by scripts keep them. A resolution other than
               512, 1024, 2048 or 4096 hides the light while `shadows` is
               on, like a spot's wrong angle.
-        - [ ] S4c. The editor: inspector rows, and the scene view drawing
-              shadows.
+        - [x] S4c. The editor: inspector rows (a “Shadows” checkbox,
+              and the resolution while it is on), kept when the light's
+              kind changes; the scene view draws the shadows through the
+              same renderer as the game.
         - [ ] S4d. A project's highest shadow resolution in
               `project.toml`, to lower every light's on weaker devices.
     - [ ] Lighting profiles and path tracing (decision 95), after the
