@@ -5,8 +5,9 @@
 //! [`ImageFormat`], sounds by their [`SoundFormat`] and 3D models by their
 //! [`ModelFormat`], and a [`FileWatcher`]
 //! notices when their files change so they can be reloaded while the game
-//! runs. The `png`, `zune-jpeg`, `symphonia` and `gltf` crates stay hidden behind
-//! this crate.
+//! runs. Pictures for 3D meshes can be compressed for the GPU ahead of
+//! time and kept as KTX2 files. The `png`, `zune-jpeg`, `symphonia`, `gltf`
+//! and `ctt` crates stay hidden behind this crate.
 
 mod asset_folder;
 mod asset_path;
@@ -18,6 +19,7 @@ mod jpeg_image;
 mod model_format;
 mod png_image;
 mod sound_format;
+mod texture_compression;
 
 pub use asset_folder::{AssetFolder, DEFAULT_ASSET_FOLDER, PackagedFiles};
 pub use asset_path::AssetPath;
@@ -29,3 +31,6 @@ pub use jpeg_image::decode_jpeg;
 pub use model_format::ModelFormat;
 pub use png_image::{decode_png, encode_png};
 pub use sound_format::SoundFormat;
+pub use texture_compression::{
+    CompressionQuality, compress_image, decode_compressed, encode_compressed,
+};

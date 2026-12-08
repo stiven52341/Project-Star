@@ -5,7 +5,7 @@ members = ["crates/*", "editor", "examples/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.86"
+rust-version = "1.90"
 authors = ["ProjectStar contributors"]
 # GPL-3.0-or-later plus the additional permission in LICENSE-GAME-EXCEPTION.md,
 # which lets games made with the engine use any license.
@@ -44,6 +44,9 @@ zune-jpeg = "0.5"           # JPEG image decoding for textures
 gltf = { version = "1.4", default-features = false, features = [
     "utils", "names",
 ] }                        # glTF 2.0 3D models (meshes and materials); images go through png and zune-jpeg
+ctt = { version = "0.6", default-features = false, features = [
+    "encoder-bc7f", "encoder-astcenc", "encoder-etcpak",
+] }                        # GPU compressed textures (BC7, ASTC, ETC2) made ahead of time
 symphonia = { version = "0.6", default-features = false, features = [
     "wav", "pcm", "ogg", "vorbis", "mp3", "flac",
 ] }                        # Sound decoding: WAV, OGG Vorbis, MP3 and FLAC

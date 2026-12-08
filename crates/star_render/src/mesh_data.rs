@@ -121,7 +121,7 @@ impl MeshData {
     /// not make whole triangles, an index has no vertex, or a vertex is not
     /// made of finite numbers.
     pub fn new(vertices: Vec<MeshVertex>, indices: Vec<u32>) -> EngineResult<Self> {
-        if indices.is_empty() || indices.len() % VERTICES_PER_TRIANGLE != 0 {
+        if indices.is_empty() || !indices.len().is_multiple_of(VERTICES_PER_TRIANGLE) {
             return Err(EngineError::Rendering(format!(
                 "a mesh needs a non-zero multiple of {VERTICES_PER_TRIANGLE} indices, got {}",
                 indices.len()
@@ -449,7 +449,9 @@ mod tests {
 
     fn triangles(mesh: &MeshData) -> impl Iterator<Item = [MeshVertex; 3]> + '_ {
         mesh.indices()
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|corners| [0, 1, 2].map(|corner| mesh.vertices()[corners[corner] as usize]))
     }
 

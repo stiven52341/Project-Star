@@ -292,7 +292,7 @@ impl JointChannel {
 
 impl ModelPart {
     fn validate(&self, images: usize) -> EngineResult<()> {
-        if self.indices.is_empty() || self.indices.len() % VERTICES_PER_TRIANGLE != 0 {
+        if self.indices.is_empty() || !self.indices.len().is_multiple_of(VERTICES_PER_TRIANGLE) {
             return Err(invalid(&format!(
                 "a mesh of a model needs a non-zero multiple of {VERTICES_PER_TRIANGLE} indices, got {}",
                 self.indices.len()

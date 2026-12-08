@@ -304,10 +304,10 @@ fn step(
     let state = machine.state(&run.state)?;
     let blend = blend_of(state, &clips, &run);
     let heaviest = blend.heaviest();
-    if let Some(name) = heaviest.and_then(|index| clips.animations.get(index)) {
-        if run.animation != name.name {
-            name.name.clone_into(&mut run.animation);
-        }
+    if let Some(name) = heaviest.and_then(|index| clips.animations.get(index))
+        && run.animation != name.name
+    {
+        name.name.clone_into(&mut run.animation);
     }
     let from = fading_from(&run, machine, &clips);
     let to = blend.timed(
@@ -395,10 +395,10 @@ fn ended(run: &mut MachineRun, clip: Option<&TrackClip>) -> Option<String> {
 fn show<H: Host>(node: &H::Node, frame: &Frame) {
     if let Some(root) = nodes::parent::<H>(node) {
         apply::<H>(&root, frame);
-        if let Some((index, shown, time)) = frame.calls {
-            if let Some(clip) = frame.clips.animations.get(index) {
-                tracks::call::<H>(&root, clip, shown, time);
-            }
+        if let Some((index, shown, time)) = frame.calls
+            && let Some(clip) = frame.clips.animations.get(index)
+        {
+            tracks::call::<H>(&root, clip, shown, time);
         }
     }
     if let Some(name) = &frame.finished {

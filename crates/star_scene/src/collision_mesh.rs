@@ -35,7 +35,9 @@ impl CollisionMesh {
             .collect();
         let triangles = mesh
             .indices()
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|triangle| [triangle[0], triangle[1], triangle[2]])
             .collect();
         Ok(Self(Arc::new(TriangleMesh::new(corners, triangles)?)))
@@ -64,7 +66,7 @@ impl CollisionMesh {
                 let [x, y, z] = vertex.position;
                 place.transform_point(Vec3::new(x, y, z))
             }));
-            for triangle in part.indices.chunks_exact(3) {
+            for triangle in part.indices.as_chunks::<3>().0 {
                 let corner = |index: usize| first.checked_add(triangle[index]).ok_or_else(too_big);
                 triangles.push([corner(0)?, corner(1)?, corner(2)?]);
             }

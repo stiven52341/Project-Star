@@ -20,11 +20,13 @@ workflow of Unity and Godot.
 
 ## Requirements
 
-- Stable [Rust](https://rustup.rs) (≥ 1.86 for the engine, ≥ 1.95 for the
+- Stable [Rust](https://rustup.rs) (≥ 1.90 for the engine, ≥ 1.95 for the
   editor). The `rust-toolchain.toml` file selects the version automatically.
 - On Linux, the libudev headers (gamepad support) and the ALSA headers
   (audio), e.g. on Debian/Ubuntu:
   `sudo apt install libudev-dev libasound2-dev pkg-config`.
+- A C++ compiler (GCC, Clang or MSVC; Android's NDK brings its own): the
+  GPU texture encoders are C++ code built with the engine.
 
 ### Android
 

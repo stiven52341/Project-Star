@@ -257,7 +257,7 @@ pub(crate) fn multiply(first: [[f32; 4]; 4], second: [[f32; 4]; 4]) -> [[f32; 4]
 /// faces of the triangles that share it.
 fn smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     let mut sums = vec![[0.0_f32; 3]; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let corners: Vec<usize> = triangle
             .iter()
             .filter_map(|&index| usize::try_from(index).ok())

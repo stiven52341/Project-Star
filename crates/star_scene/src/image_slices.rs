@@ -134,7 +134,9 @@ pub fn is_transparent(image: &Image, region: PixelRegion) -> bool {
         let bytes = start + left * BYTES_PER_PIXEL..start + right * BYTES_PER_PIXEL;
         image.pixels().get(bytes).is_none_or(|pixels| {
             pixels
-                .chunks_exact(BYTES_PER_PIXEL)
+                .as_chunks::<BYTES_PER_PIXEL>()
+                .0
+                .iter()
                 .all(|pixel| pixel[ALPHA_BYTE] == 0)
         })
     })
@@ -160,7 +162,9 @@ impl OpaqueParts {
     fn of(image: &Image) -> Self {
         let left = image
             .pixels()
-            .chunks_exact(BYTES_PER_PIXEL)
+            .as_chunks::<BYTES_PER_PIXEL>()
+            .0
+            .iter()
             .map(|pixel| pixel[ALPHA_BYTE] > 0)
             .collect();
         Self {

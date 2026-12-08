@@ -66,7 +66,7 @@ pub(crate) struct GpuMesh {
 /// returns it as the GPU's draw count.
 pub(crate) fn primitive_vertex_count(vertex_count: usize, topology: Topology) -> EngineResult<u32> {
     let per_primitive = topology.vertices_per_primitive();
-    if vertex_count == 0 || vertex_count % per_primitive != 0 {
+    if vertex_count == 0 || !vertex_count.is_multiple_of(per_primitive) {
         return Err(EngineError::Rendering(format!(
             "{topology:?} need a non-zero multiple of {per_primitive} vertices, got {vertex_count}"
         )));

@@ -207,7 +207,9 @@ fn camera_bytes(view_projection: Mat4) -> [u8; CAMERA_SIZE] {
     let mut bytes = [0; CAMERA_SIZE];
     let values = view_projection.to_columns();
     for (chunk, value) in bytes
-        .chunks_exact_mut(size_of::<f32>())
+        .as_chunks_mut::<{ size_of::<f32>() }>()
+        .0
+        .iter_mut()
         .zip(values.as_flattened())
     {
         chunk.copy_from_slice(&value.to_le_bytes());

@@ -85,7 +85,7 @@ impl ShadowMap {
 /// nor read. Without it the shaders read nothing from the maps there, and
 /// everything is in shadow.
 const fn allocated_layers(layers: u32) -> u32 {
-    if layers < 2 || layers % CUBE_FACES_U32 == 0 {
+    if layers < 2 || layers.is_multiple_of(CUBE_FACES_U32) {
         layers + 1
     } else {
         layers

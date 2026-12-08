@@ -179,7 +179,9 @@ impl ReadSkeleton {
         let interpolation = channel.sampler().interpolation();
         let values = if interpolation == Interpolation::CubicSpline {
             values
-                .chunks_exact(SPLINE_VALUES)
+                .as_chunks::<SPLINE_VALUES>()
+                .0
+                .iter()
                 .map(|key| key[1])
                 .collect()
         } else {

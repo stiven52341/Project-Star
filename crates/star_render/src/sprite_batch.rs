@@ -229,8 +229,10 @@ mod tests {
     #[test]
     fn indices_draw_two_triangles_per_sprite() {
         let indices: Vec<u32> = sprite_indices(2)
-            .chunks_exact(4)
-            .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| u32::from_le_bytes(*bytes))
             .collect();
 
         assert_eq!(indices, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);

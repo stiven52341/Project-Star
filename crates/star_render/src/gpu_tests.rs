@@ -116,8 +116,8 @@ impl Gpu {
         let bytes = buffer.slice(..).get_mapped_range().unwrap();
         bytes
             .chunks(padded_row as usize)
-            .flat_map(|row| row[..(SIZE * 4) as usize].chunks_exact(4))
-            .map(|pixel| pixel.try_into().unwrap())
+            .flat_map(|row| row[..(SIZE * 4) as usize].as_chunks::<4>().0)
+            .copied()
             .collect()
     }
 }

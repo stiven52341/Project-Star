@@ -298,12 +298,12 @@ impl Checker<'_> {
 
     /// Checks what is left of a `.`: a class name or a value.
     pub(super) fn receiver(&mut self, object: &Expr) -> Receiver {
-        if let ExprKind::Name(name) = &object.kind {
-            if let NameTarget::Class(id) = self.resolve_name(name) {
-                self.analysis
-                    .record(object, Type::Class(id), Some(Resolution::Class(id)));
-                return Receiver::Class(id);
-            }
+        if let ExprKind::Name(name) = &object.kind
+            && let NameTarget::Class(id) = self.resolve_name(name)
+        {
+            self.analysis
+                .record(object, Type::Class(id), Some(Resolution::Class(id)));
+            return Receiver::Class(id);
         }
         Receiver::Value(self.expression(object, None))
     }

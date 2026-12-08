@@ -55,11 +55,15 @@ fn to_rgba(samples: &[u8], color_type: ColorType) -> EngineResult<Vec<u8>> {
     let pixels = match color_type {
         ColorType::Rgba => samples.to_vec(),
         ColorType::Rgb => samples
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|rgb| [rgb[0], rgb[1], rgb[2], OPAQUE])
             .collect(),
         ColorType::GrayscaleAlpha => samples
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|gray_alpha| {
                 let [gray, alpha] = [gray_alpha[0], gray_alpha[1]];
                 [gray, gray, gray, alpha]

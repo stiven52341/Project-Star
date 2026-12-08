@@ -32,7 +32,7 @@ mod tests {
     const TOLERANCE: u8 = 4;
 
     fn assert_every_pixel_near(image: &Image, expected: [u8; 4]) {
-        for pixel in image.pixels().chunks_exact(4) {
+        for pixel in image.pixels().as_chunks::<4>().0 {
             for (&channel, expected) in pixel.iter().zip(expected) {
                 assert!(channel.abs_diff(expected) <= TOLERANCE, "{pixel:?}");
             }

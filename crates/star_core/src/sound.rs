@@ -38,7 +38,7 @@ impl Sound {
                 "sounds need a sample rate above zero".to_owned(),
             ));
         }
-        if samples.len() % usize::from(channels) != 0 {
+        if !samples.len().is_multiple_of(usize::from(channels)) {
             return Err(EngineError::Asset(format!(
                 "a sound of {channels} channels got {} samples, not a whole number of frames",
                 samples.len()
