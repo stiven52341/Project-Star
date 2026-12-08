@@ -5,6 +5,8 @@ use star_blueprint::{
     LEFT, LIST, LOOP_BODY, LOOP_DONE, Literal, NodeKind, Operator, RESULT, RIGHT, TARGET, VALUE,
 };
 
+use star_script::semantic::{VEC2_CLASS, VEC3_CLASS};
+
 use super::{Language, Texts};
 use crate::project::{
     CreateProjectError, MAX_NAME_LENGTH, OpenProjectError, ProjectDimension, ProjectNameError,
@@ -395,20 +397,32 @@ impl Texts {
     }
 }
 
-/// A constant as StarScript would write it: `2.0`, `"jump"`.
 /// What goes before the name of a field in a node's title: a `.` if it is
 /// a field of another object, as calls of a value show it.
 const fn field_prefix(of_value: bool) -> &'static str {
     if of_value { "." } else { "" }
 }
 
+/// A constant as StarScript would write it: `2.0`, `"jump"`,
+/// `Vec2(1.0, 0.5)`.
 fn literal_text(value: &Literal) -> String {
     match value {
         Literal::Bool(value) => value.to_string(),
         Literal::Int(value) => value.to_string(),
         Literal::Float(value) => format!("{value:?}"),
         Literal::String(text) => format!("{text:?}"),
+        Literal::Vec2(components) => vector_text(VEC2_CLASS, components),
+        Literal::Vec3(components) => vector_text(VEC3_CLASS, components),
     }
+}
+
+/// `Vec2(1.0, 0.5)`: a vector made by its class.
+fn vector_text(class: &str, components: &[f64]) -> String {
+    let components: Vec<String> = components
+        .iter()
+        .map(|component| format!("{component:?}"))
+        .collect();
+    format!("{class}({})", components.join(", "))
 }
 
 #[cfg(test)]
@@ -449,6 +463,12 @@ mod tests {
         assert_eq!(ENGLISH.node_title(&other), ".x");
 
         assert_eq!(ENGLISH.node_title(&literal), "\"jump\"");
+        assert_eq!(
+            SPANISH.node_title(&NodeKind::Literal {
+                value: Literal::Vec2([1.0, -0.5])
+            }),
+            "Vec2(1.0, -0.5)"
+        );
         assert_eq!(
             ENGLISH.node_title(&NodeKind::Literal {
                 value: Literal::Float(2.0)

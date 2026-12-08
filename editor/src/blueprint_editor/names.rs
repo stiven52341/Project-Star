@@ -3,6 +3,7 @@
 //! typing them.
 
 use star_blueprint::{Blueprint, Call, CallTarget, Literal};
+use star_script::semantic::{VEC2_CLASS, VEC3_CLASS};
 
 use super::library::EVENTS;
 use crate::texts;
@@ -53,10 +54,19 @@ pub(super) enum LiteralKind {
     Int,
     Float,
     String,
+    Vec2,
+    Vec3,
 }
 
 impl LiteralKind {
-    pub(super) const ALL: [Self; 4] = [Self::Bool, Self::Int, Self::Float, Self::String];
+    pub(super) const ALL: [Self; 6] = [
+        Self::Bool,
+        Self::Int,
+        Self::Float,
+        Self::String,
+        Self::Vec2,
+        Self::Vec3,
+    ];
 
     pub(super) const fn of(literal: &Literal) -> Self {
         match literal {
@@ -64,6 +74,8 @@ impl LiteralKind {
             Literal::Int(_) => Self::Int,
             Literal::Float(_) => Self::Float,
             Literal::String(_) => Self::String,
+            Literal::Vec2(_) => Self::Vec2,
+            Literal::Vec3(_) => Self::Vec3,
         }
     }
 
@@ -74,6 +86,9 @@ impl LiteralKind {
             Self::Int => texts::current().int_kind,
             Self::Float => texts::current().float_kind,
             Self::String => texts::current().string_kind,
+            // Class names, the same in every language.
+            Self::Vec2 => VEC2_CLASS,
+            Self::Vec3 => VEC3_CLASS,
         }
     }
 
@@ -84,6 +99,8 @@ impl LiteralKind {
             Self::Int => Literal::Int(0),
             Self::Float => Literal::Float(0.0),
             Self::String => Literal::String(String::new()),
+            Self::Vec2 => Literal::Vec2([0.0; 2]),
+            Self::Vec3 => Literal::Vec3([0.0; 3]),
         }
     }
 }

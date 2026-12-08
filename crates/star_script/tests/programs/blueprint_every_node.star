@@ -2,6 +2,7 @@
 class Tally extends Node {
     var count = 0
     var sum = 0
+    export var aim = Vec2(1.0, 0.5)
 
     init() {
         super.init("Tally")
@@ -28,6 +29,10 @@ class Tally extends Node {
         Debug.print(parity(count))
         translate(1.0, delta * 2.0)
     }
+
+    func drift() -> Vec2 {
+        return aim + Vec2(0.5, -1.0)
+    }
 }
 
 class Main {
@@ -41,5 +46,6 @@ class Main {
             tally.update(0.25)
         }
         Debug.print(tally.count.to_string() + " " + tally.x.to_string() + " " + tally.y.to_string())
+        Debug.print(tally.drift().to_string())
     }
 }

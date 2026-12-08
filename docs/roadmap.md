@@ -1773,7 +1773,22 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               dragged, with the class's value until the scene gives one,
               and its key button for animations. `@range` also goes on
               vectors and keeps each component within it, in its steps.
-      - [ ] V4. Vectors in blueprints.
+      - [ ] V4. Vectors in blueprints, in parts (agreed 2026-12-07 with
+            the recommended options; operators and the members of `Vec2`
+            and `Vec3` already work, since blueprints are checked as their
+            StarScript translation):
+        - [x] V4a. Constant vectors in `.blueprint` files: a `literal`
+              node or a variable's `default` written `[x, y]` or
+              `[x, y, z]`, translated to `Vec2(x, y)`, so variables can be
+              `export` vectors; the editor edits their components.
+              Conformance program `blueprint_every_node`.
+        - [ ] V4b. A “Make Vec2” / “Make Vec3” node (inputs `x`, `y`,
+              `z`, pure), added to `blueprint_every_node`; the constants
+              (`Vec2.UP`…) in the menu as filled-in `literal` nodes.
+              Vectors are split with the `.x`/`.y` nodes already there.
+        - [ ] V4c. “Transform” offers `position`, `scale`,
+              `global_position()` and their 3D forms; `Body` offers
+              `velocity`. The movement templates stay as they are.
     - [ ] 3D shadows, with a choice of shadow resolutions (overlaps 17h,
           which plans cascades and distances on top of them).
     - [ ] A ready-made 3D movement script with physics (part of 16b's

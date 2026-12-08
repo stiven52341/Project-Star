@@ -34,8 +34,21 @@ pub(super) fn literal_field(
             Literal::Int(value) => ui.add(egui::DragValue::new(value)),
             Literal::Float(value) => ui.add(egui::DragValue::new(value).speed(DECIMAL_DRAG_SPEED)),
             Literal::String(text) => ui.text_edit_singleline(text),
+            Literal::Vec2(components) => return components_field(ui, components),
+            Literal::Vec3(components) => return components_field(ui, components),
         };
         response.changed()
     })
     .inner
+}
+
+/// The components of a vector, one beside the other.
+fn components_field(ui: &mut egui::Ui, components: &mut [f64]) -> bool {
+    let mut changed = false;
+    for component in components {
+        changed |= ui
+            .add(egui::DragValue::new(component).speed(DECIMAL_DRAG_SPEED))
+            .changed();
+    }
+    changed
 }

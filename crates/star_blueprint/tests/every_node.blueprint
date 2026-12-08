@@ -14,6 +14,11 @@ default = 0
 name = "sum"
 default = 0
 
+[[variable]]
+name = "aim"
+default = [1.0, 0.5]
+export = true
+
 [[graph]]
 name = "total"
 parameters = [{ name = "values", type = "[int]" }]
@@ -311,3 +316,46 @@ to = { node = 11, pin = "right" }
 [[graph.link]]
 from = { node = 11, pin = "result" }
 to = { node = 9, pin = "y" }
+
+[[graph]]
+name = "drift"
+returns = "Vec2"
+
+[[graph.node]]
+id = 1
+kind = "entry"
+
+[[graph.node]]
+id = 2
+kind = "return"
+
+[[graph.node]]
+id = 3
+kind = "operator"
+operator = "add"
+
+[[graph.node]]
+id = 4
+kind = "get_variable"
+variable = "aim"
+
+[[graph.node]]
+id = 5
+kind = "literal"
+value = [0.5, -1]
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 4, pin = "value" }
+to = { node = 3, pin = "left" }
+
+[[graph.link]]
+from = { node = 5, pin = "value" }
+to = { node = 3, pin = "right" }
+
+[[graph.link]]
+from = { node = 3, pin = "result" }
+to = { node = 2, pin = "value" }

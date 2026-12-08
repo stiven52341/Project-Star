@@ -15,7 +15,19 @@ pub(super) fn literal_code(value: &Literal) -> Option<String> {
         Literal::Int(value) => Some(value.to_string()),
         Literal::Float(value) => value.is_finite().then(|| float_code(*value)),
         Literal::String(text) => Some(string_code(text)),
+        Literal::Vec2(components) => vector_code("Vec2", components),
+        Literal::Vec3(components) => vector_code("Vec3", components),
     }
+}
+
+/// `Vec2(1.0, 0.5)`: the vector made by its class, or `None` if a
+/// component is not finite.
+fn vector_code(class: &str, components: &[f64]) -> Option<String> {
+    let components = components
+        .iter()
+        .map(|component| component.is_finite().then(|| float_code(*component)))
+        .collect::<Option<Vec<_>>>()?;
+    Some(format!("{class}({})", components.join(", ")))
 }
 
 /// Rust's shortest exact form (`2.0`, `0.1`, `1e20`), which StarScript reads
@@ -75,6 +87,16 @@ mod tests {
     }
 
     #[test]
+    fn vectors_are_made_by_their_class() {
+        assert_eq!(code(&Literal::Vec2([1.0, -0.5])), "Vec2(1.0, -0.5)");
+        assert_eq!(
+            code(&Literal::Vec3([0.0, 2.0, 1e20])),
+            "Vec3(0.0, 2.0, 1e20)"
+        );
+        assert_eq!(literal_code(&Literal::Vec2([f64::NAN, 0.0])), None);
+    }
+
+    #[test]
     fn texts_are_escaped() {
         assert_eq!(
             code(&Literal::String("say \"hi\"\\\n\u{7}ñ".to_owned())),
@@ -94,6 +116,8 @@ mod tests {
                 Literal::String("say \"hi\"\\\n\t\r\0\u{7}ñ".to_owned()),
                 "string",
             ),
+            (Literal::Vec2([1.0, -0.5]), "Vec2"),
+            (Literal::Vec3([0.0, 2.0, -1.0]), "Vec3"),
         ];
         for (value, ty) in &values {
             let source = format!("class A {{\n    var value: {ty} = {}\n}}\n", code(value));

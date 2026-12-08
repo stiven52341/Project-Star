@@ -231,6 +231,10 @@ pub enum Literal {
     Float(f64),
     /// A text.
     String(String),
+    /// A `Vec2`, written `[x, y]`.
+    Vec2([f64; 2]),
+    /// A `Vec3`, written `[x, y, z]`.
+    Vec3([f64; 3]),
 }
 
 /// The operators an [`NodeKind::Operator`] node can apply.

@@ -1385,7 +1385,10 @@ arguments), variables
 `export` or not, with the options of the inspector in `[variable.inspector]`:
 `range = [0.0, 10.0]`, `tooltip`, `header` and `multiline`, written as
 decorators) and
-graphs. Each **graph** is a method: an event of the base class
+graphs. Constant values (a `literal` node's `value`, a variable's
+`default`, `base_arguments`) are `true`/`false`, whole numbers, decimals,
+texts, and vectors: `[1.0, 0.5]` is a `Vec2` and `[0.0, 2.0, -1.0]` a
+`Vec3`. Each **graph** is a method: an event of the base class
 (`override = true`, such as `update`) or one of its own, with its
 parameters, the type it returns and its nodes and links.
 

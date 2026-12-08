@@ -239,6 +239,25 @@ mod tests {
     }
 
     #[test]
+    fn vectors_are_told_apart_by_their_size() {
+        let text = "format = 1\nclass = \"A\"\n\n[[variable]]\nname = \"aim\"\ndefault = [1, 0.5]\n\n\
+                    [[variable]]\nname = \"spot\"\ndefault = [0.0, 2.0, -1.0]\n";
+
+        let blueprint = Blueprint::from_text(text).expect("valid file");
+        let written = Blueprint::from_text(&blueprint.to_text().expect("writable")).expect("valid");
+
+        assert_eq!(
+            blueprint.variables[0].default,
+            Some(Literal::Vec2([1.0, 0.5]))
+        );
+        assert_eq!(
+            blueprint.variables[1].default,
+            Some(Literal::Vec3([0.0, 2.0, -1.0]))
+        );
+        assert_eq!(written, blueprint);
+    }
+
+    #[test]
     fn the_example_of_the_documentation_is_valid() {
         let blueprint = Blueprint::from_text(DOCUMENTED_EXAMPLE).expect("valid file");
 
