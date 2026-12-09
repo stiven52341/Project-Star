@@ -2,6 +2,7 @@
 
 use super::{Language, Texts};
 use crate::blueprint_editor::BlueprintTemplate;
+use crate::script_editor::ScriptTemplate;
 use crate::workspace::{AssetFileError, NewAsset};
 
 impl Texts {
@@ -16,6 +17,7 @@ impl Texts {
             NewAsset::Keyframes => self.pick("Keyframe animations", "Animaciones de keyframes"),
             NewAsset::States => self.pick("State machine", "Máquina de estados"),
             NewAsset::Template(template) => template.name(),
+            NewAsset::ScriptTemplate(template) => template.name(),
         }
     }
 
@@ -53,6 +55,20 @@ impl Texts {
         }
     }
 
+    /// What a ready-made script does, for its entry in the menu.
+    pub(crate) const fn script_template_hint(&self, template: ScriptTemplate) -> &'static str {
+        match template {
+            ScriptTemplate::Platformer2D => self.pick(
+                "A character of a platform game: runs with left and right (A/D, arrows or the left stick) and jumps with jump (Space or the gamepad's lower button) from a floor. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
+                "Un personaje de juego de plataformas: corre con left y right (A/D, flechas o el stick izquierdo) y salta con jump (Espacio o el botón inferior del mando) desde el suelo. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
+            ),
+            ScriptTemplate::TopDown2D => self.pick(
+                "A character seen from above: walks in eight directions with left, right, up and down (WASD, arrows or the left stick), no faster diagonally, without gravity. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
+                "Un personaje visto desde arriba: camina en ocho direcciones con left, right, up y down (WASD, flechas o el stick izquierdo), sin ir más rápido en diagonal y sin gravedad. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
+            ),
+        }
+    }
+
     /// The label of the field that names a new file of `kind`.
     pub(crate) const fn name_of_new(&self, kind: NewAsset) -> &'static str {
         match kind {
@@ -61,7 +77,9 @@ impl Texts {
             NewAsset::Blueprint | NewAsset::Template(_) => {
                 self.pick("New blueprint:", "Blueprint nuevo:")
             }
-            NewAsset::Script => self.pick("New StarScript script:", "Script de StarScript nuevo:"),
+            NewAsset::Script | NewAsset::ScriptTemplate(_) => {
+                self.pick("New StarScript script:", "Script de StarScript nuevo:")
+            }
             NewAsset::Rust => self.pick("New Rust script:", "Script de Rust nuevo:"),
             NewAsset::Keyframes => self.pick(
                 "New keyframe animations:",

@@ -820,7 +820,7 @@ of the StarScript compiler and of the project check stay in English:
    or opens a `.blueprint` or a `.scene`. A right click on the background
    opens “Create” (folder, scene with its root, blueprint, StarScript
    script —the same a new blueprint translates to, so it compiles—,
-   Rust script, or a “Blueprint from a template”), “Refresh” and “Show in file explorer” (the folder shown);
+   Rust script, a “Blueprint from a template” or a “Script from a template”), “Refresh” and “Show in file explorer” (the folder shown);
    on a tile, also “Open”, “Rename” (`F2`), “Delete” (`Delete`, asked
    first), “Copy path” and “Show in file explorer” (that file or folder,
    selected; see decision 56). A slider next to “Refresh” sizes the icons
@@ -837,7 +837,18 @@ of the StarScript compiler and of the project check stay in English:
    writing lines into its text so its comments and order stay; if its
    actions are written another way, nothing is changed and “Compile” names
    them. Every template is checked by a test that validates it, translates
-   it and compiles it. Names are given in a
+   it and compiles it. The **script templates**
+   (`script_editor/templates.rs`, files in `editor/templates/scripts/`) are
+   the same for StarScript: the copy's class declaration and the name its
+   `init` gives take the name given. `Platformer2D` runs with `left` and
+   `right` and jumps with `jump` (Space, the gamepad's lower button) only
+   while `on_floor()` (decision 99); `TopDown2D` walks in eight directions
+   with `Input.vector`, without gravity. Each makes its own body in
+   `start` if its node has none (a dynamic capsule that does not turn; the
+   platformer's without friction, so it does not stick to walls), and its
+   image goes in a `Sprite` under it (an empty `Sprite` would warn of its
+   missing image). Each has a conformance program that starts with it as
+   it is (`script_platformer2d`, `script_topdown2d`). Names are given in a
    row over the grid; `asset_files.rs` checks them and never overwrites.
    Scripts and blueprints are one program, so a new one, or one renamed,
    cannot take the name of a class that already exists: the engine's or

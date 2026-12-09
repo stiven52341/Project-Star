@@ -1870,14 +1870,17 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `on_wall()` and `on_ceiling()`, compiled and interpreted
             (conformance program `bodies`), checked by the 2D and 3D
             physics games played both ways.
-      - [ ] MV2. 2D scripts: `Platformer2D` (runs, jumps only from a
+      - [x] MV2. 2D scripts: `Platformer2D` (runs, jumps only from a
             floor, gravity) and `TopDown2D` (8 directions, no gravity,
             not faster diagonally); each makes its body in `start` if its
             node has none (a dynamic capsule that does not turn), with
             `export` fields for speed and jump. The editor's "Script from
             template" menu (as "Blueprint from template"), which adds the
             actions they read (`left`, `right`, `up`, `down`, `jump`:
-            Space, GamepadSouth) when the project lacks them.
+            Space, GamepadSouth) when the project lacks them. Both extend
+            `Node` (the image goes in a `Sprite` under them), with a
+            conformance program each (`script_platformer2d`,
+            `script_topdown2d`).
       - [ ] MV3. 3D script: `Character3D`, a dynamic capsule that does
             not tip over, walks on the ground relative to the game's
             `camera_3d` (its own turn without one), jumps from a floor and

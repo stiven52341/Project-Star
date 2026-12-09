@@ -12,6 +12,7 @@ mod mistakes;
 mod navigation;
 mod scope;
 mod suggestions;
+mod templates;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ pub(crate) use self::code_view::Edited;
 pub(crate) use self::completion::CandidateKind;
 use self::mistakes::Mistake;
 use self::scope::Known;
+pub(crate) use self::templates::ScriptTemplate;
 use crate::project::ASSETS_DIRECTORY;
 use crate::project_check::{Problem, ProgramOutline};
 use crate::style::ERROR_COLOR;

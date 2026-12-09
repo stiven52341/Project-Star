@@ -17,8 +17,10 @@ use crate::blueprint_editor::{BlueprintTemplate, new_blueprint_text, new_script_
 use crate::frames_editor::new_frames_text;
 use crate::project::{
     BLUEPRINT_EXTENSION, FRAMES_EXTENSION, KEYFRAMES_EXTENSION, MAX_NAME_LENGTH, ProjectDimension,
-    RUST_EXTENSION, SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, add_missing_actions,
+    RUST_EXTENSION, SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, TemplateAction,
+    add_missing_actions,
 };
+use crate::script_editor::ScriptTemplate;
 
 /// The scene new scenes start from: a root, placed in the project's space.
 const NEW_SCENE_2D: &str = "format = 1\n[[node]]\nname = \"Root\"\nposition = [0.0, 0.0]\n";
@@ -45,6 +47,8 @@ pub(crate) enum NewAsset {
     States,
     /// A copy of a ready-made blueprint.
     Template(BlueprintTemplate),
+    /// A copy of a ready-made StarScript script.
+    ScriptTemplate(ScriptTemplate),
 }
 
 impl NewAsset {
@@ -70,12 +74,16 @@ impl NewAsset {
             Self::Keyframes => "NewAnimations",
             Self::States => "NewStates",
             Self::Template(template) => template.name(),
+            Self::ScriptTemplate(template) => template.name(),
         }
     }
 
     /// Whether it declares a class named as its file.
     const fn declares_class(self) -> bool {
-        matches!(self, Self::Blueprint | Self::Script | Self::Template(_))
+        matches!(
+            self,
+            Self::Blueprint | Self::Script | Self::Template(_) | Self::ScriptTemplate(_)
+        )
     }
 
     const fn extension(self) -> &'static str {
@@ -83,7 +91,7 @@ impl NewAsset {
             Self::Folder => "",
             Self::Scene => SCENE_EXTENSION,
             Self::Blueprint | Self::Template(_) => BLUEPRINT_EXTENSION,
-            Self::Script => SCRIPT_EXTENSION,
+            Self::Script | Self::ScriptTemplate(_) => SCRIPT_EXTENSION,
             Self::Rust => RUST_EXTENSION,
             Self::Keyframes => KEYFRAMES_EXTENSION,
             Self::States => STATES_EXTENSION,
@@ -145,8 +153,14 @@ pub(super) fn create(
         return Ok(path);
     }
     write_new(&target, &contents(kind, stem, dimension)?)?;
-    if let NewAsset::Template(template) = kind {
-        add_template_actions(assets, template);
+    match kind {
+        NewAsset::Template(template) => {
+            add_template_actions(assets, template.name(), template.actions());
+        }
+        NewAsset::ScriptTemplate(template) => {
+            add_template_actions(assets, template.name(), template.actions());
+        }
+        _ => {}
     }
     Ok(path)
 }
@@ -234,14 +248,14 @@ fn write_new(target: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
     io::Write::write_all(&mut file, contents.as_ref())
 }
 
-/// Adds to the project the input actions `template` reads, if it lacks
-/// them. The blueprint is made either way, so a failure is only logged:
-/// “Compile” then names the actions missing.
-fn add_template_actions(assets: &Path, template: BlueprintTemplate) {
+/// Adds to the project the input `actions` that the template called
+/// `template` reads, if it lacks them. The copy is made either way, so a
+/// failure is only logged: “Compile” then names the actions missing.
+fn add_template_actions(assets: &Path, template: &str, actions: &[TemplateAction]) {
     let Some(project) = assets.parent() else {
         return;
     };
-    match add_missing_actions(project, template.actions()) {
+    match add_missing_actions(project, actions) {
         Ok(added) if !added.is_empty() => {
             log::info!(
                 "Added the input actions {} to project.toml",
@@ -249,10 +263,7 @@ fn add_template_actions(assets: &Path, template: BlueprintTemplate) {
             );
         }
         Ok(_) => {}
-        Err(error) => log::warn!(
-            "Cannot add the input actions of {}: {error}",
-            template.name()
-        ),
+        Err(error) => log::warn!("Cannot add the input actions of {template}: {error}"),
     }
 }
 
@@ -274,6 +285,12 @@ fn contents(
             template
                 .text(stem)
                 .ok_or_else(|| AssetFileError::Io(io::Error::other("unreadable template")))
+        }
+        NewAsset::ScriptTemplate(template) => {
+            if !is_code_name(stem) {
+                return Err(AssetFileError::InvalidCodeName);
+            }
+            Ok(template.text(stem))
         }
         NewAsset::Rust => {
             if !is_code_name(stem) {
@@ -566,6 +583,32 @@ mod tests {
         let manifest = fs::read_to_string(project.path().join("project.toml")).unwrap();
         assert!(
             manifest.contains("left = [\"A\", \"ArrowLeft\""),
+            "{manifest}"
+        );
+    }
+
+    #[test]
+    fn script_templates_are_copied_with_their_name_and_bring_their_actions() {
+        let project = TestDirectory::new("asset_files_script_template");
+        let assets = project.path().join("assets");
+        fs::create_dir_all(&assets).unwrap();
+        fs::write(
+            project.path().join("project.toml"),
+            "[project]\n\n[input.actions]\nleft = [\"J\"]\n",
+        )
+        .unwrap();
+
+        let template = NewAsset::ScriptTemplate(ScriptTemplate::Platformer2D);
+        let path = create(&assets, "", template, "Hero", ProjectDimension::TwoD).unwrap();
+
+        assert_eq!(path, "Hero.star");
+        let text = fs::read_to_string(assets.join(&path)).unwrap();
+        assert!(text.contains("class Hero extends Node"), "{text}");
+        let manifest = fs::read_to_string(project.path().join("project.toml")).unwrap();
+        assert!(manifest.contains("left = [\"J\"]"), "{manifest}");
+        assert!(!manifest.contains("\"ArrowLeft\""), "{manifest}");
+        assert!(
+            manifest.contains("jump = [\"Space\", \"GamepadSouth\"]"),
             "{manifest}"
         );
     }

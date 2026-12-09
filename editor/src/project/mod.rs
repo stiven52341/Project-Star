@@ -29,7 +29,9 @@ pub(crate) use creation::{
     project_directory,
 };
 pub(crate) use dimension::ProjectDimension;
-pub(crate) use input_actions::add_missing_actions;
+pub(crate) use input_actions::{
+    MOVEMENT_ACTIONS, PLATFORM_ACTIONS, TemplateAction, add_missing_actions,
+};
 pub(crate) use main_scene::{read_main_scene, set_main_scene};
 pub(crate) use manifest::MANIFEST_FILE_NAME;
 pub(crate) use name::{MAX_NAME_LENGTH, ProjectNameError};

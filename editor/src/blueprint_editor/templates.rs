@@ -6,16 +6,7 @@
 
 use star_blueprint::{Blueprint, Literal};
 
-use crate::project::ProjectDimension;
-
-/// The input actions the movement templates read, with the keys, arrows
-/// and stick directions they are bound to when the project has none.
-const MOVEMENT_ACTIONS: [(&str, &[&str]); 4] = [
-    ("left", &["A", "ArrowLeft", "GamepadLeftStickLeft"]),
-    ("right", &["D", "ArrowRight", "GamepadLeftStickRight"]),
-    ("up", &["W", "ArrowUp", "GamepadLeftStickUp"]),
-    ("down", &["S", "ArrowDown", "GamepadLeftStickDown"]),
-];
+use crate::project::{MOVEMENT_ACTIONS, ProjectDimension, TemplateAction};
 
 /// A ready-made blueprint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +63,7 @@ impl BlueprintTemplate {
 
     /// The input actions it reads, with the bindings they get if the
     /// project does not have them yet.
-    pub(crate) const fn actions(self) -> &'static [(&'static str, &'static [&'static str])] {
+    pub(crate) const fn actions(self) -> &'static [TemplateAction] {
         match self {
             Self::Movement2D | Self::Movement3D => &MOVEMENT_ACTIONS,
             Self::Spinner2D | Self::Spinner3D | Self::Mover2D | Self::Mover3D | Self::Lifetime => {

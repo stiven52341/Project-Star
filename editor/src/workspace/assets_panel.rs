@@ -23,6 +23,7 @@ use crate::project::{
     SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, read_main_scene, set_main_scene,
 };
 use crate::scene_editor::{AssetDrop, ClassDrop};
+use crate::script_editor::ScriptTemplate;
 use crate::style::ERROR_COLOR;
 use crate::texts;
 
@@ -731,7 +732,7 @@ fn show_in_file_explorer(path: PathBuf) {
 }
 
 /// “Create”, with a kind of file or folder to create in the folder shown,
-/// and the ready-made blueprints of a project of `dimension`.
+/// and the ready-made blueprints and scripts of a project of `dimension`.
 fn create_menu(ui: &mut egui::Ui, dimension: ProjectDimension, choice: &mut Option<MenuChoice>) {
     let texts = texts::current();
     ui.menu_button(texts.create, |ui| {
@@ -754,6 +755,20 @@ fn create_menu(ui: &mut egui::Ui, dimension: ProjectDimension, choice: &mut Opti
                 }
             }
         });
+        let mut scripts = ScriptTemplate::of(dimension).peekable();
+        if scripts.peek().is_some() {
+            ui.menu_button(texts.script_from_template, |ui| {
+                for template in scripts {
+                    let kind = NewAsset::ScriptTemplate(template);
+                    let button = ui
+                        .button(texts.new_asset_name(kind))
+                        .on_hover_text(texts.script_template_hint(template));
+                    if button.clicked() {
+                        *choice = Some(MenuChoice::Act(Choice::Create(kind)));
+                    }
+                }
+            });
+        }
     });
 }
 

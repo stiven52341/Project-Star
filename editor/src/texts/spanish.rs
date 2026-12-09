@@ -210,6 +210,7 @@ pub(super) static SPANISH: Texts = Texts {
     menu_call: "Llamar",
     menu_functions: "Funciones",
     blueprint_from_template: "Blueprint desde una plantilla",
+    script_from_template: "Script desde una plantilla",
     search_functions: "Buscar funciones…",
     no_function_matches: "Ninguna función coincide",
     transform: "Transform",

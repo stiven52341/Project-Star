@@ -1,5 +1,6 @@
 //! Adding input actions to `project.toml`, for what the editor adds that
-//! reads them (the movement blueprints).
+//! reads them (the movement blueprints and scripts), and the bindings those
+//! actions get.
 //!
 //! The file is the user's: its comments and order are kept, so the lines
 //! are written into its text rather than the whole file rewritten.
@@ -12,6 +13,27 @@ use super::MANIFEST_FILE_NAME;
 
 /// The header of the table of actions.
 const ACTIONS_HEADER: &str = "[input.actions]";
+
+/// An input action a template reads, with the bindings it gets when the
+/// project does not have it yet.
+pub(crate) type TemplateAction = (&'static str, &'static [&'static str]);
+
+/// `left`: A, the left arrow or the left stick.
+const LEFT: TemplateAction = ("left", &["A", "ArrowLeft", "GamepadLeftStickLeft"]);
+/// `right`: D, the right arrow or the left stick.
+const RIGHT: TemplateAction = ("right", &["D", "ArrowRight", "GamepadLeftStickRight"]);
+/// `up`: W, the up arrow or the left stick.
+const UP: TemplateAction = ("up", &["W", "ArrowUp", "GamepadLeftStickUp"]);
+/// `down`: S, the down arrow or the left stick.
+const DOWN: TemplateAction = ("down", &["S", "ArrowDown", "GamepadLeftStickDown"]);
+/// `jump`: the space bar or the gamepad's lower face button.
+const JUMP: TemplateAction = ("jump", &["Space", "GamepadSouth"]);
+
+/// The actions of moving in four directions.
+pub(crate) const MOVEMENT_ACTIONS: [TemplateAction; 4] = [LEFT, RIGHT, UP, DOWN];
+
+/// The actions of running sideways and jumping.
+pub(crate) const PLATFORM_ACTIONS: [TemplateAction; 3] = [LEFT, RIGHT, JUMP];
 
 /// Adds to the `project.toml` of the project in `directory` each of
 /// `actions` it does not have yet, with its bindings. Returns the names of
