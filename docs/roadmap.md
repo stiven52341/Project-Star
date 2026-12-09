@@ -1845,10 +1845,31 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [ ] PT2. Hybrid: traced soft shadows and reflections over the
             rasterized frame.
       - [ ] PT3. Full path tracing, accumulated and denoised.
-    - [ ] A ready-made 3D movement script with physics (part of 16b's
-          `Player3D`, together with 16a).
-    - [ ] A ready-made 2D movement script with physics (part of 16b's
-          `Player2D`, together with 16a).
+    - [ ] Ready-made 2D and 3D movement scripts with physics (part of
+          16b's `Player2D` and `Player3D`; planned 2026-12-08, waiting for
+          the owner's approval), in three parts:
+      - [ ] MV1. Floors, walls and ceilings: `star_physics` (2D and 3D)
+            keeps the direction of each contact, so a body knows whether
+            it stands on a floor (up to 45 degrees of slope), touches a
+            wall or a ceiling; StarScript's `Body.on_floor()`, `on_wall()`
+            and `on_ceiling()`, compiled and interpreted, tested with a
+            game played both ways.
+      - [ ] MV2. 2D scripts: `Platformer2D` (runs, jumps only from a
+            floor, gravity) and `TopDown2D` (8 directions, no gravity,
+            not faster diagonally); each makes its body in `start` if its
+            node has none (a dynamic capsule that does not turn), with
+            `export` fields for speed and jump. The editor's "Script from
+            template" menu (as "Blueprint from template"), which adds the
+            actions they read (`left`, `right`, `up`, `down`, `jump`:
+            Space, GamepadSouth) when the project lacks them.
+      - [ ] MV3. 3D script: `Character3D`, a dynamic capsule that does
+            not tip over, walks on the ground relative to the game's
+            `camera_3d` (its own turn without one), jumps from a floor and
+            faces where it walks.
+      - Left for Phase 16: the kinematic character controller of 16a
+        (sliding along walls, steps and slopes without bouncing), a
+        first-person mouse camera (needs mouse movement and a locked
+        cursor, 16b/16c), and blueprint versions of these scripts.
     - [x] Textures on 3D objects, chosen in the editor, with import
           options such as compression (study how Unity's texture import
           settings work first; overlaps 17f). Materials already read a
