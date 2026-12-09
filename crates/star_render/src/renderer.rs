@@ -76,7 +76,7 @@ impl Renderer {
             surface_config.height,
         );
         scene.limit_shadows(config.max_shadow_resolution);
-        scene.fit_screen(config.screen_fit);
+        scene.fit_screen(config.screen_fit)?;
 
         let renderer = Self {
             window: window.clone(),
@@ -260,16 +260,17 @@ impl Renderer {
     /// orientation, a mesh is unknown or the GPU reports an unrecoverable
     /// error, and [`EngineError::CapacityExceeded`] if the frame has too many draws.
     pub fn render(&mut self, frame: &Frame) -> EngineResult<()> {
-        let Some(aspect_ratio) = self.window.size().aspect_ratio() else {
+        let size = self.window.size();
+        if size.is_empty() {
             return Ok(());
-        };
+        }
         let Some(surface_texture) = self.acquire_frame()? else {
             return Ok(());
         };
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        self.scene.render(&view, aspect_ratio, frame)?;
+        self.scene.render(&view, (size.width, size.height), frame)?;
         self.scene.queue().present(surface_texture);
         Ok(())
     }

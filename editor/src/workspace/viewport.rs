@@ -202,7 +202,7 @@ impl SceneViewport {
             );
         }
         self.paint_overlay(ui, &painter, rect);
-        self.preview.paint(ui, &painter, rect, screen.aspect);
+        self.preview.paint(ui, &painter, rect, screen);
         self.preview.show_aspect_choice(ui, rect, self.game_aspect);
         show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool, &mut self.space);
     }

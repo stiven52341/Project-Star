@@ -152,6 +152,7 @@ impl Texts {
             ScreenAdapt::KeepHeight => self.pick("Keep the height", "Mantener el alto"),
             ScreenAdapt::KeepWidth => self.pick("Keep the width", "Mantener el ancho"),
             ScreenAdapt::Expand => self.pick("Expand", "Expandir"),
+            ScreenAdapt::Bars => self.pick("Black bars", "Barras negras"),
         }
     }
 
@@ -168,6 +169,10 @@ impl Texts {
             ScreenAdapt::Expand => self.pick(
                 "Every screen shows the whole of the game's view, and more around it where it has room",
                 "Todas las pantallas muestran la vista entera del juego, y más alrededor donde sobra sitio",
+            ),
+            ScreenAdapt::Bars => self.pick(
+                "Every screen shows exactly the game's view, in the largest part of its shape; black bars fill the rest",
+                "Todas las pantallas muestran exactamente la vista del juego, en la parte más grande con su forma; barras negras llenan el resto",
             ),
         }
     }

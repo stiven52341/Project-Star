@@ -14,6 +14,42 @@ pub enum FitMode {
     /// The whole view the game was made for, always: any screen shows
     /// more around it, at the sides or above and below.
     Expand,
+    /// Exactly the view the game was made for, in the largest part of the
+    /// screen of its shape: the rest, at the sides or above and below, is
+    /// black.
+    Bars,
+}
+
+/// A part of a screen, in pixels (or points) from its top-left corner.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScreenArea {
+    /// From the screen's left side to the part's.
+    pub x: f32,
+    /// From the screen's top side to the part's.
+    pub y: f32,
+    /// How wide the part is.
+    pub width: f32,
+    /// How tall the part is.
+    pub height: f32,
+}
+
+impl ScreenArea {
+    /// The whole of a screen `width` by `height`.
+    #[must_use]
+    pub const fn whole(width: f32, height: f32) -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        }
+    }
+
+    /// Its width over its height, or `None` if it is empty.
+    #[must_use]
+    pub fn aspect_ratio(self) -> Option<f32> {
+        (self.width > 0.0 && self.height > 0.0).then(|| self.width / self.height)
+    }
 }
 
 /// How a game made for screens of one shape shows on any screen.
@@ -34,20 +70,53 @@ impl ScreenFit {
         Self { mode, designed }
     }
 
-    /// How many times the height of the view the game was made for is
-    /// shown on a screen `aspect` wide for its height: 1 if it keeps it,
-    /// more where the screen is taller than the game's.
-    #[must_use]
+    /// The width over the height of the game's shape, if it has one.
     // The parts of a shape are small, so converting them to `f32` is exact.
     #[allow(clippy::cast_precision_loss)]
-    pub fn view_scale(self, aspect: f32) -> f32 {
+    fn designed_aspect(self) -> Option<f32> {
         let (width, height) = self.designed;
-        if width == 0 || height == 0 || !(aspect.is_finite() && aspect > 0.0) {
+        (width > 0 && height > 0).then(|| width as f32 / height as f32)
+    }
+
+    /// The part of a screen `width` by `height` the game is shown in: the
+    /// whole screen, or with bars the largest part of the game's shape in
+    /// its middle.
+    #[must_use]
+    pub fn shown_area(self, width: f32, height: f32) -> ScreenArea {
+        let whole = ScreenArea::whole(width, height);
+        let (FitMode::Bars, Some(designed), Some(aspect)) =
+            (self.mode, self.designed_aspect(), whole.aspect_ratio())
+        else {
+            return whole;
+        };
+        let (shown_width, shown_height) = if aspect > designed {
+            (height * designed, height)
+        } else {
+            (width, width / designed)
+        };
+        ScreenArea {
+            x: (width - shown_width) / 2.0,
+            y: (height - shown_height) / 2.0,
+            width: shown_width,
+            height: shown_height,
+        }
+    }
+
+    /// How many times the height of the view the game was made for is
+    /// shown on a screen `aspect` wide for its height (in the part of it
+    /// the game is shown in, with bars): 1 if it keeps it, more where the
+    /// screen is taller than the game's.
+    #[must_use]
+    pub fn view_scale(self, aspect: f32) -> f32 {
+        let Some(designed) = self.designed_aspect() else {
+            return 1.0;
+        };
+        if !(aspect.is_finite() && aspect > 0.0) {
             return 1.0;
         }
-        let taller = (width as f32 / height as f32) / aspect;
+        let taller = designed / aspect;
         match self.mode {
-            FitMode::KeepHeight => 1.0,
+            FitMode::KeepHeight | FitMode::Bars => 1.0,
             FitMode::KeepWidth => taller,
             FitMode::Expand => taller.max(1.0),
         }
@@ -67,7 +136,12 @@ mod tests {
 
     #[test]
     fn screens_of_the_game_s_shape_show_its_view() {
-        for mode in [FitMode::KeepHeight, FitMode::KeepWidth, FitMode::Expand] {
+        for mode in [
+            FitMode::KeepHeight,
+            FitMode::KeepWidth,
+            FitMode::Expand,
+            FitMode::Bars,
+        ] {
             assert!((scale(mode, 16.0, 9.0) - 1.0).abs() < EPSILON);
         }
     }
@@ -88,6 +162,49 @@ mod tests {
     fn expanding_never_shows_less_than_the_game_s_view() {
         assert!((scale(FitMode::Expand, 4.0, 3.0) - 4.0 / 3.0).abs() < EPSILON);
         assert!((scale(FitMode::Expand, 32.0, 9.0) - 1.0).abs() < EPSILON);
+    }
+
+    #[test]
+    fn bars_show_the_game_s_shape_in_the_middle_of_the_screen() {
+        let bars = ScreenFit::new(FitMode::Bars, WIDE);
+
+        let pillars = bars.shown_area(1000.0, 360.0);
+        let letters = bars.shown_area(640.0, 480.0);
+
+        assert_eq!(
+            pillars,
+            ScreenArea {
+                x: 180.0,
+                y: 0.0,
+                width: 640.0,
+                height: 360.0
+            }
+        );
+        assert_eq!(
+            letters,
+            ScreenArea {
+                x: 0.0,
+                y: 60.0,
+                width: 640.0,
+                height: 360.0
+            }
+        );
+        assert!((scale(FitMode::Bars, 4.0, 3.0) - 1.0).abs() < EPSILON);
+    }
+
+    #[test]
+    fn other_modes_and_shapeless_games_show_the_whole_screen() {
+        let whole = ScreenArea::whole(640.0, 480.0);
+
+        assert_eq!(
+            ScreenFit::new(FitMode::Expand, WIDE).shown_area(640.0, 480.0),
+            whole
+        );
+        assert_eq!(
+            ScreenFit::new(FitMode::Bars, (0, 9)).shown_area(640.0, 480.0),
+            whole
+        );
+        assert_eq!(ScreenArea::whole(0.0, 480.0).aspect_ratio(), None);
     }
 
     #[test]

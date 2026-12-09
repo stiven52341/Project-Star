@@ -49,7 +49,7 @@ struct ProjectSection {
     #[serde(default)]
     aspect: Option<String>,
     /// What windows of other shapes keep of the view: `"keep_height"`,
-    /// `"keep_width"` or `"expand"`.
+    /// `"keep_width"`, `"expand"` or `"bars"`.
     #[serde(default)]
     adapt: Option<String>,
 }
@@ -70,6 +70,7 @@ pub const fn fit_mode(adapt: ScreenAdapt) -> FitMode {
         ScreenAdapt::KeepHeight => FitMode::KeepHeight,
         ScreenAdapt::KeepWidth => FitMode::KeepWidth,
         ScreenAdapt::Expand => FitMode::Expand,
+        ScreenAdapt::Bars => FitMode::Bars,
     }
 }
 

@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_3;
 use star_math::{Mat4, Vec2, Vec3};
 use star_platform::WindowSize;
 
-use crate::screen_fit::ScreenFit;
+use crate::screen_fit::{ScreenArea, ScreenFit};
 
 /// Closest distance to the camera that is still drawn.
 const NEAR_PLANE: f32 = 0.1;
@@ -140,18 +140,41 @@ impl Camera {
     // Pixel dimensions are far below 2^24, so converting them to `f32` is exact.
     #[allow(clippy::cast_precision_loss)]
     pub fn screen_to_world_2d(&self, pixel: Vec2, window: WindowSize) -> Option<Vec2> {
+        self.area_to_world_2d(
+            pixel,
+            ScreenArea::whole(window.width as f32, window.height as f32),
+        )
+    }
+
+    /// As [`Camera::screen_to_world_2d`], for a game adapted to `window`
+    /// as `fit` says: the camera [`fitted`](Self::fitted) to it, seen in
+    /// the part of it the game is shown in.
+    #[must_use]
+    // Pixel dimensions are far below 2^24, so converting them to `f32` is exact.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn fitted_screen_to_world_2d(
+        &self,
+        pixel: Vec2,
+        window: WindowSize,
+        fit: ScreenFit,
+    ) -> Option<Vec2> {
+        let area = fit.shown_area(window.width as f32, window.height as f32);
+        let seen = self.fitted(fit, area.aspect_ratio()?);
+        seen.area_to_world_2d(pixel, area)
+    }
+
+    /// The point of the `z = 0` plane seen at `pixel` of a screen whose
+    /// part `area` shows this camera's view.
+    fn area_to_world_2d(&self, pixel: Vec2, area: ScreenArea) -> Option<Vec2> {
         let Projection::Orthographic { view_height } = self.projection else {
             return None;
         };
-        if window.is_empty() {
-            return None;
-        }
-        let width = window.width as f32;
-        let height = window.height as f32;
-        let units_per_pixel = view_height / height;
+        area.aspect_ratio()?;
+        let units_per_pixel = view_height / area.height;
+        let center = Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0);
         Some(Vec2::new(
-            self.position.x + (pixel.x - width / 2.0) * units_per_pixel,
-            self.position.y - (pixel.y - height / 2.0) * units_per_pixel,
+            self.position.x + (pixel.x - center.x) * units_per_pixel,
+            self.position.y - (pixel.y - center.y) * units_per_pixel,
         ))
     }
 
@@ -238,6 +261,23 @@ mod tests {
         assert_eq!(
             Camera::new_2d(9.0).fitted(ScreenFit::default(), 4.0 / 3.0),
             Camera::new_2d(9.0)
+        );
+    }
+
+    #[test]
+    fn points_in_a_game_with_bars_are_found_in_the_part_it_is_shown_in() {
+        let camera = Camera::new_2d(2.0);
+        let window = WindowSize::new(400, 100);
+        let bars = ScreenFit::new(FitMode::Bars, (1, 1));
+
+        let corner = camera.fitted_screen_to_world_2d(Vec2::new(150.0, 0.0), window, bars);
+        let center = camera.fitted_screen_to_world_2d(Vec2::new(200.0, 50.0), window, bars);
+
+        assert_eq!(corner, Some(Vec2::new(-1.0, 1.0)));
+        assert_eq!(center, Some(Vec2::ZERO));
+        assert_eq!(
+            camera.fitted_screen_to_world_2d(Vec2::ZERO, WindowSize::new(0, 10), bars),
+            None
         );
     }
 

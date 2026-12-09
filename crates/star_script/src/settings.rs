@@ -144,11 +144,14 @@ pub enum ScreenAdapt {
     KeepWidth,
     /// All of it: any screen shows more around it.
     Expand,
+    /// Exactly it, in the largest part of the screen of the game's shape:
+    /// black bars fill the rest.
+    Bars,
 }
 
 impl ScreenAdapt {
     /// Every choice, in the order they are offered.
-    pub const ALL: [Self; 3] = [Self::KeepHeight, Self::KeepWidth, Self::Expand];
+    pub const ALL: [Self; 4] = [Self::KeepHeight, Self::KeepWidth, Self::Expand, Self::Bars];
 
     /// The word `project.toml` writes it with.
     #[must_use]
@@ -157,6 +160,7 @@ impl ScreenAdapt {
             Self::KeepHeight => "keep_height",
             Self::KeepWidth => "keep_width",
             Self::Expand => "expand",
+            Self::Bars => "bars",
         }
     }
 

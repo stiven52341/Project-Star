@@ -1421,6 +1421,7 @@ pub(super) fn game_entry_point(
             "\n        .with_fit_mode(::star_engine::prelude::FitMode::KeepWidth)"
         }
         ScreenAdapt::Expand => "\n        .with_fit_mode(::star_engine::prelude::FitMode::Expand)",
+        ScreenAdapt::Bars => "\n        .with_fit_mode(::star_engine::prelude::FitMode::Bars)",
     };
     let main = format!(
         "

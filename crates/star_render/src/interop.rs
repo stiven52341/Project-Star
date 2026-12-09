@@ -255,11 +255,10 @@ fn render_into(
     target: &OffscreenTarget,
     frame: &Frame,
 ) -> EngineResult<()> {
-    let aspect_ratio = aspect_ratio(target.width, target.height);
     scene.render_with_depth(
         &target.color_view,
         Some(target.depth.view()),
-        aspect_ratio,
+        (target.width, target.height),
         frame,
     )
 }
@@ -281,10 +280,4 @@ fn create_color_target(device: &wgpu::Device, width: u32, height: u32) -> wgpu::
             view_formats: &[],
         })
         .create_view(&wgpu::TextureViewDescriptor::default())
-}
-
-// Texture dimensions are far below 2^24, so converting them to `f32` is exact.
-#[allow(clippy::cast_precision_loss)]
-fn aspect_ratio(width: u32, height: u32) -> f32 {
-    width as f32 / height as f32
 }

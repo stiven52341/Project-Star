@@ -59,7 +59,7 @@ pub use mesh_data::{
 };
 pub use model_mesh::{ModelMeshPart, upload_model};
 pub use renderer::{Renderer, RendererConfig};
-pub use screen_fit::{FitMode, ScreenFit};
+pub use screen_fit::{FitMode, ScreenArea, ScreenFit};
 pub use shadow::{MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, SUN_SHADOW_DISTANCE, ShadowResolution};
 pub use skinning::MAX_JOINTS;
 pub use sprite::{PixelRegion, Sprite, SpriteSheet, TextureRegion};

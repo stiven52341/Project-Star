@@ -1978,7 +1978,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 exported assets (`../cache/textures`, where games look);
                 packaged Android assets need the games to read them from
                 the package too.
-    - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
+    - [x] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
           other screens. Plan agreed with the owner on 2026-12-08
           (decision 97):
@@ -1993,7 +1993,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             (“Project's: 16:9” or a profile to try), which the cameras'
             views in the scene follow too; it is kept only while the
             editor is open.
-      - [ ] AS3. How the game adapts to screens of other shapes:
+      - [x] AS3. How the game adapts to screens of other shapes:
             `adapt` in `project.toml`, keeping the height (as now, the
             default), keeping the width, expanding (the whole designed
             view always shows, with more around it) or bars (exactly the
@@ -2009,9 +2009,14 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               is found on that view (`EngineWorld::screen_fit`). Chosen in
               Project > “Other screens”; the editor's cameras' views and
               the camera preview, with a shape tried, show it.
-        - [ ] AS3b. Bars: the renderer draws the game's view only in a
-              part of the window of its shape, the rest black, and the
-              pointer is found in that part.
+        - [x] AS3b. Bars (`adapt = "bars"`, `FitMode::Bars`): the
+              renderer draws the game's view only in the largest part of
+              the window of its shape (`ScreenFit::shown_area`, a viewport
+              of the main pass) and covers the rest with black overlays
+              under every other one; the pointer is found in that part
+              (`Camera::fitted_screen_to_world_2d`). The editor's cameras'
+              views keep the game's shape, and the camera preview, with a
+              shape tried, paints the bars.
     - [x] Moving objects in local space in the editor's scene view (the
           move/rotate handles along the node's own axes), as in Unity: a
           Global/Local button at the end of the view's tool bar, or `X`,

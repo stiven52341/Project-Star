@@ -136,7 +136,8 @@ impl CameraPreview {
             self.shown = None;
             return;
         };
-        let size = preview_rect(view, screen.aspect).size() * pixels_per_point;
+        let part = shown_part(preview_rect(view, screen.aspect), screen);
+        let size = part.size() * pixels_per_point;
         if self
             .target
             .resize(renderer, to_pixels(size.x), to_pixels(size.y))
@@ -154,7 +155,7 @@ impl CameraPreview {
             renderer,
             assets,
             scene,
-            camera.fitted(screen.fit, screen.aspect),
+            camera.fitted(screen.fit, part.aspect_ratio()),
         );
         self.shown = Some(
             drawn
@@ -176,23 +177,30 @@ impl CameraPreview {
         renderer.render_into(&self.target, &self.frame)
     }
 
-    /// Paints the picture last drawn in a corner of `view`, `aspect` wide
-    /// for its height, with the camera's name above it.
+    /// Paints the picture last drawn in a corner of `view`, as `screen`
+    /// shows it (black bars around it if the game has them), with the
+    /// camera's name above it.
     pub(crate) fn paint(
         &self,
         ui: &egui::Ui,
         painter: &egui::Painter,
         view: egui::Rect,
-        aspect: f32,
+        screen: GameScreen,
     ) {
         let Some(shown) = &self.shown else {
             return;
         };
-        let rect = preview_rect(view, aspect);
+        let rect = preview_rect(view, screen.aspect);
         let visuals = ui.visuals();
         let name = match shown {
             Ok(name) => {
-                painter.image(self.texture_id, rect, FULL_TEXTURE, egui::Color32::WHITE);
+                painter.rect_filled(rect, 0.0, egui::Color32::BLACK);
+                painter.image(
+                    self.texture_id,
+                    shown_part(rect, screen),
+                    FULL_TEXTURE,
+                    egui::Color32::WHITE,
+                );
                 name.clone()
             }
             Err(error) => {
@@ -237,6 +245,16 @@ fn preview_rect(view: egui::Rect, aspect: f32) -> egui::Rect {
     egui::Rect::from_min_size(bottom_right - size, size)
 }
 
+/// The part of `picture` the game's view is shown in on `screen`: all of
+/// it, or with bars the largest part of the game's shape in its middle.
+fn shown_part(picture: egui::Rect, screen: GameScreen) -> egui::Rect {
+    let area = screen.fit.shown_area(picture.width(), picture.height());
+    egui::Rect::from_min_size(
+        picture.min + egui::vec2(area.x, area.y),
+        egui::vec2(area.width, area.height),
+    )
+}
+
 /// Where the choice of the shape of screen goes: a strip `height` tall
 /// just above `picture`, as wide as it, beside the camera's name.
 fn choice_strip(picture: egui::Rect, height: f32) -> egui::Rect {
@@ -248,9 +266,32 @@ fn choice_strip(picture: egui::Rect, height: f32) -> egui::Rect {
 
 #[cfg(test)]
 mod tests {
+    use star_engine::prelude::{FitMode, ScreenFit};
+
     use super::*;
 
     const WIDE: f32 = 16.0 / 9.0;
+
+    #[test]
+    fn pictures_of_games_with_bars_show_the_game_s_shape_in_the_middle() {
+        let picture = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(160.0, 120.0));
+        let bars = GameScreen {
+            aspect: 4.0 / 3.0,
+            fit: ScreenFit::new(FitMode::Bars, (16, 9)),
+        };
+        let kept = GameScreen {
+            fit: ScreenFit::new(FitMode::Expand, (16, 9)),
+            ..bars
+        };
+
+        let part = shown_part(picture, bars);
+
+        assert_eq!(
+            part,
+            egui::Rect::from_min_size(egui::pos2(100.0, 65.0), egui::vec2(160.0, 90.0))
+        );
+        assert_eq!(shown_part(picture, kept), picture);
+    }
 
     #[test]
     fn the_choice_of_shape_sits_just_above_the_picture() {

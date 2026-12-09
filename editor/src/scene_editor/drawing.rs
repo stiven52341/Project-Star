@@ -45,10 +45,19 @@ pub(crate) struct GameScreen {
 }
 
 impl GameScreen {
+    /// The width over the height of the part of it the game is shown
+    /// in: all of it, or with bars the game's shape.
+    pub(crate) fn shown_aspect(self) -> f32 {
+        self.fit
+            .shown_area(self.aspect, 1.0)
+            .aspect_ratio()
+            .unwrap_or(self.aspect)
+    }
+
     /// How many times the height of a camera's view it shows: more than
     /// once if it is taller than the game's and the game keeps its width.
     fn view_scale(self) -> f32 {
-        self.fit.view_scale(self.aspect)
+        self.fit.view_scale(self.shown_aspect())
     }
 }
 
@@ -375,7 +384,7 @@ fn draw_camera_2d(
 /// The width and height of the world a 2D camera shows on `screen`.
 fn view_size_2d(camera: Camera2dNode, screen: GameScreen) -> Vec2 {
     let height = camera.view_height * screen.view_scale();
-    Vec2::new(height * screen.aspect, height)
+    Vec2::new(height * screen.shown_aspect(), height)
 }
 
 /// The pyramid a 3D camera placed at `global` sees on `screen`, a little
@@ -389,7 +398,7 @@ fn draw_camera_3d(
 ) {
     let half_height = (camera.fov / 2.0).tan() * CAMERA_PYRAMID_DEPTH * screen.view_scale();
     let size = Vec3::new(
-        half_height * screen.aspect,
+        half_height * screen.shown_aspect(),
         half_height,
         CAMERA_PYRAMID_DEPTH,
     );
@@ -1080,6 +1089,23 @@ mod tests {
 
         assert!((size.x - 16.0).abs() < 1e-4);
         assert!((size.y - 12.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn cameras_2d_of_games_with_bars_show_the_game_s_view_on_any_screen() {
+        let camera = Camera2dNode {
+            view_height: 9.0,
+            ..Camera2dNode::default()
+        };
+        let screen = GameScreen {
+            aspect: 4.0 / 3.0,
+            fit: ScreenFit::new(FitMode::Bars, (16, 9)),
+        };
+
+        let size = view_size_2d(camera, screen);
+
+        assert!((size.x - 16.0).abs() < 1e-4);
+        assert!((size.y - 9.0).abs() < 1e-4);
     }
 
     #[test]

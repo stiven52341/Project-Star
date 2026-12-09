@@ -7,7 +7,7 @@ use crate::compressed_texture::{readable_formats, reads};
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
-use crate::screen_fit::ScreenFit;
+use crate::screen_fit::{FitMode, ScreenArea, ScreenFit};
 use crate::shadow::{CUBE_FACES, FrameShadows, ShadowResolution};
 use crate::shadow_map::begin_shadow_pass;
 use crate::shadow_pipeline::{SUN_VIEW, point_view, spot_view};
@@ -19,8 +19,8 @@ use crate::vertex::encode_vertices;
 use star_math::{Mat4, Vec2};
 
 use crate::{
-    AmbientLight, Color, Frame, Image, Mesh3dId, MeshData, MeshId, Sprite, TextureId,
-    TextureOptions, Vertex,
+    AmbientLight, Color, Frame, Image, Mesh3dId, MeshData, MeshId, Sprite, TextureFilter,
+    TextureId, TextureOptions, Vertex,
 };
 
 /// GPU resources shared by every render target: device, pipelines, meshes
@@ -51,6 +51,9 @@ pub(crate) struct SceneRenderer {
     /// How frames' cameras adapt to targets of another shape than the
     /// game's.
     screen_fit: ScreenFit,
+    /// A white pixel, tinted black for the bars around the game's view;
+    /// made once the fit needs bars.
+    bar_texture: Option<TextureId>,
 }
 
 impl SceneRenderer {
@@ -87,6 +90,7 @@ impl SceneRenderer {
             textures: Store::default(),
             max_shadow_texels: device.limits().max_texture_dimension_2d,
             screen_fit: ScreenFit::default(),
+            bar_texture: None,
             device,
             queue,
             target_format,
@@ -112,8 +116,17 @@ impl SceneRenderer {
     }
 
     /// Adapts frames' cameras to targets of another shape as `fit` says.
-    pub(crate) const fn fit_screen(&mut self, fit: ScreenFit) {
+    ///
+    /// # Errors
+    ///
+    /// Returns the error making the texture of the bars, if `fit` has them.
+    pub(crate) fn fit_screen(&mut self, fit: ScreenFit) -> EngineResult<()> {
         self.screen_fit = fit;
+        if fit.mode == FitMode::Bars && self.bar_texture.is_none() {
+            let white = Image::from_rgba8(1, 1, vec![u8::MAX; 4])?;
+            self.bar_texture = Some(self.create_texture(&white, TextureFilter::Pixelated)?);
+        }
+        Ok(())
     }
 
     /// How many texels wide shadow maps are at most.
@@ -227,15 +240,15 @@ impl SceneRenderer {
         Ok(())
     }
 
-    /// Draws `frame` into `target`, whose width divided by height is `aspect_ratio`,
-    /// and submits the work to the GPU.
+    /// Draws `frame` into `target`, `size` pixels wide and tall, and
+    /// submits the work to the GPU.
     pub(crate) fn render(
         &mut self,
         target: &wgpu::TextureView,
-        aspect_ratio: f32,
+        size: (u32, u32),
         frame: &Frame,
     ) -> EngineResult<()> {
-        self.render_with_depth(target, None, aspect_ratio, frame)
+        self.render_with_depth(target, None, size, frame)
     }
 
     /// As [`SceneRenderer::render`], with `depth` (of `target`'s size and
@@ -246,9 +259,12 @@ impl SceneRenderer {
         &mut self,
         target: &wgpu::TextureView,
         depth: Option<&wgpu::TextureView>,
-        aspect_ratio: f32,
+        size: (u32, u32),
         frame: &Frame,
     ) -> EngineResult<()> {
+        let (width, height) = pixels(size);
+        let area = self.screen_fit.shown_area(width, height);
+        let aspect_ratio = area.aspect_ratio().unwrap_or(1.0);
         let camera = frame.camera().fitted(self.screen_fit, aspect_ratio);
         let view_projection = camera.view_projection(aspect_ratio).ok_or_else(|| {
             EngineError::Rendering(
@@ -312,31 +328,36 @@ impl SceneRenderer {
             },
             |color| color.in_target_space(target_format),
         )?;
-        self.prepare_overlays(frame, target_format)?;
+        self.prepare_overlays(frame, target_format, (width, height), area)?;
         let depth = depth.unwrap_or(self.depth_buffer.view());
-        let commands = self.encode(target, depth, frame, &shadows)?;
+        let commands = self.encode(target, depth, frame, &shadows, area)?;
         self.queue.submit([commands]);
         Ok(())
     }
 
-    /// Copies the overlays of `frame` to the GPU, seen by a camera of the
-    /// target's pixels, Y up from its top-left corner: their Y, downwards,
-    /// is turned around.
+    /// Copies the overlays of `frame` to the GPU, under them the bars
+    /// around `area` (the part of the target the game is shown in) if the
+    /// fit has them, seen by a camera of the target's pixels (`size`), Y
+    /// up from its top-left corner: their Y, downwards, is turned around.
     fn prepare_overlays(
         &mut self,
         frame: &Frame,
         target_format: wgpu::TextureFormat,
+        (width, height): (f32, f32),
+        area: ScreenArea,
     ) -> EngineResult<()> {
         self.overlay_staging.clear();
+        if let Some(texture) = self.bar_texture
+            && self.screen_fit.mode == FitMode::Bars
+        {
+            self.overlay_staging
+                .extend(bars_around(area, (width, height), texture));
+        }
         self.overlay_staging
             .extend(frame.overlays().iter().map(|sprite| Sprite {
                 position: Vec2::new(sprite.position.x, -sprite.position.y),
                 ..*sprite
             }));
-        let (width, height) = self.size;
-        // Window sizes are far below where `f32` skips whole pixels.
-        #[allow(clippy::cast_precision_loss)]
-        let (width, height) = (width as f32, height as f32);
         let pixels = Mat4::orthographic(0.0, width, -height, 0.0, OVERLAY_NEAR, OVERLAY_FAR);
         self.overlay_pipeline.prepare(
             &self.device,
@@ -362,6 +383,7 @@ impl SceneRenderer {
         depth: &wgpu::TextureView,
         frame: &Frame,
         shadows: &FrameShadows,
+        area: ScreenArea,
     ) -> EngineResult<wgpu::CommandBuffer> {
         let mut encoder = self
             .device
@@ -371,6 +393,7 @@ impl SceneRenderer {
         self.encode_shadows(&mut encoder, frame, shadows)?;
         {
             let mut pass = self.begin_main_pass(&mut encoder, target, depth, frame.clear_color());
+            pass.set_viewport(area.x, area.y, area.width, area.height, 0.0, 1.0);
             let mut skinned = 0;
             for (slot, draw) in (0..).zip(frame.surfaces()) {
                 let mesh = self.mesh_3d(draw.mesh)?;
@@ -399,7 +422,7 @@ impl SceneRenderer {
                 self.texture(id).map(|texture| &texture.bind_group)
             })?;
         }
-        if !frame.overlays().is_empty() {
+        if !self.overlay_staging.is_empty() {
             let mut pass = begin_overlay_pass(&mut encoder, target, depth);
             self.overlay_pipeline.draw(&mut pass, |id| {
                 self.texture(id).map(|texture| &texture.bind_group)
@@ -508,6 +531,45 @@ impl SceneRenderer {
 }
 
 /// The depth overlays are seen between: they lie at depth 0.
+/// The layer of the bars around the game's view: under every overlay.
+const BAR_LAYER: i32 = i32::MIN;
+
+/// A target's size in pixels, as the GPU's coordinates take it.
+// Target sizes are far below where `f32` skips whole pixels.
+#[allow(clippy::cast_precision_loss)]
+const fn pixels((width, height): (u32, u32)) -> (f32, f32) {
+    (width as f32, height as f32)
+}
+
+/// The black rectangles of a target `width` by `height` around `area`, as
+/// overlays of the white pixel `texture` (Y up, from the top-left corner):
+/// at the sides, or above and below. None where `area` reaches the edge.
+fn bars_around(
+    area: ScreenArea,
+    (width, height): (f32, f32),
+    texture: TextureId,
+) -> impl Iterator<Item = Sprite> {
+    let right = area.x + area.width;
+    let bottom = area.y + area.height;
+    [
+        (0.0, 0.0, area.x, height),
+        (right, 0.0, width - right, height),
+        (0.0, 0.0, width, area.y),
+        (0.0, bottom, width, height - bottom),
+    ]
+    .into_iter()
+    .filter(|&(_, _, bar_width, bar_height)| bar_width > 0.0 && bar_height > 0.0)
+    .map(move |(x, y, bar_width, bar_height)| Sprite {
+        anchor: TOP_LEFT,
+        color: Color::BLACK,
+        layer: BAR_LAYER,
+        ..Sprite::new(texture, Vec2::new(x, -y), Vec2::new(bar_width, bar_height))
+    })
+}
+
+/// An overlay's top-left corner, where bars are placed from.
+const TOP_LEFT: Vec2 = Vec2::new(0.0, 1.0);
+
 const OVERLAY_NEAR: f32 = -1.0;
 const OVERLAY_FAR: f32 = 1.0;
 

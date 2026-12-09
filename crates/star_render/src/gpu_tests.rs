@@ -11,8 +11,9 @@ use star_math::{Mat4, Vec2, Vec3};
 use crate::compressed_texture::compression_features;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
-    AmbientLight, BlockFormat, Camera, Color, DirectionalLight, Frame, Image, Material, MeshData,
-    PointLight, ShadowResolution, Sprite, TextureFilter, TextureId, TextureOptions,
+    AmbientLight, BlockFormat, Camera, Color, DirectionalLight, FitMode, Frame, Image, Material,
+    MeshData, PointLight, ScreenFit, ShadowResolution, Sprite, TextureFilter, TextureId,
+    TextureOptions,
 };
 
 /// Width and height of the target, in pixels.
@@ -87,7 +88,7 @@ impl Gpu {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
-        self.scene.render(&view, 1.0, frame).unwrap();
+        self.scene.render(&view, (SIZE, SIZE), frame).unwrap();
         self.read_target()
     }
 
@@ -157,6 +158,35 @@ fn textures_know_their_size_in_pixels() {
 
 #[test]
 #[ignore = "needs a GPU"]
+fn games_with_bars_are_drawn_in_their_shape_with_black_around() {
+    let mut gpu = Gpu::new();
+    gpu.scene
+        .fit_screen(ScreenFit::new(FitMode::Bars, (2, 1)))
+        .unwrap();
+    let white = gpu.texture(1, 1, &[[255; 4]]);
+
+    // The view is twice as wide as tall: the sprite covers all of it.
+    let whole_view = Sprite::new(white, Vec2::ZERO, Vec2::new(2.0 * VIEW_HEIGHT, VIEW_HEIGHT));
+
+    let pixels = gpu.draw(&[whole_view.with_color(Color::rgb(1.0, 0.0, 0.0))]);
+
+    let rows: Vec<&[[u8; 4]]> = pixels.chunks(SIZE as usize).collect();
+    let quarter = SIZE as usize / 4;
+    for (index, row) in rows.iter().enumerate() {
+        let expected = if (quarter..SIZE as usize - quarter).contains(&index) {
+            RED
+        } else {
+            BLACK
+        };
+        assert!(
+            row.iter().all(|&pixel| pixel == expected),
+            "row {index}: {row:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn sprites_are_tinted_by_their_color() {
     let mut gpu = Gpu::new();
     let white = gpu.texture(1, 1, &[[255; 4]]);
@@ -195,7 +225,7 @@ fn targets_of_other_sizes_are_drawn_with_their_own_depth() {
     frame.draw_sprite(full_screen(white).with_color(Color::rgb(0.0, 0.0, 1.0)));
 
     gpu.scene
-        .render_with_depth(&other, Some(depth.view()), 1.0, &frame)
+        .render_with_depth(&other, Some(depth.view()), (bigger, bigger), &frame)
         .unwrap();
     let pixels = gpu.draw(&[full_screen(white).with_color(Color::rgb(1.0, 0.0, 0.0))]);
 
@@ -367,7 +397,7 @@ fn unknown_textures_are_an_error() {
         .target
         .create_view(&wgpu::TextureViewDescriptor::default());
 
-    assert!(gpu.scene.render(&view, 1.0, &frame).is_err());
+    assert!(gpu.scene.render(&view, (SIZE, SIZE), &frame).is_err());
 }
 
 const BLACK: [u8; 4] = [0, 0, 0, 255];

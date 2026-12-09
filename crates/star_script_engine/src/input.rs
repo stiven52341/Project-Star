@@ -9,12 +9,9 @@ use star_script_runtime::input::{ActionState, set_action_state, set_pointer};
 /// `view` is the camera the last frame was drawn from, on a `window`
 /// adapted to it as `fit` says: what the player saw.
 pub fn share_pointer(input: &Input, view: &Camera, window: WindowSize, fit: ScreenFit) {
-    let seen = window
-        .aspect_ratio()
-        .map_or(*view, |aspect| view.fitted(fit, aspect));
     let position = input
         .pointer()
-        .and_then(|pixel| seen.screen_to_world_2d(pixel, window));
+        .and_then(|pixel| view.fitted_screen_to_world_2d(pixel, window, fit));
     set_pointer(position.map(|point| (point.x, point.y)));
 }
 
