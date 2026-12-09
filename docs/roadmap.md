@@ -1849,7 +1849,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           `Player3D`, together with 16a).
     - [ ] A ready-made 2D movement script with physics (part of 16b's
           `Player2D`, together with 16a).
-    - [ ] Textures on 3D objects, chosen in the editor, with import
+    - [x] Textures on 3D objects, chosen in the editor, with import
           options such as compression (study how Unity's texture import
           settings work first; overlaps 17f). Materials already read a
           base color texture (9b) and glTF models bring theirs. Plan
@@ -1873,7 +1873,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             as Unity's import inspector), with the wrap, mipmaps,
             anisotropic filtering and the largest side, saved at once
             beside the image; the scene view follows the change.
-      - [ ] T4. GPU compressed formats per platform (BC7 on desktops,
+      - [x] T4. GPU compressed formats per platform (BC7 on desktops,
             ASTC or ETC2 on mobiles) with quality levels, through a
             dependency the owner approves first (overlaps 17f).
             Approved by the owner on 2026-12-08:
@@ -1968,8 +1968,16 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                     or turned off while the game runs switches. Surface
                     textures are never shared with sprites' any more, even
                     with the same options (`TextureLibrary::load_surface`).
-              - [ ] T4d. Exporting a game makes the compressed textures of
-                each platform's format.
+              - T4d. Exporting a game makes the compressed textures of
+                each platform's format. Postponed by the owner on
+                2026-12-08: the engine has no export of games yet (only
+                “Play” and “Play compiled”, which already use the cache),
+                so it becomes part of that export when it is planned. The
+                cache already keeps BC7, ASTC and ETC2 of every image, so
+                the export copies its platform's formats beside the
+                exported assets (`../cache/textures`, where games look);
+                packaged Android assets need the games to read them from
+                the package too.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
           other screens.
