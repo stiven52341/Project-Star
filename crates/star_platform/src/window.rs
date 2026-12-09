@@ -32,6 +32,19 @@ impl WindowSize {
         self.width == 0 || self.height == 0
     }
 
+    /// A window as tall as the default one, `width_part` to `height_part`
+    /// wide: 960 by 720 for 4 to 3. The default size if either part is 0.
+    #[must_use]
+    pub const fn of_aspect(width_part: u32, height_part: u32) -> Self {
+        if width_part == 0 || height_part == 0 {
+            return Self::new(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+        }
+        Self::new(
+            DEFAULT_HEIGHT.saturating_mul(width_part) / height_part,
+            DEFAULT_HEIGHT,
+        )
+    }
+
     /// Width divided by height, or `None` if the size is empty.
     #[must_use]
     // Pixel dimensions are far below 2^24, so converting them to `f32` is exact.
@@ -121,6 +134,14 @@ mod tests {
     #[test]
     fn aspect_ratio_divides_width_by_height() {
         assert_eq!(WindowSize::new(1600, 800).aspect_ratio(), Some(2.0));
+    }
+
+    #[test]
+    fn sizes_of_an_aspect_are_as_tall_as_the_default_window() {
+        assert_eq!(WindowSize::of_aspect(16, 9), WindowConfig::default().size);
+        assert_eq!(WindowSize::of_aspect(4, 3), WindowSize::new(960, 720));
+        assert_eq!(WindowSize::of_aspect(9, 16), WindowSize::new(405, 720));
+        assert_eq!(WindowSize::of_aspect(0, 3), WindowConfig::default().size);
     }
 
     #[test]

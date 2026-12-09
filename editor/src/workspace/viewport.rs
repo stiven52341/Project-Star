@@ -13,6 +13,7 @@ use eframe::egui_wgpu;
 use star_engine::prelude::{Color, EngineResult, Frame, Mat4, MeshId, Vec2};
 use star_engine::star_assets::TextureCache;
 use star_render::interop::{OffscreenRenderer, wgpu};
+use star_script::AspectProfile;
 
 use super::camera_preview::CameraPreview;
 use super::editor_camera::EditorCamera;
@@ -59,6 +60,9 @@ pub(crate) struct SceneViewport {
     drag: Option<Drag>,
     /// What a camera of the scene sees.
     preview: CameraPreview,
+    /// The width over the height of the game's screen, which its cameras'
+    /// views are drawn with.
+    game_aspect: f32,
 }
 
 impl SceneViewport {
@@ -111,7 +115,14 @@ impl SceneViewport {
             tool: Tool::default(),
             space: Space::default(),
             drag: None,
+            game_aspect: AspectProfile::default().ratio(),
         })
+    }
+
+    /// Draws the cameras' views with the shape `profile` of the game's
+    /// screen.
+    pub(crate) const fn set_game_aspect(&mut self, profile: AspectProfile) {
+        self.game_aspect = profile.ratio();
     }
 
     /// Shows the view, with `scene` drawn in it if one is open: a click
@@ -155,6 +166,7 @@ impl SceneViewport {
             &mut self.assets,
             scene.as_deref(),
             rect,
+            self.game_aspect,
             ui.ctx().pixels_per_point(),
         );
 
@@ -174,7 +186,7 @@ impl SceneViewport {
             );
         }
         self.paint_overlay(ui, &painter, rect);
-        self.preview.paint(ui, &painter, rect);
+        self.preview.paint(ui, &painter, rect, self.game_aspect);
         show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool, &mut self.space);
     }
 
@@ -341,7 +353,7 @@ impl SceneViewport {
         self.frame.draw(self.grid, Mat4::IDENTITY);
         if let Some(scene) = scene {
             let mut gpu = self.assets.with(&mut self.renderer);
-            scene.draw(&mut gpu, self.marks, &mut self.frame);
+            scene.draw(&mut gpu, self.marks, self.game_aspect, &mut self.frame);
         }
         self.renderer.render(&self.frame)
     }

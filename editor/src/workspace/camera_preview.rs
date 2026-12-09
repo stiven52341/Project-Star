@@ -14,12 +14,12 @@ use star_render::interop::{OffscreenRenderer, OffscreenTarget, wgpu};
 
 use super::viewport::to_pixels;
 use super::viewport_assets::ViewportAssets;
-use crate::scene_editor::{SceneDocument, game_aspect_ratio};
+use crate::scene_editor::SceneDocument;
 use crate::texts;
 
-/// The width of the picture, in points, and the most of the view's width
-/// it takes.
-const PREVIEW_WIDTH: f32 = 240.0;
+/// The longest side of the picture, in points, and the most of the view's
+/// width and height it takes.
+const PREVIEW_SIDE: f32 = 240.0;
 const MOST_OF_VIEW: f32 = 0.4;
 /// Space between the picture and the view's right and bottom edges; the
 /// bottom one leaves room for the view's hint.
@@ -62,15 +62,17 @@ impl CameraPreview {
         }
     }
 
-    /// Draws what the camera to preview in `scene` sees, at the size the
-    /// picture has in `view` (with `pixels_per_point`); nothing if the
-    /// scene has no camera to preview.
+    /// Draws what the camera to preview in `scene` sees on a screen
+    /// `aspect` wide for its height, at the size the picture has in `view`
+    /// (with `pixels_per_point`); nothing if the scene has no camera to
+    /// preview.
     pub(crate) fn render(
         &mut self,
         renderer: &mut OffscreenRenderer,
         assets: &mut ViewportAssets,
         scene: Option<&SceneDocument>,
         view: egui::Rect,
+        aspect: f32,
         pixels_per_point: f32,
     ) {
         let Some((scene, (name, camera))) =
@@ -79,7 +81,7 @@ impl CameraPreview {
             self.shown = None;
             return;
         };
-        let size = preview_rect(view).size() * pixels_per_point;
+        let size = preview_rect(view, aspect).size() * pixels_per_point;
         if self
             .target
             .resize(renderer, to_pixels(size.x), to_pixels(size.y))
@@ -114,13 +116,19 @@ impl CameraPreview {
         renderer.render_into(&self.target, &self.frame)
     }
 
-    /// Paints the picture last drawn in a corner of `view`, with the
-    /// camera's name above it.
-    pub(crate) fn paint(&self, ui: &egui::Ui, painter: &egui::Painter, view: egui::Rect) {
+    /// Paints the picture last drawn in a corner of `view`, `aspect` wide
+    /// for its height, with the camera's name above it.
+    pub(crate) fn paint(
+        &self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        view: egui::Rect,
+        aspect: f32,
+    ) {
         let Some(shown) = &self.shown else {
             return;
         };
-        let rect = preview_rect(view);
+        let rect = preview_rect(view, aspect);
         let visuals = ui.visuals();
         let name = match shown {
             Ok(name) => {
@@ -154,11 +162,17 @@ impl Drop for CameraPreview {
     }
 }
 
-/// Where the picture goes in `view`: in its bottom-right corner, with the
-/// shape of the game's window.
-fn preview_rect(view: egui::Rect) -> egui::Rect {
-    let width = PREVIEW_WIDTH.min(view.width() * MOST_OF_VIEW);
-    let size = egui::vec2(width, width / game_aspect_ratio());
+/// Where the picture goes in `view`: in its bottom-right corner, `aspect`
+/// wide for its height, as the game's screen.
+fn preview_rect(view: egui::Rect, aspect: f32) -> egui::Rect {
+    let longest = PREVIEW_SIDE
+        .min(view.width() * MOST_OF_VIEW)
+        .min(view.height() * MOST_OF_VIEW * aspect.max(1.0));
+    let size = if aspect >= 1.0 {
+        egui::vec2(longest, longest / aspect)
+    } else {
+        egui::vec2(longest * aspect, longest)
+    };
     let bottom_right = view.right_bottom() - egui::vec2(RIGHT_MARGIN, BOTTOM_MARGIN);
     egui::Rect::from_min_size(bottom_right - size, size)
 }
@@ -167,21 +181,35 @@ fn preview_rect(view: egui::Rect) -> egui::Rect {
 mod tests {
     use super::*;
 
+    const WIDE: f32 = 16.0 / 9.0;
+
     #[test]
     fn previews_sit_in_the_corner_with_the_game_s_shape() {
         let view = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 600.0));
 
-        let rect = preview_rect(view);
+        let rect = preview_rect(view, WIDE);
 
         assert_eq!(rect.right_bottom(), egui::pos2(990.0, 564.0));
-        assert!((rect.width() - PREVIEW_WIDTH).abs() < f32::EPSILON);
-        assert!((rect.aspect_ratio() - game_aspect_ratio()).abs() < 1e-4);
+        assert!((rect.width() - PREVIEW_SIDE).abs() < f32::EPSILON);
+        assert!((rect.aspect_ratio() - WIDE).abs() < 1e-4);
     }
 
     #[test]
-    fn narrow_views_get_smaller_previews() {
-        let view = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(300.0, 600.0));
+    fn upright_games_get_upright_previews_as_tall_as_wide_ones_are_wide() {
+        let view = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 800.0));
 
-        assert!((preview_rect(view).width() - 120.0).abs() < 1e-4);
+        let rect = preview_rect(view, 9.0 / 16.0);
+
+        assert!((rect.height() - PREVIEW_SIDE).abs() < 1e-4);
+        assert!((rect.aspect_ratio() - 9.0 / 16.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn small_views_get_smaller_previews() {
+        let narrow = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(300.0, 600.0));
+        let low = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1000.0, 300.0));
+
+        assert!((preview_rect(narrow, WIDE).width() - 120.0).abs() < 1e-4);
+        assert!((preview_rect(low, 9.0 / 16.0).height() - 120.0).abs() < 1e-4);
     }
 }

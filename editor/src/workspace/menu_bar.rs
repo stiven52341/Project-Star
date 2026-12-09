@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use star_engine::prelude::ShadowResolution;
-use star_script::ShowFps;
+use star_script::{AspectProfile, ShowFps};
 
 use crate::language_menu::show_language_menu;
 use crate::texts::{self, Language};
@@ -41,6 +41,8 @@ pub(crate) enum MenuAction {
     SetShowFps(ShowFps),
     /// Changes the sharpest shadows of the game.
     SetShadowLimit(ShadowResolution),
+    /// Changes the shape the game is made for.
+    SetAspect(AspectProfile),
     /// Opens the tab of the groups of sounds.
     OpenMixer,
 }
@@ -67,6 +69,8 @@ pub(crate) struct MenuState {
     pub(crate) show_fps: ShowFps,
     /// The sharpest shadows of the game.
     pub(crate) shadow_limit: ShadowResolution,
+    /// The shape the game is made for.
+    pub(crate) aspect: AspectProfile,
 }
 
 /// The menu, with its entries enabled as `state` allows.
@@ -78,6 +82,7 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
         steps,
         show_fps,
         shadow_limit,
+        aspect,
     } = state;
     let mut action = None;
     egui::MenuBar::new().ui(ui, |ui| {
@@ -114,6 +119,9 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
             }
             if let Some(chosen) = shadow_limit_menu(ui, shadow_limit) {
                 action = Some(MenuAction::SetShadowLimit(chosen));
+            }
+            if let Some(chosen) = aspect_menu(ui, aspect) {
+                action = Some(MenuAction::SetAspect(chosen));
             }
             if ui.button(texts::current().open_mixer()).clicked() {
                 action = Some(MenuAction::OpenMixer);
@@ -165,6 +173,26 @@ fn shadow_limit_menu(ui: &mut egui::Ui, current: ShadowResolution) -> Option<Sha
                 && choice != current
             {
                 chosen = Some(choice);
+            }
+        }
+    });
+    chosen
+}
+
+/// The shapes the game can be made for, `current` marked. Returns the one
+/// clicked, if it is another.
+fn aspect_menu(ui: &mut egui::Ui, current: AspectProfile) -> Option<AspectProfile> {
+    let texts = texts::current();
+    let mut chosen = None;
+    ui.menu_button(texts.aspect(), |ui| {
+        for profile in AspectProfile::ALL {
+            if ui
+                .radio(profile == current, texts.aspect_name(profile))
+                .on_hover_text(texts.aspect_hint())
+                .clicked()
+                && profile != current
+            {
+                chosen = Some(profile);
             }
         }
     });

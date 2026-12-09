@@ -1980,7 +1980,22 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 the package too.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game
           in the editor at a chosen aspect, and how the game adapts to
-          other screens.
+          other screens. Plan agreed with the owner on 2026-12-08
+          (decision 97):
+      - [x] AS1. The project's profile: `aspect` in `project.toml`
+            (16:9 by default, 16:10, 4:3, 21:9, 1:1, 9:16 and 3:4),
+            chosen in Project > “Screen aspect”; the game's window opens
+            with it (“Play” and “Play compiled”, `App::with_aspect`), and
+            the editor draws the cameras' views and the camera preview
+            with it.
+      - [ ] AS2. Previewing other profiles in the editor, without
+            changing the project's: a choice on the camera preview, which
+            the 2D cameras' rectangles follow too.
+      - [ ] AS3. How the game adapts to screens of other shapes:
+            `adapt` in `project.toml`, keeping the height (as now, the
+            default), keeping the width, expanding (the whole designed
+            view always shows, with more around it) or bars (exactly the
+            designed view, the rest black); the editor previews it.
     - [x] Moving objects in local space in the editor's scene view (the
           move/rotate handles along the node's own axes), as in Unity: a
           Global/Local button at the end of the view's tool bar, or `X`,

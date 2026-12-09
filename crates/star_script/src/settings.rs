@@ -55,6 +55,84 @@ impl ShowFps {
     }
 }
 
+/// The shape a game is made for, width to height: `aspect` in
+/// `project.toml`. Its window opens with this shape, and the editor shows
+/// its cameras' views with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AspectProfile {
+    /// 16:9, most monitors, televisions and laptops.
+    #[default]
+    Wide,
+    /// 16:10, many laptops and tablets.
+    Laptop,
+    /// 4:3, older monitors and many tablets.
+    Classic,
+    /// 21:9, ultrawide monitors.
+    Ultrawide,
+    /// 1:1, a square.
+    Square,
+    /// 9:16, phones held upright.
+    TallPhone,
+    /// 3:4, tablets held upright.
+    TallTablet,
+}
+
+impl AspectProfile {
+    /// Every profile, in the order they are offered.
+    pub const ALL: [Self; 7] = [
+        Self::Wide,
+        Self::Laptop,
+        Self::Classic,
+        Self::Ultrawide,
+        Self::Square,
+        Self::TallPhone,
+        Self::TallTablet,
+    ];
+
+    /// Its width and height, in the smallest whole numbers: `(16, 9)`.
+    #[must_use]
+    pub const fn parts(self) -> (u32, u32) {
+        match self {
+            Self::Wide => (16, 9),
+            Self::Laptop => (16, 10),
+            Self::Classic => (4, 3),
+            Self::Ultrawide => (21, 9),
+            Self::Square => (1, 1),
+            Self::TallPhone => (9, 16),
+            Self::TallTablet => (3, 4),
+        }
+    }
+
+    /// Its width over its height: `16 / 9` for 16:9.
+    #[must_use]
+    // The parts are below 100, so converting them to `f32` is exact.
+    #[allow(clippy::cast_precision_loss)]
+    pub const fn ratio(self) -> f32 {
+        let (width, height) = self.parts();
+        width as f32 / height as f32
+    }
+
+    /// The text `project.toml` writes it with: `"16:9"`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Wide => "16:9",
+            Self::Laptop => "16:10",
+            Self::Classic => "4:3",
+            Self::Ultrawide => "21:9",
+            Self::Square => "1:1",
+            Self::TallPhone => "9:16",
+            Self::TallTablet => "3:4",
+        }
+    }
+
+    /// The profile written as `name`, if it is one.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|profile| profile.name() == name)
+    }
+}
+
 /// Project settings that change how scripts are compiled.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GameSettings {
@@ -70,6 +148,8 @@ pub struct GameSettings {
     /// How many texels wide the sharpest shadow maps are, if the project
     /// lowers them: 512, 1024, 2048 or 4096 (`max_shadow_resolution`).
     pub max_shadow_resolution: Option<u32>,
+    /// The shape the game is made for: its window opens with it.
+    pub aspect: AspectProfile,
 }
 
 impl GameSettings {
@@ -91,6 +171,18 @@ mod tests {
         }
         assert_eq!(ShowFps::from_name("sometimes"), None);
         assert_eq!(ShowFps::default(), ShowFps::Editor);
+    }
+
+    #[test]
+    fn aspect_profiles_are_written_with_their_names() {
+        for profile in AspectProfile::ALL {
+            assert_eq!(AspectProfile::from_name(profile.name()), Some(profile));
+            let (width, height) = profile.parts();
+            assert_eq!(profile.name(), format!("{width}:{height}"));
+        }
+        assert_eq!(AspectProfile::from_name("16x9"), None);
+        assert_eq!(AspectProfile::default(), AspectProfile::Wide);
+        assert!((AspectProfile::TallPhone.ratio() - 0.5625).abs() < 1e-6);
     }
 
     #[test]

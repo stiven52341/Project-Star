@@ -2,7 +2,7 @@
 
 use star_engine::prelude::{BodyKind, ShadowResolution, TextureFilter};
 use star_engine::star_assets::BuiltinImage;
-use star_script::ShowFps;
+use star_script::{AspectProfile, ShowFps};
 
 use super::{Language, Texts};
 use crate::scene_editor::{LightKind, Space, Tool};
@@ -132,6 +132,42 @@ impl Texts {
     }
 
     /// The Project menu's entry of the sharpest shadows of the game.
+    pub(crate) const fn aspect(&self) -> &'static str {
+        self.pick("Screen aspect", "Aspecto de pantalla")
+    }
+
+    pub(crate) const fn aspect_hint(&self) -> &'static str {
+        self.pick(
+            "The shape the game is made for: its window opens with it, and the cameras' views are drawn with it",
+            "La forma para la que se hace el juego: su ventana se abre con ella, y las vistas de las cámaras se dibujan con ella",
+        )
+    }
+
+    /// A profile's name, with the screens that have it.
+    pub(crate) const fn aspect_name(&self, profile: AspectProfile) -> &'static str {
+        match profile {
+            AspectProfile::Wide => self.pick(
+                "16:9 (monitors, televisions)",
+                "16:9 (monitores, televisores)",
+            ),
+            AspectProfile::Laptop => {
+                self.pick("16:10 (laptops, tablets)", "16:10 (portátiles, tabletas)")
+            }
+            AspectProfile::Classic => self.pick(
+                "4:3 (old monitors, tablets)",
+                "4:3 (monitores antiguos, tabletas)",
+            ),
+            AspectProfile::Ultrawide => self.pick("21:9 (ultrawide)", "21:9 (ultrapanorámico)"),
+            AspectProfile::Square => self.pick("1:1 (square)", "1:1 (cuadrado)"),
+            AspectProfile::TallPhone => {
+                self.pick("9:16 (phones, upright)", "9:16 (móviles, en vertical)")
+            }
+            AspectProfile::TallTablet => {
+                self.pick("3:4 (tablets, upright)", "3:4 (tabletas, en vertical)")
+            }
+        }
+    }
+
     pub(crate) const fn shadow_limit(&self) -> &'static str {
         self.pick("Max shadow resolution", "Resolución máxima de sombras")
     }

@@ -132,6 +132,8 @@ fn play_game(
         .with_asset_folder(project.assets_folder())
         .with_fps_shown(fps_shown)
         .with_sound_groups(project.settings().sound_groups.clone());
+    let (width_part, height_part) = project.settings().aspect.parts();
+    let app = app.with_aspect(width_part, height_part);
     let app = match project
         .settings()
         .max_shadow_resolution

@@ -104,6 +104,14 @@ impl App {
         self
     }
 
+    /// Opens the window with the shape `width_part` to `height_part` (16
+    /// to 9, 4 to 3…), as tall as the default window.
+    #[must_use]
+    pub const fn with_aspect(mut self, width_part: u32, height_part: u32) -> Self {
+        self.window_config.size = WindowSize::of_aspect(width_part, height_part);
+        self
+    }
+
     /// Chooses the native graphics API (DirectX 12, Vulkan, Metal, OpenGL).
     #[must_use]
     pub fn with_graphics_backend(mut self, backend: GraphicsBackend) -> Self {
@@ -312,6 +320,13 @@ mod tests {
         let app = App::new().with_title("My Game");
 
         assert_eq!(app.title(), "My Game");
+    }
+
+    #[test]
+    fn builder_shapes_the_window() {
+        let app = App::new().with_aspect(4, 3);
+
+        assert_eq!(app.window_config.size, WindowSize::new(960, 720));
     }
 
     #[test]

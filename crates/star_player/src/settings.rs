@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use star_engine::prelude::ShadowResolution;
-use star_script::{GameSettings, InputAction, MainScene, ShowFps};
+use star_script::{AspectProfile, GameSettings, InputAction, MainScene, ShowFps};
 
 /// The parts of `project.toml` that change how scripts are compiled; the
 /// rest of the file is read by the project's manifest.
@@ -45,6 +45,9 @@ struct ProjectSection {
     /// or 4096.
     #[serde(default)]
     max_shadow_resolution: Option<u32>,
+    /// The shape the game is made for: `"16:9"`, `"4:3"`…
+    #[serde(default)]
+    aspect: Option<String>,
 }
 
 /// `[input]`
@@ -88,6 +91,19 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
             "max_shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
         ));
     }
+    let aspect = match file.project.aspect.as_deref() {
+        None => AspectProfile::default(),
+        Some(name) => AspectProfile::from_name(name).ok_or_else(|| {
+            let profiles: Vec<&str> = AspectProfile::ALL
+                .iter()
+                .map(|profile| profile.name())
+                .collect();
+            format!(
+                "aspect is one of \"{}\", not \"{name}\"",
+                profiles.join("\", \"")
+            )
+        })?,
+    };
     let title = file.project.name;
     let main_scene = file
         .project
@@ -109,6 +125,7 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
         show_fps,
         sound_groups: file.audio.groups.into_iter().collect(),
         max_shadow_resolution: file.project.max_shadow_resolution,
+        aspect,
     })
 }
 
@@ -139,6 +156,25 @@ mod tests {
         );
         let error = read("[project]\nmax_shadow_resolution = 3000\n").unwrap_err();
         assert!(error.contains("3000"), "{error}");
+    }
+
+    #[test]
+    fn games_are_made_for_the_project_s_aspect() {
+        let read = |text: &str| read_game_settings(text).map(|settings| settings.aspect);
+
+        assert_eq!(
+            read("[project]\nname = \"Demo\"\n"),
+            Ok(AspectProfile::Wide)
+        );
+        assert_eq!(
+            read("[project]\naspect = \"9:16\"\n"),
+            Ok(AspectProfile::TallPhone)
+        );
+        let error = read("[project]\naspect = \"5:4\"\n").unwrap_err();
+        assert!(
+            error.contains("\"4:3\"") && error.contains("5:4"),
+            "{error}"
+        );
     }
 
     #[test]

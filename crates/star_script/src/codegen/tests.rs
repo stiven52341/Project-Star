@@ -177,6 +177,21 @@ fn games_lower_their_shadows_as_the_project_says() {
 }
 
 #[test]
+fn games_open_their_window_with_the_project_s_aspect() {
+    let upright = crate::GameSettings {
+        aspect: crate::AspectProfile::TallPhone,
+        ..Default::default()
+    };
+
+    let game = "class MyGame extends Game {}";
+    let tall = crate::compile_source_with(game, &upright).expect("valid program");
+    let wide = rust(game);
+
+    assert!(tall.code.contains(".with_aspect(9, 16)"), "{}", tall.code);
+    assert!(!wide.contains("with_aspect"));
+}
+
+#[test]
 fn console_programs_do_not_need_the_engine() {
     let program = compile_source("class A { static func main() {} }").expect("valid program");
 
