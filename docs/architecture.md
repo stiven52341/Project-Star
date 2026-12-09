@@ -390,7 +390,7 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   `options(filter)` gives a `star_render::TextureOptions` with the mesh's
   own filter. `Renderer::create_texture` takes those options (or a
   `TextureFilter` alone, which gives a texture as sprites take it:
-  clamped, every pixel, no mipmaps); `star_render::mipmaps` halves the
+  clamped, every pixel, no mipmaps); `star_core::Image::texture_levels` halves the
   image until it fits `max_size` and makes its mipmaps, averaging in
   linear light weighted by alpha, and samplers are made once for each set
   of options. Meshes ask for surface textures (`SceneAssets::surface_texture`,
