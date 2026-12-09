@@ -1837,7 +1837,8 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `RendererConfig::max_shadow_resolution`), chosen in the
               editor's Project menu.
     - [ ] Global shadow settings (owner's request of 2026-12-08, to plan
-          with the owner on 2026-12-09, before MV2 goes on): setting the
+          with the owner on 2026-12-09, first thing that day; then MV3b
+          and MV3c of the movement scripts go on): setting the
           shadows of each light one by one is uncomfortable. A project
           gets shadow settings that every light follows (whether lights
           cast shadows, by kind, and their resolution; what else belongs
