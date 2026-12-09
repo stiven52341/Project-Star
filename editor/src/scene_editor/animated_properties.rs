@@ -8,7 +8,8 @@ use star_engine::prelude::{
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::SpriteSheet;
 use star_engine::star_scene::{
-    Camera2dNode, Camera3dNode, FieldValue, Light2dNode, MeshOutline, NodeOutline, SpriteOutline,
+    Camera2dNode, Camera3dNode, CameraProjection, FieldValue, Light2dNode, MeshOutline,
+    NodeOutline, SpriteOutline,
 };
 
 /// The property of a `Bone2D` beyond `Node`'s: how long it is.
@@ -464,6 +465,12 @@ fn camera_value(
     match property {
         "view_height" => camera.map(|camera| float(camera.view_height)),
         "fov" => camera_3d.map(|camera| float(camera.fov)),
+        "size" => camera_3d.map(|camera| float(camera.size)),
+        "oblique_angle" => camera_3d.map(|camera| float(camera.oblique_angle)),
+        "oblique_depth" => camera_3d.map(|camera| float(camera.oblique_depth)),
+        "projection" => {
+            camera_3d.map(|camera| FieldValue::Text(camera.projection.name().to_owned()))
+        }
         _ => None,
     }
 }
@@ -477,6 +484,15 @@ fn set_camera(
     match property {
         "view_height" => camera.map(|camera| put(&mut camera.view_height, number(value))),
         "fov" => camera_3d.map(|camera| put(&mut camera.fov, number(value))),
+        "size" => camera_3d.map(|camera| put(&mut camera.size, number(value))),
+        "oblique_angle" => camera_3d.map(|camera| put(&mut camera.oblique_angle, number(value))),
+        "oblique_depth" => camera_3d.map(|camera| put(&mut camera.oblique_depth, number(value))),
+        "projection" => camera_3d.map(|camera| {
+            let FieldValue::Text(word) = value else {
+                return false;
+            };
+            put(&mut camera.projection, CameraProjection::from_name(word))
+        }),
         _ => None,
     }
 }
@@ -495,6 +511,23 @@ mod tests {
             ProjectDimension::TwoD,
             &["hero.png".to_owned()],
         )
+    }
+
+    #[test]
+    fn camera_3d_projections_are_animated() {
+        let mut eye = NodeTemplate::Camera3D.build("Eye".to_owned(), ProjectDimension::ThreeD, &[]);
+        let oblique = FieldValue::Text("oblique".to_owned());
+
+        assert!(set_value(&mut eye, "projection", &oblique));
+        assert!(set_value(&mut eye, "size", &FieldValue::Float(4.0)));
+        assert!(!set_value(
+            &mut eye,
+            "projection",
+            &FieldValue::Text("fisheye".to_owned())
+        ));
+
+        assert_eq!(value(&eye, "projection"), Some(oblique));
+        assert_eq!(value(&eye, "size"), Some(FieldValue::Float(4.0)));
     }
 
     #[test]

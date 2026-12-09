@@ -232,6 +232,33 @@ pub(super) fn choice_row<'row, Choice: Copy + PartialEq>(
     *value != before
 }
 
+/// A row with a menu that does something once, showing `prompt`: the
+/// choice picked from `choices` (each with its text and its hint), if any.
+pub(super) fn action_menu_row<'row, Choice: Copy>(
+    ui: &mut egui::Ui,
+    name: impl Into<RowName<'row>>,
+    prompt: &str,
+    choices: &[(Choice, &str, &str)],
+) -> Option<Choice> {
+    let id = label(ui, name);
+    let mut picked = None;
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(prompt)
+        .show_ui(ui, |ui| {
+            for (choice, text, hint) in choices {
+                if ui
+                    .selectable_label(false, *text)
+                    .on_hover_text(*hint)
+                    .clicked()
+                {
+                    picked = Some(*choice);
+                }
+            }
+        });
+    ui.end_row();
+    picked
+}
+
 /// A row with an angle shown in degrees, on a slider between `degrees`,
 /// kept in radians.
 pub(super) fn angle_slider_row<'row>(

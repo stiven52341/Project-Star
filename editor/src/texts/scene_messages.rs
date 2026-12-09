@@ -2,10 +2,11 @@
 
 use star_engine::prelude::{BodyKind, ShadowResolution, TextureFilter};
 use star_engine::star_assets::BuiltinImage;
+use star_engine::star_scene::CameraProjection;
 use star_script::{AspectProfile, ScreenAdapt, ShowFps};
 
 use super::{Language, Texts};
-use crate::scene_editor::{LightKind, Space, Tool};
+use crate::scene_editor::{CameraProfile, LightKind, Space, Tool};
 
 impl Texts {
     pub(crate) const fn tool_name(&self, tool: Tool) -> &'static str {
@@ -141,6 +142,83 @@ impl Texts {
             "The shape the game is made for: its window opens with it, and the cameras' views are drawn with it",
             "La forma para la que se hace el juego: su ventana se abre con ella, y las vistas de las cámaras se dibujan con ella",
         )
+    }
+
+    pub(crate) const fn projection(&self) -> &'static str {
+        self.pick("Projection", "Proyección")
+    }
+
+    pub(crate) const fn projection_name(&self, projection: CameraProjection) -> &'static str {
+        match projection {
+            CameraProjection::Perspective => self.pick("Perspective", "Perspectiva"),
+            CameraProjection::Orthographic => self.pick("Orthographic", "Ortográfica"),
+            CameraProjection::Oblique => self.pick("Oblique", "Oblicua"),
+        }
+    }
+
+    pub(crate) const fn view_size(&self) -> &'static str {
+        self.pick("Size", "Tamaño")
+    }
+
+    pub(crate) const fn oblique_angle(&self) -> &'static str {
+        self.pick("Depth angle", "Ángulo de la profundidad")
+    }
+
+    pub(crate) const fn oblique_depth(&self) -> &'static str {
+        self.pick("Depth length", "Largo de la profundidad")
+    }
+
+    pub(crate) const fn camera_profile(&self) -> &'static str {
+        self.pick("Profile", "Perfil")
+    }
+
+    pub(crate) const fn camera_profile_prompt(&self) -> &'static str {
+        self.pick("Apply…", "Aplicar…")
+    }
+
+    pub(crate) const fn camera_profile_name(&self, profile: CameraProfile) -> &'static str {
+        match profile {
+            CameraProfile::Isometric => self.pick("Isometric", "Isométrica"),
+            CameraProfile::Dimetric => self.pick("Dimetric 2:1", "Dimétrica 2:1"),
+            CameraProfile::Trimetric => self.pick("Trimetric", "Trimétrica"),
+            CameraProfile::Front => self.pick("Front", "Frontal"),
+            CameraProfile::Cavalier => self.pick("Cavalier", "Caballera"),
+            CameraProfile::Cabinet => self.pick("Cabinet", "Gabinete"),
+            CameraProfile::Military => self.pick("Military", "Militar"),
+        }
+    }
+
+    pub(crate) const fn camera_profile_hint(&self, profile: CameraProfile) -> &'static str {
+        match profile {
+            CameraProfile::Isometric => self.pick(
+                "Orthographic, turned 45° and looking 35.26° down: the three axes look alike",
+                "Ortográfica, girada 45° y mirando 35,26° hacia abajo: los tres ejes se ven iguales",
+            ),
+            CameraProfile::Dimetric => self.pick(
+                "Orthographic, turned 45° and looking 30° down: the 2:1 view of pixel art",
+                "Ortográfica, girada 45° y mirando 30° hacia abajo: la vista 2:1 del pixel art",
+            ),
+            CameraProfile::Trimetric => self.pick(
+                "Orthographic, turned 30° and looking 30° down: each axis looks different",
+                "Ortográfica, girada 30° y mirando 30° hacia abajo: cada eje se ve distinto",
+            ),
+            CameraProfile::Front => self.pick(
+                "Orthographic, looking straight ahead: a front or side view",
+                "Ortográfica, mirando de frente: una vista frontal o lateral",
+            ),
+            CameraProfile::Cavalier => self.pick(
+                "Oblique, from the front, with depth drawn at 45° full length",
+                "Oblicua, de frente, con la profundidad dibujada a 45° y a tamaño completo",
+            ),
+            CameraProfile::Cabinet => self.pick(
+                "Oblique, from the front, with depth drawn at 45° half length: looks natural",
+                "Oblicua, de frente, con la profundidad dibujada a 45° y a la mitad: se ve natural",
+            ),
+            CameraProfile::Military => self.pick(
+                "Oblique, turned 45°: the floor in its true shape, with heights drawn upwards",
+                "Oblicua, girada 45°: el suelo con su forma real y las alturas hacia arriba",
+            ),
+        }
     }
 
     pub(crate) const fn adapt(&self) -> &'static str {
