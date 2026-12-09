@@ -7,6 +7,7 @@
 //! ```
 
 pub mod app;
+mod compressed_textures;
 mod engine_world;
 mod fallback_logger;
 mod fps_counter;
@@ -26,6 +27,7 @@ mod sprite_file;
 mod texture_library;
 mod texture_slot;
 
+pub use compressed_textures::kept_compressed;
 pub use engine_world::EngineWorld;
 pub use fps_counter::{FPS_UPDATE_SECONDS, FpsDisplay};
 pub use image_settings_library::ImageSettingsLibrary;

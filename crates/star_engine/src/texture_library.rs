@@ -1,6 +1,7 @@
 //! The textures a game loaded from asset files.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use star_assets::{AssetFolder, AssetPath, FileWatcher};
@@ -14,6 +15,9 @@ use star_render::{TextureId, TextureOptions};
 pub(crate) struct LoadedTexture<Id> {
     pub(crate) path: AssetPath,
     pub(crate) options: TextureOptions,
+    /// Whether it is on 3D surfaces, which may take it compressed: never
+    /// the same texture as a sprite's, even with the same options.
+    pub(crate) surface: bool,
     pub(crate) id: Id,
 }
 
@@ -24,7 +28,7 @@ pub(crate) struct LoadedTexture<Id> {
 ///
 /// Generic over the texture ids only so the tests need no GPU.
 pub(crate) struct TextureLibrary<Id = TextureId> {
-    loaded: HashMap<(AssetPath, TextureOptions), Id>,
+    loaded: HashMap<(AssetPath, TextureOptions, bool), Id>,
     watcher: Option<FileWatcher<LoadedTexture<Id>>>,
 }
 
@@ -47,8 +51,37 @@ impl<Id: Copy> TextureLibrary<Id> {
         options: impl Into<TextureOptions>,
         upload: impl FnOnce(&AssetPath) -> EngineResult<Id>,
     ) -> EngineResult<Id> {
-        let options = options.into();
-        let key = (path, options);
+        self.load_as(
+            folder,
+            (path, options.into(), false),
+            |_| Vec::new(),
+            upload,
+        )
+    }
+
+    /// The texture of the file at `path` in `folder` on 3D surfaces, with
+    /// `options`; `upload` creates it the first time. With hot-reload,
+    /// changing the files `watched_too` gives for its path (its settings, its
+    /// compressed textures) reloads it as well.
+    pub(crate) fn load_surface(
+        &mut self,
+        folder: &AssetFolder,
+        path: AssetPath,
+        options: TextureOptions,
+        watched_too: impl FnOnce(&AssetPath) -> Vec<PathBuf>,
+        upload: impl FnOnce(&AssetPath) -> EngineResult<Id>,
+    ) -> EngineResult<Id> {
+        self.load_as(folder, (path, options, true), watched_too, upload)
+    }
+
+    /// The texture of `key`, uploaded and watched the first time.
+    fn load_as(
+        &mut self,
+        folder: &AssetFolder,
+        key: (AssetPath, TextureOptions, bool),
+        watched_too: impl FnOnce(&AssetPath) -> Vec<PathBuf>,
+        upload: impl FnOnce(&AssetPath) -> EngineResult<Id>,
+    ) -> EngineResult<Id> {
         if let Some(&id) = self.loaded.get(&key) {
             return Ok(id);
         }
@@ -57,9 +90,13 @@ impl<Id: Copy> TextureLibrary<Id> {
         if let (Some(watcher), Some(file)) = (&mut self.watcher, folder.file_of(&key.0)) {
             let texture = LoadedTexture {
                 path: key.0.clone(),
-                options,
+                options: key.1,
+                surface: key.2,
                 id,
             };
+            for watched in watched_too(&key.0) {
+                watcher.watch(texture.clone(), watched);
+            }
             watcher.watch(texture, file);
         }
         self.loaded.insert(key, id);
@@ -164,8 +201,16 @@ mod tests {
             &mut upload,
         );
         let on_mesh = library.load(&folder(), path("hero.png"), surface, &mut upload);
+        let same_options = library.load_surface(
+            &folder(),
+            path("hero.png"),
+            TextureFilter::Smooth.into(),
+            |_| Vec::new(),
+            &mut upload,
+        );
 
         assert_eq!((sprite.unwrap(), on_mesh.unwrap()), (1, 2));
+        assert_eq!(same_options.unwrap(), 3);
     }
 
     #[test]
@@ -214,9 +259,41 @@ mod tests {
             [LoadedTexture {
                 path: path("hero.png"),
                 options: TextureFilter::Pixelated.into(),
+                surface: false,
                 id: 3,
             }]
         );
+    }
+
+    #[test]
+    fn surfaces_are_reloaded_when_their_other_files_change() {
+        let root =
+            std::env::temp_dir().join(format!("star_engine_reload_too_{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("wall.png"), b"image").unwrap();
+        let stamp = root.join("wall.png.stamp");
+        let folder = AssetFolder::new(&root);
+        let mut library = TextureLibrary::new(true);
+        let options = TextureFilter::Smooth.into();
+        library
+            .load_surface(
+                &folder,
+                path("wall.png"),
+                options,
+                |_| vec![stamp.clone()],
+                |_| Ok(4),
+            )
+            .unwrap();
+
+        // The stamp was not there: being written counts as a change.
+        std::fs::write(&stamp, b"made").unwrap();
+        let mut reloaded = Vec::new();
+        library.reload_changed(DEFAULT_CHECK_INTERVAL, |texture| {
+            reloaded.push((texture.id, texture.surface));
+        });
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(reloaded, [(4, true)]);
     }
 
     #[test]

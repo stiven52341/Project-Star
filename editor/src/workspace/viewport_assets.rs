@@ -10,13 +10,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use star_engine::ImageSettingsLibrary;
 use star_engine::prelude::{AssetFolder, AssetPath, Mesh3dId, MeshShape, TextureFilter, TextureId};
 use star_engine::star_assets::{FileWatcher, TextureCache};
 use star_engine::star_core::CompressedImage;
 use star_engine::star_render::PixelRegion;
 use star_engine::star_render::TextureOptions;
 use star_engine::star_scene::{ImageSettings, ShownModel, TextureImport};
+use star_engine::{ImageSettingsLibrary, kept_compressed};
 use star_render::interop::OffscreenRenderer;
 use star_render::upload_model;
 
@@ -149,13 +149,9 @@ impl ViewportAssets {
         import: TextureImport,
         renderer: &OffscreenRenderer,
     ) -> Option<CompressedImage> {
-        let request = import.compression_request()?;
-        let source = self.folder.read(image).ok()?;
-        self.cache
-            .read(image, &source, request, &renderer.compressed_formats())
-            .inspect_err(|error| log::warn!("{error}"))
-            .ok()
-            .flatten()
+        import.compression_request()?;
+        let formats = renderer.compressed_formats();
+        kept_compressed(&self.cache, &self.folder, image, import, &formats)
     }
 
     /// Starts watching the file of `image`, its settings and its

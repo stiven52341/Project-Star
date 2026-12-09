@@ -1,24 +1,27 @@
 //! The assets of a running game: where they are read from and what is loaded.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use star_assets::{AssetFolder, AssetPath};
+use star_assets::{AssetFolder, AssetPath, TextureCache};
 use star_core::{EngineResult, Sound};
 use star_ecs::{Entity, World};
 use star_math::Mat4;
 use star_physics::ShapeKind3d;
 use star_render::{
     Camera, Frame, Mesh3dId, MeshShape, PixelRegion, Renderer, TextureFilter, TextureId,
-    TextureRegion,
+    TextureOptions, TextureRegion,
 };
 use star_scene::{
-    Body3D, CollisionMesh, GlobalTransform2D, GlobalTransform3D, MeshNode, ModelDrawing, ModelNode,
-    ModelPose, Name, Scene, SceneAssets, SpriteNode, is_shown,
+    Body3D, CollisionMesh, GlobalTransform2D, GlobalTransform3D, ImageSettings, MeshNode,
+    ModelDrawing, ModelNode, ModelPose, Name, Scene, SceneAssets, SpriteNode, TextureImport,
+    is_shown,
 };
 
 use crate::EngineWorld as _;
+use crate::compressed_textures::kept_compressed;
 use crate::image_settings_library::ImageSettingsLibrary;
 use crate::mesh_file::MeshFile;
 use crate::model_library::{ModelLibrary, upload_to};
@@ -45,6 +48,9 @@ pub(crate) struct GameAssets {
     /// The settings of the images: their slices, for sprites that name
     /// one, and how their textures on 3D surfaces are made.
     image_settings: ImageSettingsLibrary,
+    /// The images' textures compressed for the GPU, kept beside the
+    /// assets folder; `None` for packaged assets.
+    cache: Option<TextureCache>,
 }
 
 impl GameAssets {
@@ -52,6 +58,7 @@ impl GameAssets {
     pub(crate) fn new(folder: AssetFolder, hot_reload: bool) -> Self {
         Self {
             image_settings: ImageSettingsLibrary::new(folder.clone(), hot_reload),
+            cache: TextureCache::beside_assets(&folder),
             folder,
             textures: TextureLibrary::new(hot_reload),
             sounds: SoundLibrary::default(),
@@ -81,19 +88,33 @@ impl GameAssets {
     }
 
     /// The texture of the image at `path` on a 3D surface, drawn with
-    /// `filter` and made as the image's settings say, loaded and uploaded
-    /// the first time.
+    /// `filter` and made as the image's settings say (compressed for the
+    /// GPU once the editor kept it so), loaded and uploaded the first time.
     pub(crate) fn load_surface_texture(
         &mut self,
         renderer: &mut Renderer,
         path: AssetPath,
         filter: TextureFilter,
     ) -> EngineResult<TextureId> {
-        let options = self.image_settings.texture_import(&path).options(filter);
-        let folder = &self.folder;
-        self.textures.load(folder, path, options, |path| {
-            renderer.create_texture(&folder.load_image(path)?, options)
-        })
+        let import = self.image_settings.texture_import(&path);
+        let options = import.options(filter);
+        let Self {
+            folder,
+            cache,
+            textures,
+            ..
+        } = self;
+        let watched_too = |path: &AssetPath| surface_files(folder, cache.as_ref(), path);
+        textures.load_surface(
+            folder,
+            path,
+            options,
+            watched_too,
+            |path| match surface_compressed(cache.as_ref(), folder, path, import, renderer) {
+                Some(blocks) => renderer.create_compressed_texture(&blocks, options),
+                None => renderer.create_texture(&folder.load_image(path)?, options),
+            },
+        )
     }
 
     /// The mesh of `shape`, built and uploaded the first time.
@@ -322,17 +343,80 @@ impl GameAssets {
     /// the texture keeps its last image until the file changes again.
     pub(crate) fn reload_changed_textures(&mut self, renderer: &mut Renderer, elapsed: Duration) {
         self.image_settings.forget_changed(elapsed);
-        let folder = &self.folder;
-        self.textures.reload_changed(elapsed, |texture| {
-            let reloaded = folder
-                .load_image(&texture.path)
-                .and_then(|image| renderer.replace_texture(texture.id, &image, texture.options));
+        let Self {
+            folder,
+            cache,
+            textures,
+            ..
+        } = self;
+        textures.reload_changed(elapsed, |texture| {
+            let reloaded = reload_texture(
+                renderer,
+                folder,
+                cache.as_ref(),
+                &texture.path,
+                texture.options,
+                texture.surface,
+                texture.id,
+            );
             match reloaded {
                 Ok(()) => log::info!("Reloaded \"{}\"", texture.path),
                 Err(error) => log::warn!("Cannot reload \"{}\": {error}", texture.path),
             }
         });
     }
+}
+
+/// Uploads again the texture `id` of the image at `path`, made with
+/// `options`: on a 3D surface, compressed as the image's settings now say.
+fn reload_texture(
+    renderer: &mut Renderer,
+    folder: &AssetFolder,
+    cache: Option<&TextureCache>,
+    path: &AssetPath,
+    options: TextureOptions,
+    surface: bool,
+    id: TextureId,
+) -> EngineResult<()> {
+    let compressed = if surface {
+        // Read now: the settings' library may not have noticed the change yet.
+        let import = ImageSettings::read(folder, path)?.texture;
+        surface_compressed(cache, folder, path, import, renderer)
+    } else {
+        None
+    };
+    match compressed {
+        Some(blocks) => renderer.replace_compressed_texture(id, &blocks, options),
+        None => renderer.replace_texture(id, &folder.load_image(path)?, options),
+    }
+}
+
+/// The kept texture of `image` compressed in a format `renderer` reads, if
+/// `import` asks for it and `cache` keeps it current.
+fn surface_compressed(
+    cache: Option<&TextureCache>,
+    folder: &AssetFolder,
+    image: &AssetPath,
+    import: TextureImport,
+    renderer: &Renderer,
+) -> Option<star_core::CompressedImage> {
+    import.compression_request()?;
+    let formats = renderer.compressed_formats();
+    kept_compressed(cache?, folder, image, import, &formats)
+}
+
+/// The files besides the image at `path` that change its texture on 3D
+/// surfaces: its settings and its compressed textures' stamp.
+fn surface_files(
+    folder: &AssetFolder,
+    cache: Option<&TextureCache>,
+    path: &AssetPath,
+) -> Vec<PathBuf> {
+    let settings = ImageSettings::path_of(path)
+        .ok()
+        .and_then(|settings| folder.file_of(&settings));
+    let stamp = cache.map(|cache| cache.stamp_of(path));
+    settings.into_iter().chain(stamp).collect()
 }
 
 /// Loads what the nodes of a scene show into the game's assets.

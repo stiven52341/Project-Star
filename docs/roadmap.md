@@ -1909,7 +1909,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                 texture is uploaded, so the renderer never asks OpenGL
                 for BC formats: it reads ASTC and ETC2 there. The editor
                 does not ask for compressed formats yet (T4c).
-              - [ ] T4c. A `compression` setting in the `.image` file and in
+              - [x] T4c. A `compression` setting in the `.image` file and in
                 the inspector's “On 3D meshes” section, off by default;
                 the result is kept in a cache of the project and made
                 again when the image or its settings change. Split agreed
@@ -1956,10 +1956,18 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                     image's `.image` and its textures' stamp, so it
                     switches as soon as they are made or turned off.
                     Sprites always take the plain image.
-                  - [ ] T4c3b. Games: `GameAssets::load_surface_texture`
-                    (played interpreted or compiled from the project's
-                    folder) reads the kept textures the same way, and
-                    follows them when they change while the game runs.
+                  - [x] T4c3b. Games: `GameAssets::load_surface_texture`
+                    finds the kept textures beside the assets folder
+                    (`TextureCache::beside_assets`: `../cache/textures`,
+                    as projects keep them, so “Play” and “Play compiled”
+                    find them, and exported games will if T4d puts them
+                    there; none for packaged assets) and takes them as the
+                    editor does (`star_engine::kept_compressed`, shared
+                    with the scene view); with hot reload it watches the
+                    image's `.image` and stamp too, so a texture compressed
+                    or turned off while the game runs switches. Surface
+                    textures are never shared with sprites' any more, even
+                    with the same options (`TextureLibrary::load_surface`).
               - [ ] T4d. Exporting a game makes the compressed textures of
                 each platform's format.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game

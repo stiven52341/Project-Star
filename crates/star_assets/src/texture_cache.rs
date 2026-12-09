@@ -62,6 +62,15 @@ impl TextureCache {
         Self::new(project.join(TEXTURE_CACHE_FOLDER))
     }
 
+    /// The compressed textures of the project whose assets are `assets`:
+    /// beside its folder, as a project keeps them (`cache/textures` next
+    /// to `assets`); `None` for assets packaged with a game.
+    #[must_use]
+    pub fn beside_assets(assets: &AssetFolder) -> Option<Self> {
+        let project = assets.root()?.parent()?;
+        Some(Self::of_project(project))
+    }
+
     /// The folder the textures are kept in.
     #[must_use]
     pub fn root(&self) -> &Path {
@@ -484,6 +493,16 @@ mod tests {
             cache.read(&wall, b"changed", NORMAL, &mobile).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn projects_keep_their_textures_beside_their_assets() {
+        let assets = AssetFolder::new("games/rocks/assets");
+
+        let cache = TextureCache::beside_assets(&assets).unwrap();
+
+        assert_eq!(cache, TextureCache::of_project(Path::new("games/rocks")));
+        assert_eq!(cache.root(), Path::new("games/rocks/cache/textures"));
     }
 
     #[test]
