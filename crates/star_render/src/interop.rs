@@ -18,6 +18,15 @@ use crate::{
     TextureOptions, Vertex,
 };
 
+/// The features to ask a device on `adapter` for, so an
+/// [`OffscreenRenderer`] made with it reads compressed textures: every
+/// compressed format the GPU reads, except BC on OpenGL (as the engine's
+/// own renderer asks).
+#[must_use]
+pub fn compression_features(adapter: &wgpu::Adapter) -> wgpu::Features {
+    crate::compressed_texture::compression_features(adapter)
+}
+
 /// Non-sRGB storage holding sRGB-encoded values: UI toolkits such as egui
 /// sample textures expecting gamma-encoded colors, and an `...Srgb` format
 /// would make the GPU decode them a second time (darker image).

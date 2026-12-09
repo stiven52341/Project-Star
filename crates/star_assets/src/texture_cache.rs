@@ -9,9 +9,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use star_core::compressed_image::BLOCK_SIDE;
-use star_core::{BlockFormat, EngineError, EngineResult, Image};
+use star_core::{BlockFormat, CompressedImage, EngineError, EngineResult, Image};
 
-use crate::texture_compression::{CompressionQuality, compress_image, encode_compressed};
+use crate::texture_compression::{
+    CompressionQuality, compress_image, decode_compressed, encode_compressed,
+};
 use crate::{AssetFolder, AssetPath, ImageFormat};
 
 /// Where a project keeps its compressed textures, from its own folder.
@@ -83,6 +85,39 @@ impl TextureCache {
     ) -> bool {
         fs::read_to_string(self.stamp_of(image))
             .is_ok_and(|stamp| stamp.trim() == stamp_text(source, request))
+    }
+
+    /// The kept texture of `image`, whose file holds `source`, in the
+    /// first of `formats` (those the GPU reads, the one it prefers first);
+    /// `None` if they were not made from it with `request` (not yet, or
+    /// before it changed) or none of `formats` is kept, so the plain image
+    /// is used meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError::Asset`] if the kept file cannot be read or is
+    /// not a valid KTX2 file.
+    pub fn read(
+        &self,
+        image: &AssetPath,
+        source: &[u8],
+        request: CompressionRequest,
+        formats: &[BlockFormat],
+    ) -> EngineResult<Option<CompressedImage>> {
+        if !self.is_current(image, source, request) {
+            return Ok(None);
+        }
+        let Some(file) = formats
+            .iter()
+            .map(|&format| self.file_of(image, format))
+            .find(|file| file.is_file())
+        else {
+            return Ok(None);
+        };
+        let bytes = fs::read(&file).map_err(|error| {
+            EngineError::Asset(format!("cannot read \"{}\": {error}", file.display()))
+        })?;
+        decode_compressed(&bytes).map(Some)
     }
 
     /// Compresses `image` of `assets` with `request` in every format and
@@ -175,8 +210,10 @@ impl TextureCache {
         Ok(())
     }
 
-    /// The stamp of `image`'s textures.
-    fn stamp_of(&self, image: &AssetPath) -> PathBuf {
+    /// The stamp of `image`'s textures: written last when they are made,
+    /// so watching it tells when they change.
+    #[must_use]
+    pub fn stamp_of(&self, image: &AssetPath) -> PathBuf {
         self.beside(image, STAMP_EXTENSION)
     }
 
@@ -424,6 +461,29 @@ mod tests {
         TextureCache::new(cache.root().join("missing"))
             .forget_all_but(&HashSet::new())
             .unwrap();
+    }
+
+    #[test]
+    fn kept_textures_are_read_in_the_first_format_the_gpu_reads() {
+        let (project, cache) = project("cache_read", 8, 8);
+        let wall = path("textures/wall.png");
+        let assets = assets(&project);
+        let source = assets.read(&wall).unwrap();
+        let mobile = [BlockFormat::Astc4x4, BlockFormat::Etc2];
+
+        assert_eq!(cache.read(&wall, &source, NORMAL, &mobile).unwrap(), None);
+        cache.make(&assets, &wall, NORMAL).unwrap();
+
+        let kept = cache
+            .read(&wall, &source, NORMAL, &mobile)
+            .unwrap()
+            .unwrap();
+        assert_eq!(kept.format(), BlockFormat::Astc4x4);
+        assert_eq!(cache.read(&wall, &source, NORMAL, &[]).unwrap(), None);
+        assert_eq!(
+            cache.read(&wall, b"changed", NORMAL, &mobile).unwrap(),
+            None
+        );
     }
 
     #[test]

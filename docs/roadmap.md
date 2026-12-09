@@ -1945,14 +1945,21 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                     inspector shows under “Compression” whether it is
                     compressing, done, or why not (sides not multiples of
                     4, with the texture's size, or the error).
-                - T4c3. Using it: `ImageSettingsLibrary`/the game's
-                  asset loading and the editor's scene view upload the
-                  kept file in a format the GPU reads
-                  (`Renderer::compressed_formats`), else the plain image
-                  as today. The editor's eframe device must ask for the
-                  compression features first
-                  (`WgpuSetupCreateNew::device_descriptor`), never BC on
-                  OpenGL, as the renderer does.
+                - T4c3. Using it, split in two:
+                  - [x] T4c3a. The editor: its eframe device asks for the
+                    compressed formats the GPU reads
+                    (`star_render::interop::compression_features`, never
+                    BC on OpenGL, as the renderer does); the scene view
+                    gives meshes the kept texture in the first format the
+                    GPU reads (`TextureCache::read`, only while it is
+                    current), else the plain image, and watches the
+                    image's `.image` and its textures' stamp, so it
+                    switches as soon as they are made or turned off.
+                    Sprites always take the plain image.
+                  - [ ] T4c3b. Games: `GameAssets::load_surface_texture`
+                    (played interpreted or compiled from the project's
+                    folder) reads the kept textures the same way, and
+                    follows them when they change while the game runs.
               - [ ] T4d. Exporting a game makes the compressed textures of
                 each platform's format.
     - [ ] Screen aspect profiles (16:9, 4:3 and others): previewing a game

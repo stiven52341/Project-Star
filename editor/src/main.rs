@@ -34,9 +34,11 @@ mod undo;
 mod workspace;
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
-use eframe::egui;
+use eframe::{egui, egui_wgpu};
 use star_engine::prelude::ENGINE_NAME;
+use star_render::interop::compression_features;
 
 use crate::app::{EditorApp, LAUNCHER_WINDOW_SIZE, launcher_title};
 use crate::editor_log::LogHistory;
@@ -62,11 +64,28 @@ fn main() -> ExitCode {
     }
 }
 
+/// eframe's GPU setup, with the device also asking for the compressed
+/// texture formats the GPU reads, so the scene view shows meshes' textures
+/// compressed as games do.
+fn gpu_options() -> egui_wgpu::WgpuConfiguration {
+    let mut options = egui_wgpu::WgpuConfiguration::default();
+    if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+        let usual = Arc::clone(&setup.device_descriptor);
+        setup.device_descriptor = Arc::new(move |adapter| {
+            let mut descriptor = usual(adapter);
+            descriptor.required_features |= compression_features(adapter);
+            descriptor
+        });
+    }
+    options
+}
+
 fn run(log_history: LogHistory) -> eframe::Result {
     // Before the first text is shown, so it is already in the chosen language.
     let preferences = PreferencesStore::load();
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: gpu_options(),
         viewport: egui::ViewportBuilder::default()
             .with_title(launcher_title())
             .with_inner_size(LAUNCHER_WINDOW_SIZE)

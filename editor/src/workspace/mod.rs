@@ -26,6 +26,7 @@ mod viewport_tools;
 
 use eframe::{egui, egui_wgpu};
 use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION, ShadowResolution};
+use star_engine::star_assets::TextureCache;
 use star_script::{ShowFps, Span};
 
 pub(crate) use self::asset_files::{AssetFileError, NewAsset};
@@ -164,8 +165,13 @@ impl EditorWindow {
         let viewport = render_state
             .ok_or_else(|| texts::current().no_gpu_for_viewport.to_owned())
             .and_then(|state| {
-                SceneViewport::new(state, dimension, assets.directory())
-                    .map_err(|error| error.to_string())
+                SceneViewport::new(
+                    state,
+                    dimension,
+                    assets.directory(),
+                    TextureCache::of_project(project.directory()),
+                )
+                .map_err(|error| error.to_string())
             });
         if let Err(error) = &viewport {
             log::error!("Scene viewport unavailable: {error}");

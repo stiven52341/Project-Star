@@ -11,6 +11,7 @@ use std::sync::Arc;
 use eframe::egui;
 use eframe::egui_wgpu;
 use star_engine::prelude::{Color, EngineResult, Frame, Mat4, MeshId, Vec2};
+use star_engine::star_assets::TextureCache;
 use star_render::interop::{OffscreenRenderer, wgpu};
 
 use super::camera_preview::CameraPreview;
@@ -62,11 +63,13 @@ pub(crate) struct SceneViewport {
 
 impl SceneViewport {
     /// Prepares the engine renderer on the UI's GPU device, to show scenes
-    /// with the images of the `assets` folder.
+    /// with the images of the `assets` folder, meshes' textures compressed
+    /// as `cache` keeps them.
     pub(crate) fn new(
         render_state: &egui_wgpu::RenderState,
         dimension: ProjectDimension,
         assets: &Path,
+        cache: TextureCache,
     ) -> EngineResult<Self> {
         let mut renderer =
             OffscreenRenderer::new(render_state.device.clone(), render_state.queue.clone());
@@ -97,7 +100,7 @@ impl SceneViewport {
             texture_id,
             grid,
             marks,
-            assets: ViewportAssets::new(assets),
+            assets: ViewportAssets::new(assets, cache),
             camera: match dimension {
                 ProjectDimension::TwoD => EditorCamera::new_2d(),
                 ProjectDimension::ThreeD => EditorCamera::new_3d(),
