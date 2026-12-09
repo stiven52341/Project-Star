@@ -1988,9 +1988,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             with it (“Play” and “Play compiled”, `App::with_aspect`), and
             the editor draws the cameras' views and the camera preview
             with it.
-      - [ ] AS2. Previewing other profiles in the editor, without
-            changing the project's: a choice on the camera preview, which
-            the 2D cameras' rectangles follow too.
+      - [x] AS2. Previewing other profiles in the editor, without
+            changing the project's: a choice above the camera preview
+            (“Project's: 16:9” or a profile to try), which the cameras'
+            views in the scene follow too; it is kept only while the
+            editor is open.
       - [ ] AS3. How the game adapts to screens of other shapes:
             `adapt` in `project.toml`, keeping the height (as now, the
             default), keeping the width, expanding (the whole designed

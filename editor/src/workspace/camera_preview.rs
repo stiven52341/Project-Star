@@ -14,6 +14,8 @@ use star_render::interop::{OffscreenRenderer, OffscreenTarget, wgpu};
 
 use super::viewport::to_pixels;
 use super::viewport_assets::ViewportAssets;
+use star_script::AspectProfile;
+
 use crate::scene_editor::SceneDocument;
 use crate::texts;
 
@@ -41,6 +43,9 @@ pub(crate) struct CameraPreview {
     frame: Frame,
     /// What was drawn last: the camera's name, or why it could not be.
     shown: Option<Result<String, String>>,
+    /// The shape of screen tried on the picture instead of the project's,
+    /// if one is: it changes nothing of the project.
+    tried_aspect: Option<AspectProfile>,
 }
 
 impl CameraPreview {
@@ -59,7 +64,58 @@ impl CameraPreview {
             ui_renderer: Arc::clone(&render_state.renderer),
             frame: Frame::new(),
             shown: None,
+            tried_aspect: None,
         }
+    }
+
+    /// The shape of screen the cameras' views are shown with: the one
+    /// tried on the picture, or else the project's, `project`.
+    pub(crate) fn shown_aspect(&self, project: AspectProfile) -> AspectProfile {
+        self.tried_aspect.unwrap_or(project)
+    }
+
+    /// The choice of the shape of screen, above the right of the picture
+    /// in `view`, while there is one: the project's, `project`, or another
+    /// to try.
+    pub(crate) fn show_aspect_choice(
+        &mut self,
+        ui: &mut egui::Ui,
+        view: egui::Rect,
+        project: AspectProfile,
+    ) {
+        if self.shown.is_none() {
+            return;
+        }
+        let picture = preview_rect(view, self.shown_aspect(project).ratio());
+        let strip = choice_strip(picture, ui.spacing().interact_size.y);
+        let texts = texts::current();
+        let project_choice = texts.project_aspect(project);
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(strip)
+                .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            |ui| {
+                egui::ComboBox::from_id_salt("camera_preview_aspect")
+                    .selected_text(
+                        self.tried_aspect.map_or_else(
+                            || project_choice.clone(),
+                            |tried| tried.name().to_owned(),
+                        ),
+                    )
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.tried_aspect, None, project_choice.as_str());
+                        for profile in AspectProfile::ALL {
+                            ui.selectable_value(
+                                &mut self.tried_aspect,
+                                Some(profile),
+                                texts.aspect_name(profile),
+                            );
+                        }
+                    })
+                    .response
+                    .on_hover_text(texts.aspect_preview_hint());
+            },
+        );
     }
 
     /// Draws what the camera to preview in `scene` sees on a screen
@@ -177,11 +233,31 @@ fn preview_rect(view: egui::Rect, aspect: f32) -> egui::Rect {
     egui::Rect::from_min_size(bottom_right - size, size)
 }
 
+/// Where the choice of the shape of screen goes: a strip `height` tall
+/// just above `picture`, as wide as it, beside the camera's name.
+fn choice_strip(picture: egui::Rect, height: f32) -> egui::Rect {
+    egui::Rect::from_min_max(
+        picture.left_top() - egui::vec2(0.0, NAME_GAP + height),
+        picture.right_top() - egui::vec2(0.0, NAME_GAP),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const WIDE: f32 = 16.0 / 9.0;
+
+    #[test]
+    fn the_choice_of_shape_sits_just_above_the_picture() {
+        let picture = egui::Rect::from_min_max(egui::pos2(500.0, 300.0), egui::pos2(740.0, 435.0));
+
+        let strip = choice_strip(picture, 20.0);
+
+        assert_eq!(strip.bottom(), 300.0 - NAME_GAP);
+        assert_eq!(strip.height(), 20.0);
+        assert_eq!((strip.left(), strip.right()), (500.0, 740.0));
+    }
 
     #[test]
     fn previews_sit_in_the_corner_with_the_game_s_shape() {

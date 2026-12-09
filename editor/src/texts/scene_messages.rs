@@ -143,6 +143,23 @@ impl Texts {
         )
     }
 
+    /// The choice of the camera preview that shows it as the project's
+    /// profile, `profile`, says.
+    pub(crate) fn project_aspect(&self, profile: AspectProfile) -> String {
+        let name = profile.name();
+        match self.language {
+            Language::English => format!("Project's: {name}"),
+            Language::Spanish => format!("Del proyecto: {name}"),
+        }
+    }
+
+    pub(crate) const fn aspect_preview_hint(&self) -> &'static str {
+        self.pick(
+            "See the cameras' views on screens of another shape; the project's aspect does not change",
+            "Ver las vistas de las cámaras en pantallas de otra forma; el aspecto del proyecto no cambia",
+        )
+    }
+
     /// A profile's name, with the screens that have it.
     pub(crate) const fn aspect_name(&self, profile: AspectProfile) -> &'static str {
         match profile {

@@ -60,9 +60,9 @@ pub(crate) struct SceneViewport {
     drag: Option<Drag>,
     /// What a camera of the scene sees.
     preview: CameraPreview,
-    /// The width over the height of the game's screen, which its cameras'
-    /// views are drawn with.
-    game_aspect: f32,
+    /// The shape of screen the project's game is made for, which its
+    /// cameras' views are drawn with unless the preview tries another.
+    game_aspect: AspectProfile,
 }
 
 impl SceneViewport {
@@ -115,14 +115,14 @@ impl SceneViewport {
             tool: Tool::default(),
             space: Space::default(),
             drag: None,
-            game_aspect: AspectProfile::default().ratio(),
+            game_aspect: AspectProfile::Wide,
         })
     }
 
-    /// Draws the cameras' views with the shape `profile` of the game's
-    /// screen.
+    /// Makes `profile` the shape of the game's screen, which the cameras'
+    /// views are drawn with unless the preview tries another.
     pub(crate) const fn set_game_aspect(&mut self, profile: AspectProfile) {
-        self.game_aspect = profile.ratio();
+        self.game_aspect = profile;
     }
 
     /// Shows the view, with `scene` drawn in it if one is open: a click
@@ -157,8 +157,9 @@ impl SceneViewport {
         }
         self.handle_camera_input(ui, &response, rect);
         self.match_target_size(rect, ui.ctx().pixels_per_point());
+        let aspect = self.preview.shown_aspect(self.game_aspect).ratio();
         self.render_error = self
-            .render(scene.as_deref())
+            .render(scene.as_deref(), aspect)
             .err()
             .map(|error| error.to_string());
         self.preview.render(
@@ -166,7 +167,7 @@ impl SceneViewport {
             &mut self.assets,
             scene.as_deref(),
             rect,
-            self.game_aspect,
+            aspect,
             ui.ctx().pixels_per_point(),
         );
 
@@ -186,7 +187,8 @@ impl SceneViewport {
             );
         }
         self.paint_overlay(ui, &painter, rect);
-        self.preview.paint(ui, &painter, rect, self.game_aspect);
+        self.preview.paint(ui, &painter, rect, aspect);
+        self.preview.show_aspect_choice(ui, rect, self.game_aspect);
         show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool, &mut self.space);
     }
 
@@ -347,13 +349,15 @@ impl SceneViewport {
         }
     }
 
-    fn render(&mut self, scene: Option<&SceneDocument>) -> EngineResult<()> {
+    /// Draws the view, with `scene`'s cameras' views on a screen `aspect`
+    /// wide for its height.
+    fn render(&mut self, scene: Option<&SceneDocument>, aspect: f32) -> EngineResult<()> {
         self.frame.begin(BACKGROUND);
         self.frame.set_camera(self.camera.to_camera());
         self.frame.draw(self.grid, Mat4::IDENTITY);
         if let Some(scene) = scene {
             let mut gpu = self.assets.with(&mut self.renderer);
-            scene.draw(&mut gpu, self.marks, self.game_aspect, &mut self.frame);
+            scene.draw(&mut gpu, self.marks, aspect, &mut self.frame);
         }
         self.renderer.render(&self.frame)
     }
