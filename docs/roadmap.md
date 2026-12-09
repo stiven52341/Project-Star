@@ -1912,13 +1912,14 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               - [ ] T4c. A `compression` setting in the `.image` file and in
                 the inspector's “On 3D meshes” section, off by default;
                 the result is kept in a cache of the project and made
-                again when the image or its settings change. Not started
-                (stopped on 2026-12-08); proposed split, one part per
-                go, to agree with the owner when resuming:
-                - T4c1. The setting: `TextureImport` gains `compression`
-                  (off, or a quality: fast, normal, high) in the `.image`
-                  file, validated, and a row in the inspector's “On 3D
-                  meshes” section. Nothing is compressed yet.
+                again when the image or its settings change. Split agreed
+                with the owner on 2026-12-08, one part per go:
+                - [x] T4c1. The setting: `TextureImport` gains `compression`
+                  (`Option<CompressionQuality>`: off, or fast, normal,
+                  high) written `compression = "normal"` in the `.image`
+                  file (left out while off, an unknown quality is an
+                  error), and a “Compression” row in the inspector's “On
+                  3D meshes” section. Nothing is compressed yet.
                 - T4c2. The editor makes the cache: for every image
                   with compression on, the KTX2 files of each format
                   (BC7, ASTC 4x4, ETC2) from the engine's mipmaps, made

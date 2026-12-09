@@ -1,5 +1,6 @@
 //! Texts of an image's settings in the inspector, in each language.
 
+use star_engine::star_assets::CompressionQuality;
 use star_engine::star_render::TextureWrap;
 
 use super::{Language, Texts};
@@ -86,6 +87,29 @@ impl Texts {
         )
     }
 
+    pub(crate) const fn compression(&self) -> &'static str {
+        self.pick("Compression", "Compresión")
+    }
+
+    pub(crate) const fn compression_hint(&self) -> &'static str {
+        self.pick(
+            "Compresses the texture for the GPU ahead of time, so it takes about a quarter of the memory and loads faster. Higher qualities look closer to the image but take longer to make",
+            "Comprime la textura para la GPU por adelantado, así ocupa alrededor de una cuarta parte de la memoria y carga más rápido. Las calidades más altas se parecen más a la imagen, pero tardan más en hacerse",
+        )
+    }
+
+    pub(crate) const fn compression_name(
+        &self,
+        compression: Option<CompressionQuality>,
+    ) -> &'static str {
+        match compression {
+            None => self.pick("Off", "Desactivada"),
+            Some(CompressionQuality::Fast) => self.pick("Fast", "Rápida"),
+            Some(CompressionQuality::Normal) => self.pick("Normal", "Normal"),
+            Some(CompressionQuality::High) => self.pick("High quality", "Alta calidad"),
+        }
+    }
+
     pub(crate) const fn image_settings(&self) -> &'static str {
         self.pick("Image settings", "Ajustes de la imagen")
     }
@@ -140,5 +164,10 @@ mod tests {
         assert_eq!(spanish.max_size_name(None), "Sin límite");
         assert_eq!(spanish.max_size_name(Some(1024)), "1024 px");
         assert_eq!(spanish.texture_wrap_name(TextureWrap::Mirror), "Espejo");
+        assert_eq!(spanish.compression_name(None), "Desactivada");
+        assert_eq!(
+            spanish.compression_name(Some(CompressionQuality::High)),
+            "Alta calidad"
+        );
     }
 }

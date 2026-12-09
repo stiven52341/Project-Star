@@ -15,7 +15,7 @@ use star_render::{PixelRegion, Sprite, TextureFilter};
 use crate::image_slices::ImageSlice;
 use crate::scene_file::FilterData;
 use crate::scene_outline::SpriteOutline;
-use crate::texture_import::{TextureImport, WrapData};
+use crate::texture_import::{CompressionData, TextureImport, WrapData};
 
 /// The version of the layout this engine writes and reads.
 const FORMAT_VERSION: u32 = 1;
@@ -111,6 +111,7 @@ impl ImageSettings {
                 mipmaps: file.mipmaps,
                 anisotropy: file.anisotropy,
                 max_size: file.max_size,
+                compression: file.compression.map(Into::into),
             },
         };
         settings.validate()?;
@@ -135,6 +136,7 @@ impl ImageSettings {
             mipmaps: self.texture.mipmaps,
             anisotropy: self.texture.anisotropy,
             max_size: self.texture.max_size,
+            compression: self.texture.compression.map(Into::into),
         };
         toml::to_string(&file)
             .map_err(|error| invalid(&format!("cannot write the image settings: {error}")))
@@ -259,6 +261,8 @@ struct SettingsFile {
     anisotropy: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     max_size: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    compression: Option<CompressionData>,
     #[serde(rename = "slice", default, skip_serializing_if = "Vec::is_empty")]
     slices: Vec<SliceData>,
 }
@@ -327,6 +331,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
+    use star_assets::CompressionQuality;
     use star_render::{Color, SpriteSheet, TextureWrap};
 
     use super::*;
@@ -351,6 +356,7 @@ mod tests {
                 mipmaps: false,
                 anisotropy: 4,
                 max_size: Some(512),
+                compression: Some(CompressionQuality::High),
             },
         }
     }
@@ -394,7 +400,10 @@ mod tests {
         assert!(text.contains("filter = \"pixelated\""), "{text}");
         assert!(text.contains("pixels_per_unit = 32.0"), "{text}");
         assert!(
-            text.contains("wrap = \"mirror\"\nmipmaps = false\nanisotropy = 4\nmax_size = 512"),
+            text.contains(
+                "wrap = \"mirror\"\nmipmaps = false\nanisotropy = 4\nmax_size = 512\n\
+                 compression = \"high\""
+            ),
             "{text}"
         );
         assert!(
@@ -412,7 +421,9 @@ mod tests {
         let written = ImageSettings::default().to_text().unwrap();
         assert!(!written.contains("wrap"), "{written}");
         assert!(!written.contains("mipmaps"), "{written}");
+        assert!(!written.contains("compression"), "{written}");
         assert!(ImageSettings::from_text("format = 1\nanisotropy = 3").is_err());
+        assert!(ImageSettings::from_text("format = 1\ncompression = \"best\"").is_err());
     }
 
     #[test]

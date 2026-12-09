@@ -1,9 +1,10 @@
 //! How an image becomes a texture on 3D surfaces (meshes): what it shows
 //! beyond its edges, whether it has mipmaps, how sharp it stays at a
-//! slant and how big it may be. Part of an image's settings; sprites take
+//! slant, how big it may be and whether it is compressed for the GPU. Part of an image's settings; sprites take
 //! their textures as they always did.
 
 use serde::{Deserialize, Serialize};
+use star_assets::CompressionQuality;
 use star_core::{EngineError, EngineResult};
 use star_render::{MAX_ANISOTROPY, TextureFilter, TextureOptions, TextureWrap};
 
@@ -26,17 +27,21 @@ pub struct TextureImport {
     /// The longest a side may be, one of [`MAX_SIZE_CHOICES`]; `None`
     /// keeps every pixel.
     pub max_size: Option<u32>,
+    /// How hard it is compressed for the GPU ahead of time; `None` keeps
+    /// its pixels as they are.
+    pub compression: Option<CompressionQuality>,
 }
 
 impl Default for TextureImport {
-    /// Tiled, with mipmaps, one sample, every pixel kept: what 3D
-    /// surfaces usually want.
+    /// Tiled, with mipmaps, one sample, every pixel kept, not compressed:
+    /// what 3D surfaces usually want, and compressing takes time.
     fn default() -> Self {
         Self {
             wrap: TextureWrap::Repeat,
             mipmaps: true,
             anisotropy: 1,
             max_size: None,
+            compression: None,
         }
     }
 }
@@ -109,6 +114,35 @@ impl From<TextureWrap> for WrapData {
     }
 }
 
+/// How hard a texture is compressed, as written in files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum CompressionData {
+    Fast,
+    Normal,
+    High,
+}
+
+impl From<CompressionData> for CompressionQuality {
+    fn from(data: CompressionData) -> Self {
+        match data {
+            CompressionData::Fast => Self::Fast,
+            CompressionData::Normal => Self::Normal,
+            CompressionData::High => Self::High,
+        }
+    }
+}
+
+impl From<CompressionQuality> for CompressionData {
+    fn from(quality: CompressionQuality) -> Self {
+        match quality {
+            CompressionQuality::Fast => Self::Fast,
+            CompressionQuality::Normal => Self::Normal,
+            CompressionQuality::High => Self::High,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +155,11 @@ mod tests {
         assert_eq!(options.wrap, TextureWrap::Repeat);
         assert!(options.mipmaps);
         assert_eq!((options.anisotropy, options.max_size), (1, None));
+    }
+
+    #[test]
+    fn textures_are_not_compressed_by_default() {
+        assert_eq!(TextureImport::default().compression, None);
     }
 
     #[test]
@@ -140,6 +179,19 @@ mod tests {
     fn wraps_are_written_as_they_are_read() {
         for wrap in [TextureWrap::Clamp, TextureWrap::Repeat, TextureWrap::Mirror] {
             assert_eq!(TextureWrap::from(WrapData::from(wrap)), wrap);
+        }
+    }
+
+    #[test]
+    fn compressions_are_written_as_they_are_read() {
+        let qualities = [
+            CompressionQuality::Fast,
+            CompressionQuality::Normal,
+            CompressionQuality::High,
+        ];
+        for quality in qualities {
+            let data = CompressionData::from(quality);
+            assert_eq!(CompressionQuality::from(data), quality);
         }
     }
 }
