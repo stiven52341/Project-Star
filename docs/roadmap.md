@@ -1885,6 +1885,17 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             not tip over, walks on the ground relative to the game's
             `camera_3d` (its own turn without one), jumps from a floor and
             faces where it walks.
+            Split with the owner on 2026-12-08, since StarScript lacked
+            what it needs (each compiled and interpreted, with a
+            conformance program):
+        - [x] MV3a. Trigonometry: `sin()`, `cos()` and `atan2(x)` on
+              `float` and `double`, as `sqrt()` (conformance program
+              `trigonometry`).
+        - [ ] MV3b. `Scene.camera_3d() -> Camera3D?` and
+              `Scene.camera() -> Camera2D?`: the game's cameras from any
+              script, `null` in a console program.
+        - [ ] MV3c. The `Character3D` template, in "Script from a
+              template" for 3D projects.
       - Left for Phase 16: the kinematic character controller of 16a
         (sliding along walls, steps and slopes without bouncing), a
         first-person mouse camera (needs mouse movement and a locked

@@ -527,10 +527,15 @@ class Player extends Node {
 | Type | Methods |
 |------|---------|
 | `short`, `int`, `bigint` | `abs()` `min(x)` `max(x)` `to_string()` |
-| `float`, `double` | `abs()` `min(x)` `max(x)` `floor()` `ceil()` `round()` `sqrt()` `to_string()` |
+| `float`, `double` | `abs()` `min(x)` `max(x)` `floor()` `ceil()` `round()` `sqrt()` `sin()` `cos()` `atan2(x)` `to_string()` |
 | `bool` | `to_string()` |
 | `string` | `length()` `is_empty()` `contains(s)` `to_upper()` `to_lower()` `to_string()` |
 | `[T]` | `length()` `is_empty()` `contains(x)` `push(x)` `pop() -> T?` `clear()` |
+
+Angles are in radians. `sin()` and `cos()` take an angle; `y.atan2(x)` gives the
+angle, from -π to π, of the direction `(x, y)` from the `+x` axis towards
+`+y` (a forward direction `(dx, dz)` on the ground, with forward `-z`, has
+the yaw `(-dx).atan2(-dz)`).
 
 There are no global functions: everything is a method of some class.
 

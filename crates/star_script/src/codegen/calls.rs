@@ -368,7 +368,9 @@ fn pointer_field(method: &str) -> Option<&'static str> {
 /// The type of the argument of a builtin method, if it takes one.
 fn builtin_parameter(method: BuiltinMethod, receiver: &Type) -> Option<Type> {
     match (method, receiver) {
-        (BuiltinMethod::Min | BuiltinMethod::Max, _) => Some(receiver.clone()),
+        (BuiltinMethod::Min | BuiltinMethod::Max | BuiltinMethod::Atan2, _) => {
+            Some(receiver.clone())
+        }
         (BuiltinMethod::Contains | BuiltinMethod::Push, Type::List(element)) => {
             Some((**element).clone())
         }
@@ -395,6 +397,9 @@ fn builtin_code(
         (Method::Ceil, _) => format!("({receiver}).ceil()"),
         (Method::Round, _) => format!("({receiver}).round()"),
         (Method::Sqrt, _) => format!("({receiver}).sqrt()"),
+        (Method::Sin, _) => format!("({receiver}).sin()"),
+        (Method::Cos, _) => format!("({receiver}).cos()"),
+        (Method::Atan2, _) => format!("({receiver}).atan2({argument})"),
         (Method::ToString, Type::Float | Type::Double) => {
             format!("{RUNTIME}::float_to_string({receiver})")
         }

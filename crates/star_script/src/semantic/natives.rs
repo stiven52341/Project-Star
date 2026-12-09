@@ -1178,6 +1178,13 @@ pub enum BuiltinMethod {
     Round,
     /// `sqrt()`: square root.
     Sqrt,
+    /// `sin()`: sine of an angle in radians.
+    Sin,
+    /// `cos()`: cosine of an angle in radians.
+    Cos,
+    /// `y.atan2(x)`: the angle in radians, from -π to π, of the direction
+    /// `(x, y)` from the `+x` axis towards `+y`.
+    Atan2,
     /// `to_string()`: the value as text.
     ToString,
     /// `length()`: number of characters or elements.
@@ -1198,7 +1205,7 @@ pub enum BuiltinMethod {
     Clear,
 }
 
-const BUILTIN_METHODS: [(&str, BuiltinMethod); 16] = [
+const BUILTIN_METHODS: [(&str, BuiltinMethod); 19] = [
     ("abs", BuiltinMethod::Abs),
     ("min", BuiltinMethod::Min),
     ("max", BuiltinMethod::Max),
@@ -1206,6 +1213,9 @@ const BUILTIN_METHODS: [(&str, BuiltinMethod); 16] = [
     ("ceil", BuiltinMethod::Ceil),
     ("round", BuiltinMethod::Round),
     ("sqrt", BuiltinMethod::Sqrt),
+    ("sin", BuiltinMethod::Sin),
+    ("cos", BuiltinMethod::Cos),
+    ("atan2", BuiltinMethod::Atan2),
     ("to_string", BuiltinMethod::ToString),
     ("length", BuiltinMethod::Length),
     ("is_empty", BuiltinMethod::IsEmpty),
@@ -1272,8 +1282,9 @@ fn builtin_signature(receiver: &Type, method: BuiltinMethod) -> Option<(Vec<Type
         }
         (
             Type::Float | Type::Double,
-            Method::Floor | Method::Ceil | Method::Round | Method::Sqrt,
+            Method::Floor | Method::Ceil | Method::Round | Method::Sqrt | Method::Sin | Method::Cos,
         ) => (vec![], receiver.clone()),
+        (Type::Float | Type::Double, Method::Atan2) => (vec![receiver.clone()], receiver.clone()),
         (value, Method::ToString) if value.is_numeric() => (vec![], Type::String),
         (Type::Bool | Type::String, Method::ToString)
         | (Type::String, Method::ToUpper | Method::ToLower) => (vec![], Type::String),
@@ -1328,6 +1339,12 @@ mod tests {
         assert!(builtin_method(&Type::Int, "explode").is_none());
         assert!(builtin_method(&Type::Short, "abs").is_some());
         assert!(builtin_method(&Type::Double, "sqrt").is_some());
+        assert!(builtin_method(&Type::Float, "sin").is_some());
+        assert!(builtin_method(&Type::Int, "cos").is_none());
+        assert_eq!(
+            builtin_method(&Type::Double, "atan2").map(|atan2| atan2.parameters),
+            Some(vec![Type::Double])
+        );
         assert!(builtin_method(&Type::BigInt, "to_string").is_some());
     }
 }

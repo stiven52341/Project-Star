@@ -89,6 +89,12 @@ fn number_method(
         (Method::Round, Value::Double(value), None) => Value::Double(value.round()),
         (Method::Sqrt, Value::Float(value), None) => Value::Float(value.sqrt()),
         (Method::Sqrt, Value::Double(value), None) => Value::Double(value.sqrt()),
+        (Method::Sin, Value::Float(value), None) => Value::Float(value.sin()),
+        (Method::Sin, Value::Double(value), None) => Value::Double(value.sin()),
+        (Method::Cos, Value::Float(value), None) => Value::Float(value.cos()),
+        (Method::Cos, Value::Double(value), None) => Value::Double(value.cos()),
+        (Method::Atan2, Value::Float(y), Some(Value::Float(x))) => Value::Float(y.atan2(x)),
+        (Method::Atan2, Value::Double(y), Some(Value::Double(x))) => Value::Double(y.atan2(x)),
         _ => return Err(WRONG_RECEIVER),
     })
 }

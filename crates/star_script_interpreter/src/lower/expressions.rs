@@ -939,7 +939,9 @@ const fn number_type(ty: &Type) -> Option<NumberType> {
 /// The type of the argument of a builtin method, if it takes one.
 fn builtin_parameter(method: BuiltinMethod, receiver: &Type) -> Option<Type> {
     match (method, receiver) {
-        (BuiltinMethod::Min | BuiltinMethod::Max, _) => Some(receiver.clone()),
+        (BuiltinMethod::Min | BuiltinMethod::Max | BuiltinMethod::Atan2, _) => {
+            Some(receiver.clone())
+        }
         (BuiltinMethod::Contains | BuiltinMethod::Push, Type::List(element)) => {
             Some((**element).clone())
         }
