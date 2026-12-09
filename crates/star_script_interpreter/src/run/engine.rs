@@ -285,7 +285,11 @@ fn camera_slot(camera: &Camera2dFields, field: EngineField) -> Option<Slot<'_>> 
 
 fn camera_3d_slot(camera: &Camera3dFields, field: EngineField) -> Option<Slot<'_>> {
     Some(match field {
+        EngineField::Projection => Slot::Text(&camera.projection),
         EngineField::Fov => Slot::Float(&camera.fov),
+        EngineField::Size => Slot::Float(&camera.size),
+        EngineField::ObliqueAngle => Slot::Float(&camera.oblique_angle),
+        EngineField::ObliqueDepth => Slot::Float(&camera.oblique_depth),
         EngineField::Main => Slot::Bool(&camera.main),
         _ => return None,
     })

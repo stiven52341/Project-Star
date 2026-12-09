@@ -1010,12 +1010,17 @@ fn add_light_2d_class(classes: &mut ClassTable, node: ClassId, color: ClassId) -
 }
 
 /// `Camera3D`: a 3D node the game is seen from, when it is the game's
-/// `camera_3d`; a `current` one becomes it when it enters the game's tree.
+/// `camera_3d`, in perspective or in a parallel `projection`; a `main` one
+/// becomes it when it enters the game's tree.
 fn add_camera_3d_class(classes: &mut ClassTable, node_3d: ClassId) -> ClassId {
     let mut camera = ClassInfo::new(CAMERA_3D_CLASS.to_owned(), ClassOrigin::Native);
     camera.base = Some(node_3d);
     camera.fields = vec![
+        native_field("projection", Type::String),
         native_field("fov", Type::Float),
+        native_field("size", Type::Float),
+        native_field("oblique_angle", Type::Float),
+        native_field("oblique_depth", Type::Float),
         native_field("main", Type::Bool),
     ];
     camera.constructor = Some(native_constructor(&[("name", Type::String)]));

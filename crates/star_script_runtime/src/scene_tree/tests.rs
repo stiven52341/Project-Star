@@ -4,7 +4,8 @@ use super::*;
 use crate::List;
 use crate::scene_fields::SceneValue;
 use crate::scenes::{
-    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneSprite, SceneTransform, SceneTransform3D,
+    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneSprite, SceneTransform,
+    SceneTransform3D,
 };
 use crate::test_host::TestHost;
 
@@ -214,6 +215,27 @@ fn cameras_take_their_settings() {
     let camera = built.camera.as_ref().expect("a camera");
     assert!(camera.main.get());
     assert!((camera.view_height.get() - 4.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn cameras_3d_take_their_projection() {
+    let mut eye = node("Eye", None, None);
+    eye.camera_3d = Some(SceneCamera3D {
+        projection: "oblique".to_owned(),
+        fov: 1.0,
+        size: 6.0,
+        oblique_angle: 0.5,
+        oblique_depth: 1.0,
+        main: false,
+    });
+
+    let built = build::<TestHost>(&[eye]).expect("built");
+
+    let camera = built.camera_3d.as_ref().expect("a 3D camera");
+    assert_eq!(camera.projection.get(), "oblique");
+    assert!((camera.size.get() - 6.0).abs() < f32::EPSILON);
+    assert!((camera.oblique_angle.get() - 0.5).abs() < f32::EPSILON);
+    assert!((camera.oblique_depth.get() - 1.0).abs() < f32::EPSILON);
 }
 
 #[test]

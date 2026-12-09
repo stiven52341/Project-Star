@@ -58,7 +58,15 @@ pub fn set_property<H: Host>(node: &H::Node, name: &str, value: &SceneValue) -> 
         })
         .or_else(|| {
             H::as_camera_3d(node).and_then(|camera| match name {
+                "projection" => Some(set_text(&H::camera_3d(&camera).projection, name, value)),
                 "fov" => Some(set_float(&H::camera_3d(&camera).fov, name, value)),
+                "size" => Some(set_float(&H::camera_3d(&camera).size, name, value)),
+                "oblique_angle" => {
+                    Some(set_float(&H::camera_3d(&camera).oblique_angle, name, value))
+                }
+                "oblique_depth" => {
+                    Some(set_float(&H::camera_3d(&camera).oblique_depth, name, value))
+                }
                 _ => None,
             })
         });
@@ -115,7 +123,11 @@ pub fn property<H: Host>(node: &H::Node, name: &str) -> Result<SceneValue, Strin
         })
         .or_else(|| {
             H::as_camera_3d(node).and_then(|camera| match name {
+                "projection" => Some(SceneValue::Text(H::camera_3d(&camera).projection.get())),
                 "fov" => Some(float(&H::camera_3d(&camera).fov)),
+                "size" => Some(float(&H::camera_3d(&camera).size)),
+                "oblique_angle" => Some(float(&H::camera_3d(&camera).oblique_angle)),
+                "oblique_depth" => Some(float(&H::camera_3d(&camera).oblique_depth)),
                 _ => None,
             })
         });
@@ -354,6 +366,33 @@ mod tests {
         let sprite = hero.sprite.as_ref().unwrap();
         assert_eq!(sprite.frame.get(), 3);
         assert_eq!(sprite.color.get(), [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn camera_3d_projections_are_set_and_read_by_name() {
+        let mut eye = TestNode::new("Eye");
+        eye.camera_3d = Some(crate::node_classes::Camera3dFields::new());
+        let eye = Rc::new(eye);
+        let oblique = SceneValue::Text("oblique".to_owned());
+
+        set_property::<TestHost>(&eye, "projection", &oblique).unwrap();
+        set_property::<TestHost>(&eye, "size", &SceneValue::Float(4.0)).unwrap();
+        set_property::<TestHost>(&eye, "oblique_angle", &SceneValue::Float(1.5)).unwrap();
+        set_property::<TestHost>(&eye, "oblique_depth", &SceneValue::Float(1.0)).unwrap();
+
+        assert_eq!(property::<TestHost>(&eye, "projection"), Ok(oblique));
+        assert_eq!(
+            property::<TestHost>(&eye, "size"),
+            Ok(SceneValue::Float(4.0))
+        );
+        assert_eq!(
+            property::<TestHost>(&eye, "oblique_angle"),
+            Ok(SceneValue::Float(1.5))
+        );
+        assert_eq!(
+            property::<TestHost>(&eye, "oblique_depth"),
+            Ok(SceneValue::Float(1.0))
+        );
     }
 
     #[test]

@@ -574,7 +574,7 @@ const LIGHT: NodeClass = NodeClass {
 
 const CAMERA_3D: NodeClass = NodeClass {
     name: "Camera3D",
-    about: "how wide it sees, in radians, and whether it becomes the game's 3D camera when it enters the game's tree",
+    about: "how it flattens the world, how much it sees and whether it becomes the game's 3D camera when it enters the game's tree",
     ancestors: &["Node", "Node3D"],
     fields: "::star_script_runtime::node_classes::Camera3dFields",
     new_fields: "Fields::new()",

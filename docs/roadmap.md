@@ -2030,7 +2030,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `size`, `oblique_angle`, `oblique_depth`), played by games and
             seen in the editor's preview, with a parallel camera drawn as
             the rectangle it frames.
-      - [ ] CP2. StarScript: `projection`, `size`, `oblique_angle` and
+      - [x] CP2. StarScript: `projection`, `size`, `oblique_angle` and
             `oblique_depth` of `Camera3D`, compiled and interpreted, with
             their conformance test.
       - [ ] CP3. Editor: the projection's fields in the inspector, and a

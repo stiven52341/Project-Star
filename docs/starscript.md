@@ -553,7 +553,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Model` (extends `Node3D`) | `init(name: string, file: string)`; field `file: string`: the `.glb` or `.gltf` of the assets it shows, every mesh and material of it, placed and turned as the node (decision 83). A file that cannot be read is a warning, once, and the node shows nothing. A scene's model is a `[node.model]` (`file = "chars/knight.glb"`) |
 | `SoundPlayer` (extends `Node`) | `init(name: string, sound: string)`; fields `sound: string`: the sound file it plays, `volume: float` (1.0), `looping: bool` (`false`), `play_on_start: bool` (`true`), `group: string` (`""`), `spatial: bool` (`false`): whether it is heard from where it is, quieter with its distance to the camera (as loud as it plays within `near: float` (1.0), silent beyond `far: float` (20.0), fading between them) and panned to the side it is on; `play()`: plays its sound from the beginning (stopping the one it played), `stop()`, `is_playing() -> bool`. A player that plays on start plays the frame it starts, before its `start()`; removing it from the tree stops its sound (decision 87) |
 | `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2), `shadows: bool` (false), `shadow_resolution: int` (1024) |
-| `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `fov: float` (about 1.047 radians: 60°), `main: bool` (`false`) |
+| `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `projection: string` (`"perspective"`; or `"orthographic"`, `"oblique"`), `fov: float` (about 1.047 radians: 60°), `size: float` (`10.0`), `oblique_angle: float` (about 0.785 radians: 45°), `oblique_depth: float` (`0.5`), `main: bool` (`false`) |
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
 | `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec2`, `dot(other: Vec2) -> float`, `distance_to(other: Vec2) -> float`, `lerp(to: Vec2, weight: float) -> Vec2`, `angle() -> float`, `rotated(angle: float) -> Vec2`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` |
 | `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec3`, `dot(other: Vec3) -> float`, `distance_to(other: Vec3) -> float`, `lerp(to: Vec3, weight: float) -> Vec3`, `cross(other: Vec3) -> Vec3`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `FORWARD`, `BACK` |
@@ -804,7 +804,8 @@ class Space extends Game {
   `rotation`, `scale_x`, `scale_y`, `visible`; a bone's `length`; `z`, `pitch`, `yaw`,
   `scale_z` of a `Node3D`; a sprite's `texture`, `width`, `height`,
   `layer`, `pixelated`, `color`, `columns`, `rows`, `frame`; a mesh's or a
-  light's numbers and `color`; a camera's `view_height` or `fov`) or else
+  light's numbers and `color`; a camera's `view_height`, `projection`, `fov`, `size`, `oblique_angle` or
+  `oblique_depth`) or else
   an `export` field of its class. Keys take the values scenes give fields:
   `true`/`false`, whole numbers, decimals, texts, colors (`[r, g, b,
   a]`) and vectors (`[x, y]`, `[x, y, z]`); all the keys of a track are of
@@ -1212,10 +1213,19 @@ class World3D extends Game {
   Scenes keep both (`shadows = true` and `shadow_resolution` in
   `[node.light]`).
   `ambient` lights everything a little, from no direction.
-- With a `camera_3d` the game is drawn in perspective from where that
-  camera is in the world (so it follows its parents), looking along its
-  -z; `fov` is how wide it sees, from bottom to top, in radians. Its roll
-  is ignored. `camera_3d` wins over `camera`; with a 3D camera,
+- With a `camera_3d` the game is drawn from where that camera is in the
+  world (so it follows its parents), looking along its -z, as its
+  `projection` says. In `"perspective"` distant things look smaller, and
+  `fov` is how wide it sees, from bottom to top, in radians. In
+  `"orthographic"` and `"oblique"` things keep their size at any
+  distance, the camera sees as far behind it as in front of it (it only
+  marks the middle of the view), and `size` is how many world units it
+  shows from bottom to top; `"oblique"` also draws what is farther than
+  the camera moved `oblique_depth` units for each unit of depth towards
+  `oblique_angle` on the screen, in radians from the right towards the
+  top (`1.0` is a cavalier view, `0.5` a cabinet one). A word that names
+  no projection is shown in perspective, and sizes that show nothing are
+  kept at the least that can be shown. Its roll is ignored. `camera_3d` wins over `camera`; with a 3D camera,
   `Input.pointer_x` and `pointer_y` are not known (`has_pointer()` is
   `false`).
 - The `body` of a `Node3D` is a body of the 3D physics: `Body.sphere`,
@@ -1235,7 +1245,8 @@ class World3D extends Game {
 - `Scene.load` builds 3D nodes too: a node with `[node.transform_3d]` is a
   `Node3D`, with `[node.mesh]` a `Mesh` and with `[node.light]` a `Light`
   (or the class it names, which must extend them); `[node.body_3d]` gives
-  its body. A node with `[node.camera_3d]` (`fov` in radians, `main`)
+  its body. A node with `[node.camera_3d]` (`projection`, `fov` in radians,
+  `size`, `oblique_angle`, `oblique_depth`, `main`)
   is a `Camera3D`, as `class = "Camera3D"` is. The divisions of a sphere
   are not kept.
 

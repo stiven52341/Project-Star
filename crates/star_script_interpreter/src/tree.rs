@@ -336,8 +336,13 @@ pub(crate) enum EngineField {
     Pitch,
     Yaw,
     ScaleZ,
-    /// `fov` of `Camera3D`.
+    /// `projection`, `fov`, `size`, `oblique_angle` and `oblique_depth`
+    /// of `Camera3D`.
+    Projection,
     Fov,
+    Size,
+    ObliqueAngle,
+    ObliqueDepth,
     /// `metallic` and `roughness` of `Mesh` (its other fields are those of
     /// `Sprite` and `Body`).
     Metallic,
