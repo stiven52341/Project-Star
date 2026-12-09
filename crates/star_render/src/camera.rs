@@ -5,6 +5,8 @@ use std::f32::consts::FRAC_PI_3;
 use star_math::{Mat4, Vec2, Vec3};
 use star_platform::WindowSize;
 
+use crate::screen_fit::ScreenFit;
+
 /// Closest distance to the camera that is still drawn.
 const NEAR_PLANE: f32 = 0.1;
 /// Farthest distance from the camera that is still drawn.
@@ -94,6 +96,23 @@ impl Camera {
         }
     }
 
+    /// This camera as it shows on a screen `aspect` wide for its height,
+    /// for a game made as `fit` says: a taller view if the screen is
+    /// taller than the game's and the width is kept.
+    #[must_use]
+    pub fn fitted(self, fit: ScreenFit, aspect: f32) -> Self {
+        let scale = fit.view_scale(aspect);
+        let projection = match self.projection {
+            Projection::Orthographic { view_height } => Projection::Orthographic {
+                view_height: view_height * scale,
+            },
+            Projection::Perspective { vertical_fov } => Projection::Perspective {
+                vertical_fov: 2.0 * ((vertical_fov / 2.0).tan() * scale).atan(),
+            },
+        };
+        Self { projection, ..self }
+    }
+
     /// Matrix that takes world coordinates to the screen.
     ///
     /// Returns `None` if `position` equals `target` or the camera looks
@@ -166,6 +185,7 @@ impl Default for Camera {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screen_fit::FitMode;
 
     #[test]
     fn cameras_follow_the_place_they_are_given() {
@@ -198,6 +218,27 @@ mod tests {
         let top = matrix.transform_point(Vec3::new(0.0, 2.0, 0.0));
 
         assert!((top.y - 1.0).abs() < EPSILON);
+    }
+
+    #[test]
+    fn fitted_cameras_show_the_game_s_width_on_taller_screens() {
+        let fit = ScreenFit::new(FitMode::KeepWidth, (16, 9));
+        let flat = Camera::new_2d(9.0).fitted(fit, 4.0 / 3.0);
+        let solid = Camera::new_3d(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO).fitted(fit, 4.0 / 3.0);
+
+        let Projection::Orthographic { view_height } = flat.projection else {
+            panic!("a 2D camera stays orthographic");
+        };
+        assert!((view_height - 12.0).abs() < 1e-5);
+        let Projection::Perspective { vertical_fov } = solid.projection else {
+            panic!("a 3D camera stays perspective");
+        };
+        let wide_width = (DEFAULT_VERTICAL_FOV / 2.0).tan() * 16.0 / 9.0;
+        assert!(((vertical_fov / 2.0).tan() * 4.0 / 3.0 - wide_width).abs() < 1e-5);
+        assert_eq!(
+            Camera::new_2d(9.0).fitted(ScreenFit::default(), 4.0 / 3.0),
+            Camera::new_2d(9.0)
+        );
     }
 
     #[test]

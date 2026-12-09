@@ -133,7 +133,9 @@ fn play_game(
         .with_fps_shown(fps_shown)
         .with_sound_groups(project.settings().sound_groups.clone());
     let (width_part, height_part) = project.settings().aspect.parts();
-    let app = app.with_aspect(width_part, height_part);
+    let app = app
+        .with_aspect(width_part, height_part)
+        .with_fit_mode(project::fit_mode(project.settings().adapt));
     let app = match project
         .settings()
         .max_shadow_resolution

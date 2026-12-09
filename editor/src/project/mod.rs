@@ -1,5 +1,6 @@
 //! Game projects: their settings and how they are created and opened.
 
+mod adapt;
 mod aspect;
 mod asset_kinds;
 mod creation;
@@ -17,6 +18,7 @@ mod sound_groups;
 #[cfg(test)]
 mod test_support;
 
+pub(crate) use adapt::{read_adapt, set_adapt};
 pub(crate) use aspect::{read_aspect, set_aspect};
 pub(crate) use asset_kinds::{
     BLUEPRINT_EXTENSION, FRAMES_EXTENSION, KEYFRAMES_EXTENSION, RUST_EXTENSION, SCENE_EXTENSION,

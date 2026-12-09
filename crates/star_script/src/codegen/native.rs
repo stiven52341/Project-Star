@@ -7,7 +7,7 @@
 use super::conversions::RUNTIME;
 use super::native_nodes;
 use super::writer::Writer;
-use crate::{AspectProfile, GameSettings, InputAction, ShowFps};
+use crate::{AspectProfile, GameSettings, InputAction, ScreenAdapt, ShowFps};
 
 /// The crate that connects StarScript's runtime with the engine.
 const SCRIPT_ENGINE: &str = "::star_script_engine";
@@ -1415,6 +1415,13 @@ pub(super) fn game_entry_point(
         let (width, height) = settings.aspect.parts();
         format!("\n        .with_aspect({width}, {height})")
     };
+    let fit_mode = match settings.adapt {
+        ScreenAdapt::KeepHeight => "",
+        ScreenAdapt::KeepWidth => {
+            "\n        .with_fit_mode(::star_engine::prelude::FitMode::KeepWidth)"
+        }
+        ScreenAdapt::Expand => "\n        .with_fit_mode(::star_engine::prelude::FitMode::Expand)",
+    };
     let main = format!(
         "
 /// Starts the program: runs the game in a window of the engine.
@@ -1435,7 +1442,7 @@ fn run_() -> ::star_engine::star_core::EngineResult<()> {{
         .with_title({title})
         .with_actions(actions_)
         .with_fps_shown({fps_shown})
-        .with_sound_groups(::std::vec![{sound_groups}]){shadow_limit}{aspect};
+        .with_sound_groups(::std::vec![{sound_groups}]){shadow_limit}{aspect}{fit_mode};
     {SCRIPT_ENGINE}::game::run::<crate::classes::Host_>(app_, &ACTION_NAMES_, || {{
         let game_: crate::classes::Game::Ref = {new_game};
         ::std::result::Result::Ok(game_)

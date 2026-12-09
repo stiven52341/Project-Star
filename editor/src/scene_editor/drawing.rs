@@ -7,7 +7,7 @@ use star_engine::MeshFile;
 use star_engine::prelude::{
     Affine2, AmbientLight, Camera, Color, DirectionalLight, Frame, GlobalTransform2D,
     GlobalTransform3D, MAX_LIGHTS, Mat4, Material, Mesh3dId, MeshId, MeshShape, SceneOutline,
-    SpriteNode, TextureFilter, TextureId, TextureRegion, Vec2, Vec3, Vertex,
+    ScreenFit, SpriteNode, TextureFilter, TextureId, TextureRegion, Vec2, Vec3, Vertex,
 };
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::PixelRegion;
@@ -34,6 +34,23 @@ const PLANE_MARK_THICKNESS: f32 = 0.02;
 /// How far from a 3D camera the base of the pyramid it sees is drawn, in
 /// world units.
 const CAMERA_PYRAMID_DEPTH: f32 = 1.0;
+
+/// The screen the game's cameras are seen on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct GameScreen {
+    /// Its width over its height.
+    pub(crate) aspect: f32,
+    /// How the game adapts to it.
+    pub(crate) fit: ScreenFit,
+}
+
+impl GameScreen {
+    /// How many times the height of a camera's view it shows: more than
+    /// once if it is taller than the game's and the game keeps its width.
+    fn view_scale(self) -> f32 {
+        self.fit.view_scale(self.aspect)
+    }
+}
 
 /// What the drawing needs from the GPU: the textures of image files and
 /// the meshes of shapes, made once each. `None` if they cannot be made;
@@ -85,15 +102,14 @@ pub(crate) struct Marks {
 }
 
 /// Adds to `frame` what the nodes of `outline` show, where the game would
-/// show them, what their cameras see (on a screen `aspect` wide for its
-/// height) and their spots light, the shapes of their bodies, and the mark
-/// of the node `selected`.
+/// show them, what their cameras see (on `screen`) and their spots light,
+/// the shapes of their bodies, and the mark of the node `selected`.
 pub(crate) fn draw_scene(
     outline: &SceneOutline,
     selected: Option<usize>,
     gpu: &mut impl SceneGpu,
     marks: Marks,
-    aspect: f32,
+    screen: GameScreen,
     frame: &mut Frame,
 ) {
     let nodes = outline.nodes();
@@ -124,13 +140,13 @@ pub(crate) fn draw_scene(
             draw_light_2d_reach(light, global, marks, frame);
         }
         if let (Some(camera), Some(global)) = (node.camera, place.flat) {
-            draw_camera_2d(camera, global, marks, aspect, frame);
+            draw_camera_2d(camera, global, marks, screen, frame);
         }
         if let (Some(bone), Some(global)) = (node.bone, place.flat) {
             draw_bone(bone, global, marks, frame);
         }
         if let (Some(camera), Some(global)) = (node.camera_3d, place.solid) {
-            draw_camera_3d(camera, global, marks, aspect, frame);
+            draw_camera_3d(camera, global, marks, screen, frame);
         }
         if let (Some(LightNode::Spot { range, angle, .. }), Some(global)) =
             (node.light, place.solid)
@@ -338,18 +354,17 @@ fn draw_model(node: &NodeOutline, global: Mat4, gpu: &mut impl SceneGpu, frame: 
     }
 }
 
-/// The rectangle a 2D camera placed at `global` shows on a screen
-/// `aspect` wide for its height: centered on it, neither turned nor
-/// scaled, as the game shows it.
+/// The rectangle a 2D camera placed at `global` shows on `screen`:
+/// centered on it, neither turned nor scaled, as the game shows it.
 fn draw_camera_2d(
     camera: Camera2dNode,
     global: Affine2,
     marks: Marks,
-    aspect: f32,
+    screen: GameScreen,
     frame: &mut Frame,
 ) {
     let position = GlobalTransform2D::from_affine(global).position();
-    let view = view_size_2d(camera, aspect);
+    let view = view_size_2d(camera, screen);
     let size = Vec3::new(view.x, view.y, 1.0);
     frame.draw(
         marks.view,
@@ -357,24 +372,27 @@ fn draw_camera_2d(
     );
 }
 
-/// The width and height of the world a 2D camera shows on a screen
-/// `aspect` wide for its height.
-fn view_size_2d(camera: Camera2dNode, aspect: f32) -> Vec2 {
-    Vec2::new(camera.view_height * aspect, camera.view_height)
+/// The width and height of the world a 2D camera shows on `screen`.
+fn view_size_2d(camera: Camera2dNode, screen: GameScreen) -> Vec2 {
+    let height = camera.view_height * screen.view_scale();
+    Vec2::new(height * screen.aspect, height)
 }
 
-/// The pyramid a 3D camera placed at `global` sees on a screen `aspect`
-/// wide for its height, a little way along its -z: turned as it is, but
-/// not scaled, as the game sees it.
+/// The pyramid a 3D camera placed at `global` sees on `screen`, a little
+/// way along its -z: turned as it is, but not scaled, as the game sees it.
 fn draw_camera_3d(
     camera: Camera3dNode,
     global: Mat4,
     marks: Marks,
-    aspect: f32,
+    screen: GameScreen,
     frame: &mut Frame,
 ) {
-    let half_height = (camera.fov / 2.0).tan() * CAMERA_PYRAMID_DEPTH;
-    let size = Vec3::new(half_height * aspect, half_height, CAMERA_PYRAMID_DEPTH);
+    let half_height = (camera.fov / 2.0).tan() * CAMERA_PYRAMID_DEPTH * screen.view_scale();
+    let size = Vec3::new(
+        half_height * screen.aspect,
+        half_height,
+        CAMERA_PYRAMID_DEPTH,
+    );
     frame.draw(
         marks.pyramid,
         without_scale(global) * Mat4::from_scale(size),
@@ -657,7 +675,7 @@ fn colored_loop(corners: &[Vec3], color: Color) -> Vec<Vertex> {
 
 #[cfg(test)]
 mod tests {
-    use star_engine::prelude::{Light, ShadowResolution};
+    use star_engine::prelude::{FitMode, Light, ShadowResolution};
 
     use super::*;
 
@@ -719,8 +737,11 @@ mod tests {
         }
     }
 
-    /// The shape of the screen the scenes are drawn for: 16:9.
-    const WIDE: f32 = 16.0 / 9.0;
+    /// The screen the scenes are drawn for: 16:9, the game's.
+    const WIDE: GameScreen = GameScreen {
+        aspect: 16.0 / 9.0,
+        fit: ScreenFit::new(FitMode::KeepHeight, (16, 9)),
+    };
 
     const MARKS: Marks = Marks {
         square: MeshId::from_index(0),
@@ -1035,11 +1056,30 @@ mod tests {
             ..Camera2dNode::default()
         };
 
+        let upright = GameScreen {
+            aspect: 9.0 / 16.0,
+            ..WIDE
+        };
+
         assert_eq!(view_size_2d(camera, WIDE), Vec2::new(16.0, 9.0));
-        assert_eq!(
-            view_size_2d(camera, 9.0 / 16.0),
-            Vec2::new(81.0 / 16.0, 9.0)
-        );
+        assert_eq!(view_size_2d(camera, upright), Vec2::new(81.0 / 16.0, 9.0));
+    }
+
+    #[test]
+    fn cameras_2d_of_games_that_keep_their_width_show_it_on_any_screen() {
+        let camera = Camera2dNode {
+            view_height: 9.0,
+            ..Camera2dNode::default()
+        };
+        let screen = GameScreen {
+            aspect: 4.0 / 3.0,
+            fit: ScreenFit::new(FitMode::KeepWidth, (16, 9)),
+        };
+
+        let size = view_size_2d(camera, screen);
+
+        assert!((size.x - 16.0).abs() < 1e-4);
+        assert!((size.y - 12.0).abs() < 1e-4);
     }
 
     #[test]

@@ -16,7 +16,7 @@ use super::viewport::to_pixels;
 use super::viewport_assets::ViewportAssets;
 use star_script::AspectProfile;
 
-use crate::scene_editor::SceneDocument;
+use crate::scene_editor::{GameScreen, SceneDocument};
 use crate::texts;
 
 /// The longest side of the picture, in points, and the most of the view's
@@ -118,17 +118,16 @@ impl CameraPreview {
         );
     }
 
-    /// Draws what the camera to preview in `scene` sees on a screen
-    /// `aspect` wide for its height, at the size the picture has in `view`
-    /// (with `pixels_per_point`); nothing if the scene has no camera to
-    /// preview.
+    /// Draws what the camera to preview in `scene` sees on `screen`, at
+    /// the size the picture has in `view` (with `pixels_per_point`);
+    /// nothing if the scene has no camera to preview.
     pub(crate) fn render(
         &mut self,
         renderer: &mut OffscreenRenderer,
         assets: &mut ViewportAssets,
         scene: Option<&SceneDocument>,
         view: egui::Rect,
-        aspect: f32,
+        screen: GameScreen,
         pixels_per_point: f32,
     ) {
         let Some((scene, (name, camera))) =
@@ -137,7 +136,7 @@ impl CameraPreview {
             self.shown = None;
             return;
         };
-        let size = preview_rect(view, aspect).size() * pixels_per_point;
+        let size = preview_rect(view, screen.aspect).size() * pixels_per_point;
         if self
             .target
             .resize(renderer, to_pixels(size.x), to_pixels(size.y))
@@ -151,7 +150,12 @@ impl CameraPreview {
                     self.texture_id,
                 );
         }
-        let drawn = self.draw(renderer, assets, scene, camera);
+        let drawn = self.draw(
+            renderer,
+            assets,
+            scene,
+            camera.fitted(screen.fit, screen.aspect),
+        );
         self.shown = Some(
             drawn
                 .map(|()| name.to_owned())

@@ -18,10 +18,10 @@ pub use star_physics::{
 };
 pub use star_platform::TargetPlatform;
 pub use star_render::{
-    AmbientLight, Camera, Color, DirectionalLight, Frame, GraphicsBackend, Image, Light,
+    AmbientLight, Camera, Color, DirectionalLight, FitMode, Frame, GraphicsBackend, Image, Light,
     MAX_LIGHTS, Material, Mesh3dId, MeshData, MeshId, MeshShape, MeshVertex, PointLight,
-    Projection, ShadowResolution, SpotLight, Sprite, TextureFilter, TextureId, TextureRegion,
-    Vertex,
+    Projection, ScreenFit, ShadowResolution, SpotLight, Sprite, TextureFilter, TextureId,
+    TextureRegion, Vertex,
 };
 pub use star_scene::{
     Body2D, Body3D, Children, GlobalTransform2D, GlobalTransform3D, Hierarchy, LightNode, MeshNode,

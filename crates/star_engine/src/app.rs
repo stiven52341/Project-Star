@@ -10,7 +10,7 @@ use star_input::{ActionMap, Input};
 use star_math::Vec2;
 use star_physics::DEFAULT_GRAVITY;
 use star_platform::{TargetPlatform, WindowConfig, WindowSize, run_event_loop};
-use star_render::{Color, GraphicsBackend, RendererConfig, ShadowResolution};
+use star_render::{Color, FitMode, GraphicsBackend, RendererConfig, ShadowResolution};
 
 use crate::fallback_logger;
 use crate::game::{EmptyGame, Game};
@@ -104,11 +104,22 @@ impl App {
         self
     }
 
-    /// Opens the window with the shape `width_part` to `height_part` (16
-    /// to 9, 4 to 3…), as tall as the default window.
+    /// Makes the game for screens `width_part` to `height_part` (16 to 9,
+    /// 4 to 3…): its window opens with that shape, as tall as the default
+    /// window, and windows of other shapes show it as
+    /// [`with_fit_mode`](Self::with_fit_mode) says.
     #[must_use]
     pub const fn with_aspect(mut self, width_part: u32, height_part: u32) -> Self {
         self.window_config.size = WindowSize::of_aspect(width_part, height_part);
+        self.renderer_config.screen_fit.designed = (width_part, height_part);
+        self
+    }
+
+    /// Chooses what windows of another shape than the game's keep of its
+    /// view: its height (the default), its width, or all of it.
+    #[must_use]
+    pub const fn with_fit_mode(mut self, mode: FitMode) -> Self {
+        self.renderer_config.screen_fit.mode = mode;
         self
     }
 
@@ -313,6 +324,8 @@ impl Default for App {
 
 #[cfg(test)]
 mod tests {
+    use star_render::ScreenFit;
+
     use super::*;
 
     #[test]
@@ -324,9 +337,13 @@ mod tests {
 
     #[test]
     fn builder_shapes_the_window() {
-        let app = App::new().with_aspect(4, 3);
+        let app = App::new().with_aspect(4, 3).with_fit_mode(FitMode::Expand);
 
         assert_eq!(app.window_config.size, WindowSize::new(960, 720));
+        assert_eq!(
+            app.renderer_config.screen_fit,
+            ScreenFit::new(FitMode::Expand, (4, 3))
+        );
     }
 
     #[test]

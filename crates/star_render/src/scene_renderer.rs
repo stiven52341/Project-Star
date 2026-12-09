@@ -7,6 +7,7 @@ use crate::compressed_texture::{readable_formats, reads};
 use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
+use crate::screen_fit::ScreenFit;
 use crate::shadow::{CUBE_FACES, FrameShadows, ShadowResolution};
 use crate::shadow_map::begin_shadow_pass;
 use crate::shadow_pipeline::{SUN_VIEW, point_view, spot_view};
@@ -47,6 +48,9 @@ pub(crate) struct SceneRenderer {
     /// How many texels wide shadow maps are at most: what the GPU can
     /// hold, or less if the game says so.
     max_shadow_texels: u32,
+    /// How frames' cameras adapt to targets of another shape than the
+    /// game's.
+    screen_fit: ScreenFit,
 }
 
 impl SceneRenderer {
@@ -82,6 +86,7 @@ impl SceneRenderer {
             surface_meshes: Store::default(),
             textures: Store::default(),
             max_shadow_texels: device.limits().max_texture_dimension_2d,
+            screen_fit: ScreenFit::default(),
             device,
             queue,
             target_format,
@@ -104,6 +109,11 @@ impl SceneRenderer {
             .limits()
             .max_texture_dimension_2d
             .min(resolution.texels());
+    }
+
+    /// Adapts frames' cameras to targets of another shape as `fit` says.
+    pub(crate) const fn fit_screen(&mut self, fit: ScreenFit) {
+        self.screen_fit = fit;
     }
 
     /// How many texels wide shadow maps are at most.
@@ -239,7 +249,8 @@ impl SceneRenderer {
         aspect_ratio: f32,
         frame: &Frame,
     ) -> EngineResult<()> {
-        let view_projection = frame.camera().view_projection(aspect_ratio).ok_or_else(|| {
+        let camera = frame.camera().fitted(self.screen_fit, aspect_ratio);
+        let view_projection = camera.view_projection(aspect_ratio).ok_or_else(|| {
             EngineError::Rendering(
                 "the camera needs distinct position and target, and must not look straight up or down"
                     .to_owned(),
@@ -274,7 +285,7 @@ impl SceneRenderer {
         )?;
         let shadows = FrameShadows::of(
             frame.lights(),
-            frame.camera(),
+            &camera,
             aspect_ratio,
             self.max_shadow_texels,
         );

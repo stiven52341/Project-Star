@@ -2,7 +2,7 @@
 
 use star_engine::prelude::{BodyKind, ShadowResolution, TextureFilter};
 use star_engine::star_assets::BuiltinImage;
-use star_script::{AspectProfile, ShowFps};
+use star_script::{AspectProfile, ScreenAdapt, ShowFps};
 
 use super::{Language, Texts};
 use crate::scene_editor::{LightKind, Space, Tool};
@@ -141,6 +141,35 @@ impl Texts {
             "The shape the game is made for: its window opens with it, and the cameras' views are drawn with it",
             "La forma para la que se hace el juego: su ventana se abre con ella, y las vistas de las cámaras se dibujan con ella",
         )
+    }
+
+    pub(crate) const fn adapt(&self) -> &'static str {
+        self.pick("Other screens", "Otras pantallas")
+    }
+
+    pub(crate) const fn adapt_name(&self, choice: ScreenAdapt) -> &'static str {
+        match choice {
+            ScreenAdapt::KeepHeight => self.pick("Keep the height", "Mantener el alto"),
+            ScreenAdapt::KeepWidth => self.pick("Keep the width", "Mantener el ancho"),
+            ScreenAdapt::Expand => self.pick("Expand", "Expandir"),
+        }
+    }
+
+    pub(crate) const fn adapt_hint(&self, choice: ScreenAdapt) -> &'static str {
+        match choice {
+            ScreenAdapt::KeepHeight => self.pick(
+                "Screens of another shape show the game's height: wider ones show more at the sides, narrower ones less",
+                "Las pantallas de otra forma muestran el alto del juego: las más anchas ven más por los lados, las más estrechas menos",
+            ),
+            ScreenAdapt::KeepWidth => self.pick(
+                "Screens of another shape show the game's width: taller ones show more above and below, wider ones less",
+                "Las pantallas de otra forma muestran el ancho del juego: las más altas ven más arriba y abajo, las más anchas menos",
+            ),
+            ScreenAdapt::Expand => self.pick(
+                "Every screen shows the whole of the game's view, and more around it where it has room",
+                "Todas las pantallas muestran la vista entera del juego, y más alrededor donde sobra sitio",
+            ),
+        }
     }
 
     /// The choice of the camera preview that shows it as the project's

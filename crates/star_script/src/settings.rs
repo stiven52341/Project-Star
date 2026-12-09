@@ -133,6 +133,40 @@ impl AspectProfile {
     }
 }
 
+/// What screens of another shape than the game's keep of its view:
+/// `adapt` in `project.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScreenAdapt {
+    /// Its height: wider screens show more at the sides.
+    #[default]
+    KeepHeight,
+    /// Its width: taller screens show more above and below.
+    KeepWidth,
+    /// All of it: any screen shows more around it.
+    Expand,
+}
+
+impl ScreenAdapt {
+    /// Every choice, in the order they are offered.
+    pub const ALL: [Self; 3] = [Self::KeepHeight, Self::KeepWidth, Self::Expand];
+
+    /// The word `project.toml` writes it with.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::KeepHeight => "keep_height",
+            Self::KeepWidth => "keep_width",
+            Self::Expand => "expand",
+        }
+    }
+
+    /// The choice written as `name`, if it is one.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.name() == name)
+    }
+}
+
 /// Project settings that change how scripts are compiled.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GameSettings {
@@ -150,6 +184,8 @@ pub struct GameSettings {
     pub max_shadow_resolution: Option<u32>,
     /// The shape the game is made for: its window opens with it.
     pub aspect: AspectProfile,
+    /// What windows of other shapes keep of the game's view.
+    pub adapt: ScreenAdapt,
 }
 
 impl GameSettings {
@@ -183,6 +219,15 @@ mod tests {
         assert_eq!(AspectProfile::from_name("16x9"), None);
         assert_eq!(AspectProfile::default(), AspectProfile::Wide);
         assert!((AspectProfile::TallPhone.ratio() - 0.5625).abs() < 1e-6);
+    }
+
+    #[test]
+    fn adapt_choices_are_written_with_their_names() {
+        for choice in ScreenAdapt::ALL {
+            assert_eq!(ScreenAdapt::from_name(choice.name()), Some(choice));
+        }
+        assert_eq!(ScreenAdapt::from_name("stretch"), None);
+        assert_eq!(ScreenAdapt::default(), ScreenAdapt::KeepHeight);
     }
 
     #[test]

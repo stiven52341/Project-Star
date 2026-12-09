@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use star_engine::prelude::ShadowResolution;
-use star_script::{AspectProfile, GameSettings, InputAction, MainScene, ShowFps};
+use star_engine::prelude::{FitMode, ShadowResolution};
+use star_script::{AspectProfile, GameSettings, InputAction, MainScene, ScreenAdapt, ShowFps};
 
 /// The parts of `project.toml` that change how scripts are compiled; the
 /// rest of the file is read by the project's manifest.
@@ -48,6 +48,10 @@ struct ProjectSection {
     /// The shape the game is made for: `"16:9"`, `"4:3"`…
     #[serde(default)]
     aspect: Option<String>,
+    /// What windows of other shapes keep of the view: `"keep_height"`,
+    /// `"keep_width"` or `"expand"`.
+    #[serde(default)]
+    adapt: Option<String>,
 }
 
 /// `[input]`
@@ -56,6 +60,17 @@ struct InputSection {
     /// `[input.actions]`: `jump = ["Space", "GamepadSouth"]`.
     #[serde(default)]
     actions: BTreeMap<String, Vec<String>>,
+}
+
+/// What the engine keeps of a game's view on windows of other shapes, as
+/// its project's `adapt` says.
+#[must_use]
+pub const fn fit_mode(adapt: ScreenAdapt) -> FitMode {
+    match adapt {
+        ScreenAdapt::KeepHeight => FitMode::KeepHeight,
+        ScreenAdapt::KeepWidth => FitMode::KeepWidth,
+        ScreenAdapt::Expand => FitMode::Expand,
+    }
 }
 
 /// The settings scripts are compiled with, read from the text of
@@ -104,6 +119,19 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
             )
         })?,
     };
+    let adapt = match file.project.adapt.as_deref() {
+        None => ScreenAdapt::default(),
+        Some(name) => ScreenAdapt::from_name(name).ok_or_else(|| {
+            let choices: Vec<&str> = ScreenAdapt::ALL
+                .iter()
+                .map(|choice| choice.name())
+                .collect();
+            format!(
+                "adapt is one of \"{}\", not \"{name}\"",
+                choices.join("\", \"")
+            )
+        })?,
+    };
     let title = file.project.name;
     let main_scene = file
         .project
@@ -126,6 +154,7 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
         sound_groups: file.audio.groups.into_iter().collect(),
         max_shadow_resolution: file.project.max_shadow_resolution,
         aspect,
+        adapt,
     })
 }
 
@@ -173,6 +202,25 @@ mod tests {
         let error = read("[project]\naspect = \"5:4\"\n").unwrap_err();
         assert!(
             error.contains("\"4:3\"") && error.contains("5:4"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn games_adapt_to_other_screens_as_the_project_says() {
+        let read = |text: &str| read_game_settings(text).map(|settings| settings.adapt);
+
+        assert_eq!(
+            read("[project]\nname = \"Demo\"\n"),
+            Ok(ScreenAdapt::KeepHeight)
+        );
+        assert_eq!(
+            read("[project]\nadapt = \"expand\"\n"),
+            Ok(ScreenAdapt::Expand)
+        );
+        let error = read("[project]\nadapt = \"stretch\"\n").unwrap_err();
+        assert!(
+            error.contains("\"keep_width\"") && error.contains("stretch"),
             "{error}"
         );
     }

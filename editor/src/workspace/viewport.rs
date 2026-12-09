@@ -10,10 +10,11 @@ use std::sync::Arc;
 
 use eframe::egui;
 use eframe::egui_wgpu;
-use star_engine::prelude::{Color, EngineResult, Frame, Mat4, MeshId, Vec2};
+use star_engine::prelude::{Color, EngineResult, Frame, Mat4, MeshId, ScreenFit, Vec2};
 use star_engine::star_assets::TextureCache;
+use star_player::project::fit_mode;
 use star_render::interop::{OffscreenRenderer, wgpu};
-use star_script::AspectProfile;
+use star_script::{AspectProfile, ScreenAdapt};
 
 use super::camera_preview::CameraPreview;
 use super::editor_camera::EditorCamera;
@@ -23,9 +24,9 @@ use super::viewport_tools::{paint_handles, show_toolbar, space_toggled, tool_fro
 use crate::drag_drop::released;
 use crate::project::ProjectDimension;
 use crate::scene_editor::{
-    AssetDrop, BodyMarks, ClassDrop, Drag, HandleShape, Lens, Marks, Ray, SceneDocument, Space,
-    Tool, bone_lines, cone_lines, cross_lines, cube_lines, handle_at, pyramid_lines, ray_lines,
-    reach_lines, shapes, square_lines, view_lines,
+    AssetDrop, BodyMarks, ClassDrop, Drag, GameScreen, HandleShape, Lens, Marks, Ray,
+    SceneDocument, Space, Tool, bone_lines, cone_lines, cross_lines, cube_lines, handle_at,
+    pyramid_lines, ray_lines, reach_lines, shapes, square_lines, view_lines,
 };
 use crate::style::ERROR_COLOR;
 use crate::texts;
@@ -63,6 +64,8 @@ pub(crate) struct SceneViewport {
     /// The shape of screen the project's game is made for, which its
     /// cameras' views are drawn with unless the preview tries another.
     game_aspect: AspectProfile,
+    /// What screens of other shapes keep of the game's view.
+    game_adapt: ScreenAdapt,
 }
 
 impl SceneViewport {
@@ -116,13 +119,25 @@ impl SceneViewport {
             space: Space::default(),
             drag: None,
             game_aspect: AspectProfile::Wide,
+            game_adapt: ScreenAdapt::KeepHeight,
         })
     }
 
     /// Makes `profile` the shape of the game's screen, which the cameras'
-    /// views are drawn with unless the preview tries another.
-    pub(crate) const fn set_game_aspect(&mut self, profile: AspectProfile) {
+    /// views are drawn with unless the preview tries another, and `adapt`
+    /// what screens of other shapes keep of them.
+    pub(crate) const fn set_game_screen(&mut self, profile: AspectProfile, adapt: ScreenAdapt) {
         self.game_aspect = profile;
+        self.game_adapt = adapt;
+    }
+
+    /// The screen the cameras' views are shown on: the shape tried on the
+    /// preview, or else the game's, adapted to as the game says.
+    fn game_screen(&self) -> GameScreen {
+        GameScreen {
+            aspect: self.preview.shown_aspect(self.game_aspect).ratio(),
+            fit: ScreenFit::new(fit_mode(self.game_adapt), self.game_aspect.parts()),
+        }
     }
 
     /// Shows the view, with `scene` drawn in it if one is open: a click
@@ -157,9 +172,9 @@ impl SceneViewport {
         }
         self.handle_camera_input(ui, &response, rect);
         self.match_target_size(rect, ui.ctx().pixels_per_point());
-        let aspect = self.preview.shown_aspect(self.game_aspect).ratio();
+        let screen = self.game_screen();
         self.render_error = self
-            .render(scene.as_deref(), aspect)
+            .render(scene.as_deref(), screen)
             .err()
             .map(|error| error.to_string());
         self.preview.render(
@@ -167,7 +182,7 @@ impl SceneViewport {
             &mut self.assets,
             scene.as_deref(),
             rect,
-            aspect,
+            screen,
             ui.ctx().pixels_per_point(),
         );
 
@@ -187,7 +202,7 @@ impl SceneViewport {
             );
         }
         self.paint_overlay(ui, &painter, rect);
-        self.preview.paint(ui, &painter, rect, aspect);
+        self.preview.paint(ui, &painter, rect, screen.aspect);
         self.preview.show_aspect_choice(ui, rect, self.game_aspect);
         show_toolbar(ui, rect, LABEL_MARGIN, &mut self.tool, &mut self.space);
     }
@@ -349,15 +364,14 @@ impl SceneViewport {
         }
     }
 
-    /// Draws the view, with `scene`'s cameras' views on a screen `aspect`
-    /// wide for its height.
-    fn render(&mut self, scene: Option<&SceneDocument>, aspect: f32) -> EngineResult<()> {
+    /// Draws the view, with `scene`'s cameras' views on `screen`.
+    fn render(&mut self, scene: Option<&SceneDocument>, screen: GameScreen) -> EngineResult<()> {
         self.frame.begin(BACKGROUND);
         self.frame.set_camera(self.camera.to_camera());
         self.frame.draw(self.grid, Mat4::IDENTITY);
         if let Some(scene) = scene {
             let mut gpu = self.assets.with(&mut self.renderer);
-            scene.draw(&mut gpu, self.marks, aspect, &mut self.frame);
+            scene.draw(&mut gpu, self.marks, screen, &mut self.frame);
         }
         self.renderer.render(&self.frame)
     }

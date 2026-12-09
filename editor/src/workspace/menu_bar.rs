@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use star_engine::prelude::ShadowResolution;
-use star_script::{AspectProfile, ShowFps};
+use star_script::{AspectProfile, ScreenAdapt, ShowFps};
 
 use crate::language_menu::show_language_menu;
 use crate::texts::{self, Language};
@@ -43,6 +43,8 @@ pub(crate) enum MenuAction {
     SetShadowLimit(ShadowResolution),
     /// Changes the shape the game is made for.
     SetAspect(AspectProfile),
+    /// Changes what screens of other shapes keep of the game's view.
+    SetAdapt(ScreenAdapt),
     /// Opens the tab of the groups of sounds.
     OpenMixer,
 }
@@ -71,6 +73,8 @@ pub(crate) struct MenuState {
     pub(crate) shadow_limit: ShadowResolution,
     /// The shape the game is made for.
     pub(crate) aspect: AspectProfile,
+    /// What screens of other shapes keep of the game's view.
+    pub(crate) adapt: ScreenAdapt,
 }
 
 /// The menu, with its entries enabled as `state` allows.
@@ -83,6 +87,7 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
         show_fps,
         shadow_limit,
         aspect,
+        adapt,
     } = state;
     let mut action = None;
     egui::MenuBar::new().ui(ui, |ui| {
@@ -122,6 +127,9 @@ pub(crate) fn show_menu_bar(ui: &mut egui::Ui, state: MenuState) -> Option<MenuA
             }
             if let Some(chosen) = aspect_menu(ui, aspect) {
                 action = Some(MenuAction::SetAspect(chosen));
+            }
+            if let Some(chosen) = adapt_menu(ui, adapt) {
+                action = Some(MenuAction::SetAdapt(chosen));
             }
             if ui.button(texts::current().open_mixer()).clicked() {
                 action = Some(MenuAction::OpenMixer);
@@ -193,6 +201,26 @@ fn aspect_menu(ui: &mut egui::Ui, current: AspectProfile) -> Option<AspectProfil
                 && profile != current
             {
                 chosen = Some(profile);
+            }
+        }
+    });
+    chosen
+}
+
+/// What screens of other shapes can keep of the game's view, `current`
+/// marked. Returns the one clicked, if it is another.
+fn adapt_menu(ui: &mut egui::Ui, current: ScreenAdapt) -> Option<ScreenAdapt> {
+    let texts = texts::current();
+    let mut chosen = None;
+    ui.menu_button(texts.adapt(), |ui| {
+        for choice in ScreenAdapt::ALL {
+            if ui
+                .radio(choice == current, texts.adapt_name(choice))
+                .on_hover_text(texts.adapt_hint(choice))
+                .clicked()
+                && choice != current
+            {
+                chosen = Some(choice);
             }
         }
     });

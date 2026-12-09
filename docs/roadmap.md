@@ -1997,7 +1997,21 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `adapt` in `project.toml`, keeping the height (as now, the
             default), keeping the width, expanding (the whole designed
             view always shows, with more around it) or bars (exactly the
-            designed view, the rest black); the editor previews it.
+            designed view, the rest black); the editor previews it. In two
+            parts:
+        - [x] AS3a. Keeping the height, keeping the width or expanding:
+              `star_render::ScreenFit` (`FitMode` and the shape the game
+              is made for) widens a camera's view where the screen is
+              taller than the game's (`Camera::fitted`: a 2D camera's
+              height, a 3D camera's vertical angle); the renderer draws
+              frames so (`RendererConfig::screen_fit`, from
+              `App::with_aspect` and `App::with_fit_mode`), and the pointer
+              is found on that view (`EngineWorld::screen_fit`). Chosen in
+              Project > “Other screens”; the editor's cameras' views and
+              the camera preview, with a shape tried, show it.
+        - [ ] AS3b. Bars: the renderer draws the game's view only in a
+              part of the window of its shape, the rest black, and the
+              pointer is found in that part.
     - [x] Moving objects in local space in the editor's scene view (the
           move/rotate handles along the node's own axes), as in Unity: a
           Global/Local button at the end of the view's tool bar, or `X`,

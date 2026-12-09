@@ -92,7 +92,12 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
     fn update(&mut self, world: &mut World) {
         if let Some(input) = world.input() {
             share_actions(&input, &self.actions);
-            share_pointer(&input, &self.view(world), world.window_size());
+            share_pointer(
+                &input,
+                &self.view(world),
+                world.window_size(),
+                world.screen_fit(),
+            );
         }
         let delta = world.time().delta_seconds();
         (self.between_frames)(delta);

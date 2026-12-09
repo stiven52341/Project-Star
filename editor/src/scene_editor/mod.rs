@@ -46,8 +46,8 @@ pub(crate) use self::class_drop::ClassDrop;
 pub(crate) use self::components::LightKind;
 use self::components::NodeTemplate;
 pub(crate) use self::drawing::{
-    Marks, SceneGpu, bone_lines, cone_lines, cross_lines, cube_lines, pyramid_lines, ray_lines,
-    reach_lines, square_lines, view_lines,
+    GameScreen, Marks, SceneGpu, bone_lines, cone_lines, cross_lines, cube_lines, pyramid_lines,
+    ray_lines, reach_lines, square_lines, view_lines,
 };
 pub(crate) use self::dropping::AssetDrop;
 pub(crate) use self::gizmo::{
@@ -187,20 +187,20 @@ impl SceneDocument {
         }
     }
 
-    /// Adds to `frame` what its nodes show, its cameras' views on a screen
-    /// `aspect` wide for its height, and the mark of the node selected,
-    /// with the textures and meshes of `gpu`.
+    /// Adds to `frame` what its nodes show, its cameras' views on
+    /// `screen`, and the mark of the node selected, with the textures and
+    /// meshes of `gpu`.
     pub(crate) fn draw(
         &self,
         gpu: &mut impl SceneGpu,
         marks: Marks,
-        aspect: f32,
+        screen: GameScreen,
         frame: &mut Frame,
     ) {
         if let Ok(outline) = &self.content {
             let previewed = self.previewed(outline);
             let shown = previewed.as_ref().unwrap_or(outline);
-            drawing::draw_scene(shown, self.selected, gpu, marks, aspect, frame);
+            drawing::draw_scene(shown, self.selected, gpu, marks, screen, frame);
         }
     }
 

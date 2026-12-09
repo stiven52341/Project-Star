@@ -192,6 +192,27 @@ fn games_open_their_window_with_the_project_s_aspect() {
 }
 
 #[test]
+fn games_adapt_to_other_screens_as_the_project_says() {
+    let expanding = crate::GameSettings {
+        adapt: crate::ScreenAdapt::Expand,
+        ..Default::default()
+    };
+
+    let game = "class MyGame extends Game {}";
+    let expanded = crate::compile_source_with(game, &expanding).expect("valid program");
+    let kept = rust(game);
+
+    assert!(
+        expanded
+            .code
+            .contains(".with_fit_mode(::star_engine::prelude::FitMode::Expand)"),
+        "{}",
+        expanded.code
+    );
+    assert!(!kept.contains("with_fit_mode"));
+}
+
+#[test]
 fn console_programs_do_not_need_the_engine() {
     let program = compile_source("class A { static func main() {} }").expect("valid program");
 

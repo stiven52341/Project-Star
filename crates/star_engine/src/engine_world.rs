@@ -8,6 +8,7 @@ use star_ecs::World;
 use star_input::Input;
 use star_physics::{Physics2d, Physics3d};
 use star_platform::WindowSize;
+use star_render::ScreenFit;
 use star_scene::{PhysicsNodes, PhysicsNodes3d};
 
 /// Quick access to the engine's resources in a [`World`]: the [`Time`] and
@@ -24,6 +25,11 @@ pub trait EngineWorld {
 
     /// The size of the game's window, empty (zero) before it opens.
     fn window_size(&self) -> WindowSize;
+
+    /// How the game's view adapts to windows of another shape than the
+    /// game's: as its cameras are drawn, so what the player points at can
+    /// be found.
+    fn screen_fit(&self) -> ScreenFit;
 
     /// Where the game plays its sounds. It is silent on machines without an
     /// audio device, and in a world the engine does not run.
@@ -72,6 +78,12 @@ impl EngineWorld for World {
             .map_or(WindowSize::new(0, 0), |size| *size)
     }
 
+    fn screen_fit(&self) -> ScreenFit {
+        self.resource::<ScreenFit>()
+            .map(|fit| *fit)
+            .unwrap_or_default()
+    }
+
     fn audio(&self) -> Audio {
         self.resource::<Audio>()
             .map_or_else(Audio::silent, |audio| audio.clone())
@@ -116,7 +128,10 @@ mod tests {
         world.insert_resource(time);
         world.insert_resource(Input::new());
         world.insert_resource(WindowSize::new(640, 480));
+        let fit = ScreenFit::new(star_render::FitMode::Expand, (4, 3));
+        world.insert_resource(fit);
 
+        assert_eq!(world.screen_fit(), fit);
         assert_eq!(world.time().delta(), Duration::from_millis(16));
         assert!(world.input().is_some());
         assert_eq!(world.window_size(), WindowSize::new(640, 480));
@@ -129,6 +144,7 @@ mod tests {
         assert_eq!(world.time().frame_count(), 0);
         assert!(world.input().is_none());
         assert!(world.window_size().is_empty());
+        assert_eq!(world.screen_fit(), ScreenFit::default());
         assert!(!world.audio().has_output());
         assert!(world.physics().is_none());
         assert!(world.physics_nodes().is_none());

@@ -47,10 +47,11 @@ impl<G: Game> Runtime<G> {
         game: G,
         renderer_config: RendererConfig,
         clear_color: Color,
-        world: World,
+        mut world: World,
         schedule: Schedule,
         assets: GameAssets,
     ) -> Self {
+        world.insert_resource(renderer_config.screen_fit);
         Self {
             game,
             renderer_config,

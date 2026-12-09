@@ -27,7 +27,7 @@ mod viewport_tools;
 use eframe::{egui, egui_wgpu};
 use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION, ShadowResolution};
 use star_engine::star_assets::TextureCache;
-use star_script::{AspectProfile, ShowFps, Span};
+use star_script::{AspectProfile, ScreenAdapt, ShowFps, Span};
 
 pub(crate) use self::asset_files::{AssetFileError, NewAsset};
 use self::assets_panel::{AssetEvent, AssetsPanel, OpenedAsset};
@@ -51,8 +51,8 @@ use crate::editor_log::LogHistory;
 use crate::game_run::{EngineWarmUp, PlayMode, PlayRequest};
 use crate::last_scenes::LastSceneStore;
 use crate::project::{
-    ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_aspect,
-    read_shadow_limit, read_show_fps, set_aspect, set_shadow_limit, set_show_fps,
+    ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_adapt, read_aspect,
+    read_shadow_limit, read_show_fps, set_adapt, set_aspect, set_shadow_limit, set_show_fps,
 };
 use crate::project_check::Problem;
 use crate::scene_editor::AssetFiles;
@@ -141,6 +141,8 @@ pub(crate) struct EditorWindow {
     shadow_limit: ShadowResolution,
     /// The shape the project's game is made for.
     aspect: AspectProfile,
+    /// What screens of other shapes keep of the game's view.
+    adapt: ScreenAdapt,
     /// A size of the icons chosen this frame, to hand to the preferences.
     icon_size_chosen: Option<u16>,
     /// The image clicked last in the assets panel, whose settings the
@@ -176,8 +178,9 @@ impl EditorWindow {
                 .map_err(|error| error.to_string())
             });
         let aspect = read_aspect(project.directory());
+        let adapt = read_adapt(project.directory());
         let viewport = viewport.map(|mut viewport| {
-            viewport.set_game_aspect(aspect);
+            viewport.set_game_screen(aspect, adapt);
             viewport
         });
         if let Err(error) = &viewport {
@@ -215,6 +218,7 @@ impl EditorWindow {
             show_fps,
             shadow_limit,
             aspect,
+            adapt,
             icon_size_chosen: None,
             image_inspector: None,
             texture_compression,
@@ -389,6 +393,7 @@ impl EditorWindow {
             show_fps: self.show_fps,
             shadow_limit: self.shadow_limit,
             aspect: self.aspect,
+            adapt: self.adapt,
         };
         let mut action = None;
         egui::Panel::top("menu_bar").show(ui, |ui| {
@@ -434,6 +439,7 @@ impl EditorWindow {
                     }
                 }
                 Some(MenuAction::SetAspect(profile)) => self.set_aspect(profile),
+                Some(MenuAction::SetAdapt(choice)) => self.set_adapt(choice),
                 None => {}
             }
         });
@@ -446,11 +452,29 @@ impl EditorWindow {
         match set_aspect(self.project.directory(), profile) {
             Ok(()) => {
                 self.aspect = profile;
-                if let Ok(viewport) = &mut self.viewport {
-                    viewport.set_game_aspect(profile);
-                }
+                self.show_game_screen();
             }
             Err(error) => log::warn!("{error}"),
+        }
+    }
+
+    /// Makes screens of other shapes keep what `choice` says of the
+    /// project's game's view, and previews it so.
+    fn set_adapt(&mut self, choice: ScreenAdapt) {
+        match set_adapt(self.project.directory(), choice) {
+            Ok(()) => {
+                self.adapt = choice;
+                self.show_game_screen();
+            }
+            Err(error) => log::warn!("{error}"),
+        }
+    }
+
+    /// Draws the cameras' views in the scene view as the project's game
+    /// shows them.
+    fn show_game_screen(&mut self) {
+        if let Ok(viewport) = &mut self.viewport {
+            viewport.set_game_screen(self.aspect, self.adapt);
         }
     }
 
