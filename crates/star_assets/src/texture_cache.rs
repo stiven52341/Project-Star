@@ -4,6 +4,7 @@
 //! made from, so they are made again only when the image or its settings
 //! change.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -151,6 +152,29 @@ impl TextureCache {
         Ok(())
     }
 
+    /// Deletes the kept textures of every image but those of `kept`: of
+    /// images deleted, renamed or no longer compressed. Files it did not
+    /// write are left where they are.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError::Asset`] if the folder cannot be listed or a
+    /// file cannot be deleted.
+    pub fn forget_all_but(&self, kept: &HashSet<AssetPath>) -> EngineResult<()> {
+        if !self.root.is_dir() {
+            return Ok(());
+        }
+        for file in files_inside(&self.root)? {
+            let image = file.strip_prefix(&self.root).ok().and_then(image_of);
+            if image.is_some_and(|image| !kept.contains(&image)) {
+                fs::remove_file(&file).map_err(|error| {
+                    EngineError::Asset(format!("cannot delete \"{}\": {error}", file.display()))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     /// The stamp of `image`'s textures.
     fn stamp_of(&self, image: &AssetPath) -> PathBuf {
         self.beside(image, STAMP_EXTENSION)
@@ -163,6 +187,40 @@ impl TextureCache {
         file.push(ending);
         PathBuf::from(file)
     }
+}
+
+/// Every file inside `folder` and its folders.
+fn files_inside(folder: &Path) -> EngineResult<Vec<PathBuf>> {
+    let listing_failed = |error: std::io::Error| {
+        EngineError::Asset(format!("cannot list \"{}\": {error}", folder.display()))
+    };
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).map_err(listing_failed)? {
+        let path = entry.map_err(listing_failed)?.path();
+        if path.is_dir() {
+            files.extend(files_inside(&path)?);
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(files)
+}
+
+/// The image whose kept file is at `relative` inside the cache, if it is
+/// one this cache writes.
+fn image_of(relative: &Path) -> Option<AssetPath> {
+    let parts: Vec<&str> = relative
+        .components()
+        .map(|part| part.as_os_str().to_str())
+        .collect::<Option<_>>()?;
+    let name = parts.join("/");
+    let endings = BlockFormat::ALL
+        .map(|format| format!(".{}.{KTX2_EXTENSION}", format_name(format)))
+        .into_iter()
+        .chain([format!(".{STAMP_EXTENSION}")]);
+    endings
+        .filter_map(|ending| name.strip_suffix(&ending).map(str::to_owned))
+        .find_map(|image| AssetPath::new(&image).ok())
 }
 
 /// Whether a picture of `width` by `height` can be compressed: the GPU
@@ -339,6 +397,33 @@ mod tests {
 
         assert!(!cache.file_of(&wall, BlockFormat::Etc2).exists());
         assert!(!cache.is_current(&wall, &assets.read(&wall).unwrap(), NORMAL));
+    }
+
+    #[test]
+    fn textures_of_images_not_kept_are_deleted() {
+        let (project, cache) = project("cache_forget_others", 4, 4);
+        project.write(
+            "assets/floor.png",
+            &fs::read(project.0.root().unwrap().join("assets/textures/wall.png")).unwrap(),
+        );
+        let (wall, floor) = (path("textures/wall.png"), path("floor.png"));
+        let assets = assets(&project);
+        cache.make(&assets, &wall, NORMAL).unwrap();
+        cache.make(&assets, &floor, NORMAL).unwrap();
+        let foreign = cache.root().join("notes.txt");
+        fs::write(&foreign, "kept").unwrap();
+
+        cache
+            .forget_all_but(&HashSet::from([wall.clone()]))
+            .unwrap();
+
+        assert!(cache.file_of(&wall, BlockFormat::Bc7).exists());
+        assert!(!cache.file_of(&floor, BlockFormat::Bc7).exists());
+        assert!(!cache.is_current(&floor, &assets.read(&floor).unwrap(), NORMAL));
+        assert!(foreign.exists());
+        TextureCache::new(cache.root().join("missing"))
+            .forget_all_but(&HashSet::new())
+            .unwrap();
     }
 
     #[test]

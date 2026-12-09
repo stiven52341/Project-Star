@@ -1936,13 +1936,15 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                     refused with the reason (`is_compressible`).
                     `TextureImport::compression_request` joins it to the
                     image's settings.
-                  - [ ] T4c2b. The editor runs it: away from the window's
-                    thread, for every image with compression on, when the
-                    project opens and when the image or its `.image`
-                    change; deletes the files when compression is turned
-                    off or the image is deleted/renamed; the inspector's
-                    “Compression” row says whether it is compressing, done,
-                    or why it cannot be (sides not multiples of 4).
+                  - [x] T4c2b. The editor runs it (`editor/src/texture_cache/`):
+                    a thread of its own looks over the images every second
+                    (`Sweeper`), compresses those whose image or `.image`
+                    changed (file dates) and ask for it, and deletes the
+                    files of images no longer compressed, deleted or
+                    renamed (`TextureCache::forget_all_but`); the image's
+                    inspector shows under “Compression” whether it is
+                    compressing, done, or why not (sides not multiples of
+                    4, with the texture's size, or the error).
                 - T4c3. Using it: `ImageSettingsLibrary`/the game's
                   asset loading and the editor's scene view upload the
                   kept file in a format the GPU reads

@@ -17,7 +17,7 @@ use super::asset_files::NewAsset;
 use super::asset_icons::{AssetKind, paint_icon};
 use super::thumbnails::Thumbnails;
 use crate::blueprint_editor::BlueprintTemplate;
-use crate::file_tree::{FileNode, file_paths, scan_directory};
+use crate::file_tree::{FileNode, file_paths, image_files, scan_directory};
 use crate::project::{
     ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, FRAMES_EXTENSION, KEYFRAMES_EXTENSION, ProjectDimension,
     SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, read_main_scene, set_main_scene,
@@ -789,17 +789,9 @@ fn model_paths(contents: &io::Result<Vec<FileNode>>) -> Vec<String> {
 }
 
 fn image_paths(contents: &io::Result<Vec<FileNode>>) -> Vec<String> {
-    let Ok(nodes) = contents else {
-        return Vec::new();
-    };
-    file_paths(nodes)
-        .into_iter()
-        .filter(|path| {
-            AssetPath::new(path)
-                .and_then(|path| ImageFormat::of(&path))
-                .is_ok()
-        })
-        .collect()
+    contents
+        .as_ref()
+        .map_or_else(|_| Vec::new(), |nodes| image_files(nodes))
 }
 
 /// The paths of the files among `contents` whose names end with

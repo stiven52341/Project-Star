@@ -29,6 +29,7 @@ mod sound_editor;
 mod states_editor;
 mod style;
 mod texts;
+mod texture_cache;
 mod undo;
 mod workspace;
 

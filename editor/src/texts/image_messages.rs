@@ -110,6 +110,32 @@ impl Texts {
         }
     }
 
+    pub(crate) const fn compressing(&self) -> &'static str {
+        self.pick("Compressing…", "Comprimiendo…")
+    }
+
+    pub(crate) const fn compressed(&self) -> &'static str {
+        self.pick("Compressed for the GPU", "Comprimida para la GPU")
+    }
+
+    pub(crate) fn uneven_sides(&self, width: u32, height: u32) -> String {
+        match self.language {
+            Language::English => format!(
+                "Not compressed: as a texture it is {width} × {height} pixels, and only sides that are multiples of 4 can be. Meshes show it uncompressed"
+            ),
+            Language::Spanish => format!(
+                "Sin comprimir: como textura mide {width} × {height} píxeles, y solo se pueden comprimir lados que sean múltiplos de 4. Las mallas la muestran sin comprimir"
+            ),
+        }
+    }
+
+    pub(crate) fn compression_failed(&self, error: &str) -> String {
+        match self.language {
+            Language::English => format!("It could not be compressed: {error}"),
+            Language::Spanish => format!("No se pudo comprimir: {error}"),
+        }
+    }
+
     pub(crate) const fn image_settings(&self) -> &'static str {
         self.pick("Image settings", "Ajustes de la imagen")
     }
@@ -165,6 +191,7 @@ mod tests {
         assert_eq!(spanish.max_size_name(Some(1024)), "1024 px");
         assert_eq!(spanish.texture_wrap_name(TextureWrap::Mirror), "Espejo");
         assert_eq!(spanish.compression_name(None), "Desactivada");
+        assert!(spanish.uneven_sides(6, 8).contains("6 × 8"));
         assert_eq!(
             spanish.compression_name(Some(CompressionQuality::High)),
             "Alta calidad"

@@ -6,6 +6,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use star_engine::prelude::AssetPath;
+use star_engine::star_assets::ImageFormat;
+
 /// Folders deeper than this are listed empty; also protects against symlink loops.
 const MAX_SCAN_DEPTH: usize = 16;
 
@@ -76,6 +79,19 @@ pub(crate) fn file_paths(nodes: &[FileNode]) -> Vec<String> {
     let mut paths = Vec::new();
     collect_file_paths(nodes, "", &mut paths);
     paths
+}
+
+/// Paths of the images in `nodes` (files of a format the engine reads),
+/// as [`file_paths`] gives them.
+pub(crate) fn image_files(nodes: &[FileNode]) -> Vec<String> {
+    file_paths(nodes)
+        .into_iter()
+        .filter(|path| {
+            AssetPath::new(path)
+                .and_then(|path| ImageFormat::of(&path))
+                .is_ok()
+        })
+        .collect()
 }
 
 fn collect_file_paths(nodes: &[FileNode], prefix: &str, paths: &mut Vec<String>) {

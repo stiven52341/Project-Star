@@ -15,6 +15,7 @@ use super::texture_import_rows::texture_import_rows;
 use crate::image_settings_file::update_image_settings;
 use crate::style::{ERROR_COLOR, PROPERTY_SPACING};
 use crate::texts;
+use crate::texture_cache::CompressionStatus;
 
 /// The pixels per unit a sprite starts with when “Size from pixels” is
 /// turned on: a common size of pixel-art tiles.
@@ -76,8 +77,13 @@ impl ImageInspector {
     }
 
     /// The settings to edit, saved as soon as they change, and “Edit
-    /// slices…”. Returns whether that was clicked.
-    pub(super) fn show(&mut self, ui: &mut egui::Ui) -> bool {
+    /// slices…”, with how its compressed textures are going
+    /// (`compression`). Returns whether “Edit slices…” was clicked.
+    pub(super) fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        compression: Option<&CompressionStatus>,
+    ) -> bool {
         let texts = texts::current();
         ui.strong(&self.path);
         ui.weak(texts.image_settings_hint());
@@ -109,6 +115,9 @@ impl ImageInspector {
             .spacing(PROPERTY_SPACING)
             .show(ui, |ui| texture_import_rows(ui, &mut settings.texture))
             .inner;
+        if settings.texture.compression.is_some() {
+            show_compression_status(ui, compression);
+        }
         if changed {
             self.save_error = save_settings(&self.assets, &self.path, settings).err();
         }
@@ -116,6 +125,30 @@ impl ImageInspector {
             ui.colored_label(ERROR_COLOR, texts.image_settings_unsaved(error));
         }
         edit_slices
+    }
+}
+
+/// How the image's compressed textures are going; nothing until the
+/// editor looks at them.
+fn show_compression_status(ui: &mut egui::Ui, status: Option<&CompressionStatus>) {
+    let texts = texts::current();
+    match status {
+        None => {}
+        Some(CompressionStatus::Compressing) => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.weak(texts.compressing());
+            });
+        }
+        Some(CompressionStatus::Done) => {
+            ui.weak(texts.compressed());
+        }
+        Some(&CompressionStatus::UnevenSides { width, height }) => {
+            ui.colored_label(ERROR_COLOR, texts.uneven_sides(width, height));
+        }
+        Some(CompressionStatus::Failed(error)) => {
+            ui.colored_label(ERROR_COLOR, texts.compression_failed(error));
+        }
     }
 }
 

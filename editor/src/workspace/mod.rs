@@ -57,6 +57,7 @@ use crate::project_check::Problem;
 use crate::scene_editor::AssetFiles;
 use crate::style::ERROR_COLOR;
 use crate::texts::{self, Language};
+use crate::texture_cache::TextureCompression;
 use crate::undo::Undoable;
 
 const SIDE_PANEL_WIDTH: f32 = 260.0;
@@ -142,6 +143,9 @@ pub(crate) struct EditorWindow {
     /// The image clicked last in the assets panel, whose settings the
     /// inspector shows until a node is clicked in the tree or the view.
     image_inspector: Option<ImageInspector>,
+    /// Keeps the images' textures compressed for the GPU, if its thread
+    /// could start.
+    texture_compression: Option<TextureCompression>,
 }
 
 impl EditorWindow {
@@ -173,6 +177,7 @@ impl EditorWindow {
         live_check.request();
         let show_fps = read_show_fps(project.directory());
         let shadow_limit = read_shadow_limit(project.directory());
+        let texture_compression = start_texture_compression(context, &project, &assets);
         let mut documents = Documents::new();
         if let Some(scene) = last_scene.scene(assets.directory()) {
             documents.open_scene(assets.directory(), scene, dimension);
@@ -198,6 +203,7 @@ impl EditorWindow {
             shadow_limit,
             icon_size_chosen: None,
             image_inspector: None,
+            texture_compression,
         }
     }
 
@@ -214,6 +220,9 @@ impl EditorWindow {
                 documents.open_texts()
             });
         self.output.update();
+        if let Some(compression) = &mut self.texture_compression {
+            compression.update();
+        }
         self.handle_quit_request(ui.ctx());
         if ui.input_mut(|input| input.consume_shortcut(&SAVE_SHORTCUT)) {
             self.documents.save_active();
@@ -274,7 +283,13 @@ impl EditorWindow {
             ui.separator();
             let edit_slices = egui::ScrollArea::vertical()
                 .auto_shrink(false)
-                .show(ui, |ui| image.show(ui))
+                .show(ui, |ui| {
+                    let compression = self
+                        .texture_compression
+                        .as_ref()
+                        .and_then(|compression| compression.status(image.path()));
+                    image.show(ui, compression)
+                })
                 .inner;
             if edit_slices {
                 let path = image.path().to_owned();
@@ -884,6 +899,22 @@ impl EditorWindow {
 fn start_warm_up(context: &egui::Context) -> Option<EngineWarmUp> {
     let context = context.clone();
     EngineWarmUp::start(move || context.request_repaint())
+}
+
+/// Starts keeping the compressed textures of `project`, whose assets
+/// `assets` shows, redrawing the editor when one changes; `None` (logged)
+/// if the thread could not start.
+fn start_texture_compression(
+    context: &egui::Context,
+    project: &Project,
+    assets: &AssetsPanel,
+) -> Option<TextureCompression> {
+    let context = context.clone();
+    TextureCompression::start(project.directory(), assets.directory(), move || {
+        context.request_repaint();
+    })
+    .inspect_err(|error| log::error!("Textures cannot be compressed: {error}"))
+    .ok()
 }
 
 fn show_engine_preparing(ui: &mut egui::Ui) {
