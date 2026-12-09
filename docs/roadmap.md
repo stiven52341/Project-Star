@@ -1836,6 +1836,19 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (`App::with_max_shadow_resolution`,
               `RendererConfig::max_shadow_resolution`), chosen in the
               editor's Project menu.
+    - [ ] Global shadow settings (owner's request of 2026-12-08, to plan
+          with the owner on 2026-12-09, before MV2 goes on): setting the
+          shadows of each light one by one is uncomfortable. A project
+          gets shadow settings that every light follows (whether lights
+          cast shadows, by kind, and their resolution; what else belongs
+          there is part of the plan), and a light can still be set apart
+          with its own settings, which then win over the project's. To
+          agree: where they live (`[shadows]` of `project.toml` and a
+          window of the editor's Project menu, which takes in today's
+          `max_shadow_resolution`), how a light says it follows the
+          project or overrides it (scenes, StarScript compiled and
+          interpreted, the inspector), and how existing scenes, whose
+          lights carry `shadows` and `shadow_resolution`, are read.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full
