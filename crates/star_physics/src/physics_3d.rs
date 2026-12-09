@@ -11,6 +11,7 @@ use crate::body::check_finite;
 use crate::contact::ContactLog;
 use crate::shape::scale_factor;
 use crate::step_clock::StepClock;
+use crate::surface::Surfaces;
 use crate::{BodyKind, BodySettings, Contact, FIXED_STEP, Shape3d, ShapeKind3d, TriangleMesh};
 
 /// Gravity of a new [`Physics3d`]: Earth's, downwards (-y), taking a world
@@ -284,6 +285,39 @@ impl Physics3d {
         })
     }
 
+    /// The surfaces `body` touches after the last step: a floor under it,
+    /// a wall beside it, a ceiling above it (see [`Surfaces`]). A body
+    /// that is not in this world touches none.
+    #[must_use]
+    pub fn surfaces(&self, body: BodyId3d) -> Surfaces {
+        let mut surfaces = Surfaces::default();
+        let Some(rigid) = self.world.bodies.get(body.0) else {
+            return surfaces;
+        };
+        let up = up_against(self.world.gravity);
+        for &collider in rigid.colliders() {
+            for pair in self.world.contact_pairs_with(collider) {
+                // The normal points from the first collider to the second;
+                // the surface pushes the body the other way.
+                let toward_body = if pair.collider1 == collider {
+                    -1.0
+                } else {
+                    1.0
+                };
+                // The points the solver holds the bodies apart with: those
+                // touching, or about to, by rapier's own reckoning.
+                let touching = pair
+                    .solver_manifolds()
+                    .iter()
+                    .filter(|manifold| !manifold.data.solver_contacts.is_empty());
+                for manifold in touching {
+                    surfaces.add(manifold.data.normal.dot(up) * toward_body);
+                }
+            }
+        }
+        surfaces
+    }
+
     /// The bodies that started or stopped touching during the last
     /// [`advance`](Self::advance), in the order it happened.
     #[must_use]
@@ -354,6 +388,16 @@ fn mesh_shape(mesh: &TriangleMesh, scale: Vec3, dynamic: bool) -> EngineResult<S
     } else {
         SharedShape::trimesh(corners, mesh.triangles().to_vec())
             .map_err(|error| EngineError::Physics(format!("a mesh body cannot be made: {error}")))
+    }
+}
+
+/// "Up" in a world with `gravity`: against it, or `+y` without it.
+fn up_against(gravity: Vector) -> Vector {
+    let down = gravity.normalize_or_zero();
+    if down == Vector::ZERO {
+        Vector::Y
+    } else {
+        -down
     }
 }
 
@@ -445,6 +489,42 @@ mod tests {
 
     fn mesh(kind: BodyKind) -> BodySettings<Shape3d> {
         BodySettings::new(kind, Shape3d::mesh())
+    }
+
+    #[test]
+    fn bodies_know_their_floors_and_walls_in_space() {
+        let mut physics = Physics3d::default();
+        add(&mut physics, &floor(), Vec3::new(0.0, -0.5, 0.0));
+        let wall = BodySettings::new(
+            BodyKind::Static,
+            Shape3d::cuboid(Vec3::new(4.0, 4.0, 1.0)).unwrap(),
+        );
+        add(&mut physics, &wall, Vec3::new(0.0, 2.0, -2.0));
+        let ball = add(
+            &mut physics,
+            &ball(BodyKind::Dynamic),
+            Vec3::new(0.0, 3.0, 0.0),
+        );
+
+        physics.advance(FRAME);
+        assert_eq!(physics.surfaces(ball), Surfaces::default());
+
+        run(&mut physics, 2.0);
+        let resting = physics.surfaces(ball);
+        assert!(
+            resting.floor && !resting.wall && !resting.ceiling,
+            "{resting:?}"
+        );
+
+        for _ in 0..60 {
+            physics.set_velocity(ball, Vec3::new(0.0, 0.0, -2.0));
+            physics.advance(FRAME);
+        }
+        let leaning = physics.surfaces(ball);
+        assert!(
+            leaning.floor && leaning.wall && !leaning.ceiling,
+            "{leaning:?}"
+        );
     }
 
     #[test]

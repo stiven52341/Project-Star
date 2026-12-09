@@ -650,6 +650,9 @@ fn body_method(
         (BodyMethod::Touching, []) => contacts(Contact::Touching),
         (BodyMethod::JustTouched, []) => contacts(Contact::JustTouched),
         (BodyMethod::JustSeparated, []) => contacts(Contact::JustSeparated),
+        (BodyMethod::OnFloor, []) => Value::Bool(body.surfaces().floor),
+        (BodyMethod::OnWall, []) => Value::Bool(body.surfaces().wall),
+        (BodyMethod::OnCeiling, []) => Value::Bool(body.surfaces().ceiling),
         _ => return Err(RunError::Internal("method of `Body` with other arguments")),
     })
 }

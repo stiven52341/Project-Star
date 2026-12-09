@@ -13,7 +13,7 @@ use star_engine::star_ecs::World;
 use star_engine::star_math::{Quat, Vec2, Vec3};
 use star_engine::star_render::{Color, PixelRegion, SpriteSheet};
 use star_engine::star_scene::{ClipAt, Transform2D, Transform3D};
-use star_script_runtime::bodies::Contact;
+use star_script_runtime::bodies::{Contact, Surfaces};
 use star_script_runtime::nodes::{Host, NodeFields};
 
 /// Describes every node of the tree of `root` to the engine, parents first,
@@ -301,7 +301,7 @@ fn with_light<H: Host>(
 
 /// Tells the nodes with a body of the tree of `root` what the simulation
 /// did in the last frame: where they are, how fast they move and what they
-/// touch. `known` and `queue` are reused, left empty.
+/// touch (nodes, and floors, walls and ceilings). `known` and `queue` are reused, left empty.
 pub(crate) fn sync_bodies<H: Host>(
     world: &World,
     mirror: &mut ScriptNodes,
@@ -336,6 +336,11 @@ pub(crate) fn sync_bodies<H: Host>(
         }
         let body = H::body(&body);
         body.set_velocity([state.velocity.x, state.velocity.y, state.velocity.z]);
+        body.set_surfaces(Surfaces {
+            floor: state.surfaces.floor,
+            wall: state.surfaces.wall,
+            ceiling: state.surfaces.ceiling,
+        });
         let contacts = [
             (Contact::Touching, state.touching),
             (Contact::JustTouched, state.just_touched),

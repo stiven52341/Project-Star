@@ -10,6 +10,7 @@ class Ball extends Mesh {
 
 class Physics3dGame extends Game {
     var frames = 0
+    var landed = false
     var ball = Ball()
 
     override func start() {
@@ -42,8 +43,16 @@ class Physics3dGame extends Game {
         frames += 1
         const solid = ball.body
         if solid != null {
+            if frames == 1 {
+                Debug.print("in the air: " + solid.on_floor().to_string())
+            }
             for other in solid.just_touched() {
                 Debug.print("landed on " + other.name + " " + (ball.y < 0.0).to_string())
+                landed = true
+            }
+            if landed && solid.on_floor() {
+                const sides = solid.on_wall().to_string() + " " + solid.on_ceiling().to_string()
+                Debug.print("on floor, wall, ceiling: true " + sides)
                 quit()
             }
         }

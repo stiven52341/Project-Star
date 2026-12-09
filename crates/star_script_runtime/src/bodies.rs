@@ -1,5 +1,6 @@
 //! StarScript's `Body`: what a node's physics body is, the impulses given
-//! to it during a frame and what it touched in the last one.
+//! to it during a frame and what it touched in the last one, nodes and
+//! surfaces.
 
 use std::cell::{Cell, RefCell};
 
@@ -53,6 +54,7 @@ pub struct BodyFields<H: Host> {
     /// `sensor`: it tells what it touches, but nothing bumps into it.
     pub sensor: Field<bool>,
     impulse: Cell<[f32; 3]>,
+    surfaces: Cell<Surfaces>,
     touching: Contacts<H>,
     just_touched: Contacts<H>,
     just_separated: Contacts<H>,
@@ -60,6 +62,17 @@ pub struct BodyFields<H: Host> {
 
 /// Nodes a body touches, without keeping them alive.
 type Contacts<H> = RefCell<Vec<<H as Host>::WeakNode>>;
+
+/// The kinds of surface a body touches after the last frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Surfaces {
+    /// `on_floor()`: it stands on something no steeper than 45 degrees.
+    pub floor: bool,
+    /// `on_wall()`: something pushes it sideways.
+    pub wall: bool,
+    /// `on_ceiling()`: something above pushes it down.
+    pub ceiling: bool,
+}
 
 /// Which of the nodes a body touches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +183,7 @@ impl<H: Host> BodyFields<H> {
             fixed_rotation: Field::new(false),
             sensor: Field::new(false),
             impulse: Cell::new([0.0; 3]),
+            surfaces: Cell::new(Surfaces::default()),
             touching: RefCell::new(Vec::new()),
             just_touched: RefCell::new(Vec::new()),
             just_separated: RefCell::new(Vec::new()),
@@ -204,6 +218,18 @@ impl<H: Host> BodyFields<H> {
         self.velocity_x.set(x);
         self.velocity_y.set(y);
         self.velocity_z.set(z);
+    }
+
+    /// `func on_floor`, `on_wall` and `on_ceiling`: the surfaces it
+    /// touched after the last frame.
+    #[must_use]
+    pub fn surfaces(&self) -> Surfaces {
+        self.surfaces.get()
+    }
+
+    /// Sets the surfaces the body touches, as the physics found them.
+    pub fn set_surfaces(&self, surfaces: Surfaces) {
+        self.surfaces.set(surfaces);
     }
 
     /// `func touching`, `just_touched` or `just_separated`: a new list
@@ -285,6 +311,21 @@ mod tests {
         assert_eq!(touching.len(), 1);
         assert!(Rc::ptr_eq(&touching[0], &wall));
         assert!(body.contacts(Contact::JustTouched).is_empty());
+    }
+
+    #[test]
+    fn surfaces_are_those_last_found_and_not_copied() {
+        let body = BodyFields::<TestHost>::circle("dynamic".to_owned(), 0.5);
+        assert_eq!(body.surfaces(), Surfaces::default());
+        let standing = Surfaces {
+            floor: true,
+            ..Surfaces::default()
+        };
+
+        body.set_surfaces(standing);
+
+        assert_eq!(body.surfaces(), standing);
+        assert_eq!(body.copy().surfaces(), Surfaces::default());
     }
 
     #[test]

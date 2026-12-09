@@ -295,7 +295,7 @@ fn follow_bodies(world: &World, physics: &Physics2d) -> EngineResult<()> {
         ) else {
             return;
         };
-        body.measured(velocity);
+        body.measured(velocity, physics.surfaces(id));
         let parent = parent_global(world, node);
         // A parent scaled to nothing has no inside to place the node in.
         if let Some(to_parent) = parent.inverse() {
@@ -384,6 +384,19 @@ mod tests {
         let body = world.get::<Body2D>(crate_node).unwrap().id().unwrap();
         let physics = world.resource::<Physics2d>().unwrap();
         assert_eq!(physics.position(body), Some(position(&world, crate_node)));
+    }
+
+    #[test]
+    fn bodies_tell_the_surfaces_they_touch() {
+        let mut world = world();
+        body_node(&mut world, "Floor", BodyKind::Static, Vec2::ZERO);
+        let crate_node = body_node(&mut world, "Crate", BodyKind::Dynamic, Vec2::new(0.0, 3.0));
+        frames(&mut world, 2);
+        assert!(!world.get::<Body2D>(crate_node).unwrap().surfaces().floor);
+
+        frames(&mut world, 90);
+
+        assert!(world.get::<Body2D>(crate_node).unwrap().surfaces().floor);
     }
 
     #[test]

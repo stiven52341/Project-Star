@@ -1,3 +1,5 @@
 box 10.0 true
 spot 0.5 0.2
+in the air: false
 landed on Floor true
+on floor, wall, ceiling: true false false

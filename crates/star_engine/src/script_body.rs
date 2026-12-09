@@ -8,7 +8,7 @@
 
 use star_core::{EngineError, EngineResult};
 use star_math::{Vec2, Vec3};
-use star_physics::{BodyKind, BodySettings, Shape2d, Shape3d, ShapeKind, ShapeKind3d};
+use star_physics::{BodyKind, BodySettings, Shape2d, Shape3d, ShapeKind, ShapeKind3d, Surfaces};
 
 /// How StarScript names [`BodyKind::Dynamic`].
 pub const DYNAMIC: &str = "dynamic";
@@ -88,6 +88,8 @@ pub struct ScriptBodyState<'a> {
     pub angles: Vec3,
     /// How fast it moves, in world units per second.
     pub velocity: Vec3,
+    /// The floors, walls and ceilings it touches.
+    pub surfaces: Surfaces,
     /// The script nodes whose bodies touch it (or overlap it, for sensors).
     pub touching: &'a [u64],
     /// The script nodes that started touching it during the last frame.

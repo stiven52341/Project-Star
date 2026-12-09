@@ -1,2 +1,4 @@
 static rectangle 10.0
+in the air: false
 landed on Floor true
+on floor, wall, ceiling: true false false

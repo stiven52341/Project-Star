@@ -584,6 +584,9 @@ pub(crate) enum BodyMethod {
     Touching,
     JustTouched,
     JustSeparated,
+    OnFloor,
+    OnWall,
+    OnCeiling,
 }
 
 /// A method of `Sound` that the runtime's fields of sounds run.

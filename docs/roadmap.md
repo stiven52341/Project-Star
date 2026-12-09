@@ -1846,14 +1846,17 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             rasterized frame.
       - [ ] PT3. Full path tracing, accumulated and denoised.
     - [ ] Ready-made 2D and 3D movement scripts with physics (part of
-          16b's `Player2D` and `Player3D`; planned 2026-12-08, waiting for
-          the owner's approval), in three parts:
-      - [ ] MV1. Floors, walls and ceilings: `star_physics` (2D and 3D)
-            keeps the direction of each contact, so a body knows whether
-            it stands on a floor (up to 45 degrees of slope), touches a
-            wall or a ceiling; StarScript's `Body.on_floor()`, `on_wall()`
-            and `on_ceiling()`, compiled and interpreted, tested with a
-            game played both ways.
+          16b's `Player2D` and `Player3D`; planned 2026-12-08 and approved
+          by the owner the same day, with StarScript scripts only and
+          dynamic bodies for now), in three parts:
+      - [x] MV1. Floors, walls and ceilings (decision 99): `star_physics`
+            (2D and 3D) reads the direction of each contact the solver
+            holds a body with, so a body knows whether it stands on a
+            floor (up to 45 degrees of slope), touches a wall or a
+            ceiling (`Surfaces`); StarScript's `Body.on_floor()`,
+            `on_wall()` and `on_ceiling()`, compiled and interpreted
+            (conformance program `bodies`), checked by the 2D and 3D
+            physics games played both ways.
       - [ ] MV2. 2D scripts: `Platformer2D` (runs, jumps only from a
             floor, gravity) and `TopDown2D` (8 directions, no gravity,
             not faster diagonally); each makes its body in `start` if its

@@ -34,6 +34,9 @@ class Main {
         standing.offset_y = 1.0
         Debug.print(standing.offset_x.to_string() + " " + standing.offset_y.to_string() + " " + standing.offset_z.to_string())
 
+        // Outside a game nothing is simulated: no floor, wall or ceiling.
+        Debug.print(standing.on_floor().to_string() + " " + standing.on_wall().to_string() + " " + standing.on_ceiling().to_string())
+
         // A node without a body is not a body.
         hero.body = null
         Debug.print((hero.body == null).to_string())

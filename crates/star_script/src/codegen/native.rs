@@ -571,6 +571,9 @@ pub mod Body {
         fn touching(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref>;
         fn just_touched(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref>;
         fn just_separated(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref>;
+        fn on_floor(self: ::std::rc::Rc<Self>) -> bool;
+        fn on_wall(self: ::std::rc::Rc<Self>) -> bool;
+        fn on_ceiling(self: ::std::rc::Rc<Self>) -> bool;
     }
 
     /// The methods of a body: what `star_script_runtime::bodies` does with
@@ -617,6 +620,21 @@ pub mod Body {
         pub fn just_separated(this_: &Ref) -> ::star_script_runtime::List<crate::classes::Node::Ref> {
             HasFields::fields(&**this_).contacts(::star_script_runtime::bodies::Contact::JustSeparated)
         }
+
+        /// `func on_floor`
+        pub fn on_floor(this_: &Ref) -> bool {
+            HasFields::fields(&**this_).surfaces().floor
+        }
+
+        /// `func on_wall`
+        pub fn on_wall(this_: &Ref) -> bool {
+            HasFields::fields(&**this_).surfaces().wall
+        }
+
+        /// `func on_ceiling`
+        pub fn on_ceiling(this_: &Ref) -> bool {
+            HasFields::fields(&**this_).surfaces().ceiling
+        }
     }
 
     /// An object created as this class.
@@ -642,6 +660,9 @@ pub mod Body {
         fn touching(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref> { Methods::touching(&(self as Ref)) }
         fn just_touched(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref> { Methods::just_touched(&(self as Ref)) }
         fn just_separated(self: ::std::rc::Rc<Self>) -> ::star_script_runtime::List<crate::classes::Node::Ref> { Methods::just_separated(&(self as Ref)) }
+        fn on_floor(self: ::std::rc::Rc<Self>) -> bool { Methods::on_floor(&(self as Ref)) }
+        fn on_wall(self: ::std::rc::Rc<Self>) -> bool { Methods::on_wall(&(self as Ref)) }
+        fn on_ceiling(self: ::std::rc::Rc<Self>) -> bool { Methods::on_ceiling(&(self as Ref)) }
     }
 
     /// `==` and `to_string()` of objects of this class: the version of

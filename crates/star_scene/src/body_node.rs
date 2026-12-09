@@ -3,7 +3,7 @@
 use std::ops::Add;
 
 use star_math::{Vec2, Vec3};
-use star_physics::{BodyId, BodyId3d, BodySettings, Shape2d, Shape3d};
+use star_physics::{BodyId, BodyId3d, BodySettings, Shape2d, Shape3d, Surfaces};
 
 use crate::{Transform2D, Transform3D};
 
@@ -40,6 +40,8 @@ pub struct NodeBody<Shape, Id, Transform, Vector> {
     written: Option<Transform>,
     /// The body's velocity after the last step.
     velocity: Vector,
+    /// The floors, walls and ceilings it touched after the last step.
+    surfaces: Surfaces,
     /// The velocity the game gave it, still to pass on.
     new_velocity: Option<Vector>,
     /// The impulses the game gave it, added up, still to pass on.
@@ -74,6 +76,7 @@ where
             body: None,
             written: None,
             velocity: Vector::default(),
+            surfaces: Surfaces::default(),
             new_velocity: None,
             impulse: Vector::default(),
             shaped_scale: None,
@@ -123,8 +126,16 @@ where
         )
     }
 
-    pub(crate) const fn measured(&mut self, velocity: Vector) {
+    /// The floors, walls and ceilings the body touched after the last
+    /// step; none for static bodies, which do not ask.
+    #[must_use]
+    pub const fn surfaces(&self) -> Surfaces {
+        self.surfaces
+    }
+
+    pub(crate) const fn measured(&mut self, velocity: Vector, surfaces: Surfaces) {
         self.velocity = velocity;
+        self.surfaces = surfaces;
     }
 
     pub(crate) const fn placed(&mut self, body: Id, transform: Transform) {

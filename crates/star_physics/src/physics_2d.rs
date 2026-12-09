@@ -11,6 +11,7 @@ use crate::body::check_finite;
 use crate::contact::ContactLog;
 use crate::shape::ShapeKind;
 use crate::step_clock::StepClock;
+use crate::surface::Surfaces;
 use crate::{BodyKind, BodySettings, Contact, FIXED_STEP, Shape2d};
 
 /// Gravity of a new [`Physics2d`]: Earth's, downwards, taking a world unit
@@ -190,6 +191,39 @@ impl Physics2d {
         })
     }
 
+    /// The surfaces `body` touches after the last step: a floor under it,
+    /// a wall beside it, a ceiling above it (see [`Surfaces`]). A body
+    /// that is not in this world touches none.
+    #[must_use]
+    pub fn surfaces(&self, body: BodyId) -> Surfaces {
+        let mut surfaces = Surfaces::default();
+        let Some(rigid) = self.world.bodies.get(body.0) else {
+            return surfaces;
+        };
+        let up = up_against(self.world.gravity);
+        for &collider in rigid.colliders() {
+            for pair in self.world.contact_pairs_with(collider) {
+                // The normal points from the first collider to the second;
+                // the surface pushes the body the other way.
+                let toward_body = if pair.collider1 == collider {
+                    -1.0
+                } else {
+                    1.0
+                };
+                // The points the solver holds the bodies apart with: those
+                // touching, or about to, by rapier's own reckoning.
+                let touching = pair
+                    .solver_manifolds()
+                    .iter()
+                    .filter(|manifold| !manifold.data.solver_contacts.is_empty());
+                for manifold in touching {
+                    surfaces.add(manifold.data.normal.dot(up) * toward_body);
+                }
+            }
+        }
+        surfaces
+    }
+
     /// The bodies that started or stopped touching during the last
     /// [`advance`](Self::advance), in the order it happened.
     #[must_use]
@@ -245,6 +279,16 @@ fn check_settings(settings: &BodySettings, position: Vec2, rotation: f32) -> Eng
     settings.check()
 }
 
+/// "Up" in a world with `gravity`: against it, or `+y` without it.
+fn up_against(gravity: Vector) -> Vector {
+    let down = gravity.normalize_or_zero();
+    if down == Vector::ZERO {
+        Vector::Y
+    } else {
+        -down
+    }
+}
+
 fn to_vector(vector: Vec2) -> Vector {
     Vector::new(vector.x, vector.y)
 }
@@ -286,6 +330,90 @@ mod tests {
             elapsed += FRAME;
         }
         contacts
+    }
+
+    /// A world without gravity where a ball keeps pushing along
+    /// `direction` into a block there, for a second.
+    fn pushed_into_block(direction: Vec2) -> Surfaces {
+        let mut physics = Physics2d::new(Vec2::ZERO);
+        let block = BodySettings::new(
+            BodyKind::Static,
+            Shape2d::rectangle(Vec2::new(1.0, 1.0)).unwrap(),
+        );
+        add(&mut physics, &block, direction * 2.0);
+        let ball = add(&mut physics, &ball(BodyKind::Dynamic), Vec2::ZERO);
+        for _ in 0..60 {
+            physics.set_velocity(ball, direction * 2.0);
+            physics.advance(FRAME);
+        }
+        physics.surfaces(ball)
+    }
+
+    #[test]
+    fn bodies_know_when_they_stand_on_a_floor() {
+        let mut physics = Physics2d::default();
+        add(&mut physics, &floor(), Vec2::new(0.0, -0.5));
+        let ball = add(&mut physics, &ball(BodyKind::Dynamic), Vec2::new(0.0, 3.0));
+
+        physics.advance(FRAME);
+        assert_eq!(physics.surfaces(ball), Surfaces::default());
+
+        run(&mut physics, 2.0);
+        let surfaces = physics.surfaces(ball);
+        assert!(surfaces.floor && !surfaces.wall && !surfaces.ceiling);
+    }
+
+    #[test]
+    fn walls_and_ceilings_are_told_apart() {
+        let wall = pushed_into_block(Vec2::new(1.0, 0.0));
+        let ceiling = pushed_into_block(Vec2::new(0.0, 1.0));
+        let floor = pushed_into_block(Vec2::new(0.0, -1.0));
+
+        assert!(wall.wall && !wall.floor && !wall.ceiling, "{wall:?}");
+        assert!(
+            ceiling.ceiling && !ceiling.floor && !ceiling.wall,
+            "{ceiling:?}"
+        );
+        assert!(floor.floor && !floor.ceiling && !floor.wall, "{floor:?}");
+    }
+
+    #[test]
+    fn up_is_against_gravity() {
+        let mut physics = Physics2d::new(Vec2::new(0.0, 9.81));
+        add(&mut physics, &floor(), Vec2::new(0.0, 0.5));
+        let ball = add(&mut physics, &ball(BodyKind::Dynamic), Vec2::new(0.0, -3.0));
+
+        run(&mut physics, 2.0);
+
+        assert!(physics.surfaces(ball).floor);
+    }
+
+    #[test]
+    fn kinematic_bodies_and_sensors_find_their_floor_too() {
+        let mut physics = Physics2d::default();
+        add(&mut physics, &floor(), Vec2::new(0.0, -0.5));
+        let walker = add(
+            &mut physics,
+            &ball(BodyKind::Kinematic),
+            Vec2::new(0.0, 0.5),
+        );
+        let mut area = ball(BodyKind::Static);
+        area.is_sensor = true;
+        add(&mut physics, &area, Vec2::new(0.0, 1.2));
+
+        run(&mut physics, 0.2);
+
+        let surfaces = physics.surfaces(walker);
+        assert!(surfaces.floor && !surfaces.ceiling, "{surfaces:?}");
+    }
+
+    #[test]
+    fn missing_bodies_touch_no_surface() {
+        let mut physics = Physics2d::default();
+        let ball = add(&mut physics, &ball(BodyKind::Dynamic), Vec2::ZERO);
+        physics.remove_body(ball);
+
+        assert_eq!(physics.surfaces(ball), Surfaces::default());
     }
 
     #[test]

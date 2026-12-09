@@ -220,6 +220,9 @@ pub(super) const BODY_SHAPES: [(&str, &[&str]); 6] = [
 /// The methods of `Body` that list the nodes it touches.
 pub(super) const BODY_CONTACT_METHODS: [&str; 3] = ["touching", "just_touched", "just_separated"];
 
+/// The methods of `Body` that tell whether it touches a kind of surface.
+pub(super) const BODY_SURFACE_METHODS: [&str; 3] = ["on_floor", "on_wall", "on_ceiling"];
+
 /// The methods of `Input` that take the name of an action.
 pub(super) const INPUT_ACTION_METHODS: [(&str, Type); 4] = [
     ("is_down", Type::Bool),
@@ -741,6 +744,11 @@ fn add_body_methods(classes: &mut ClassTable, body: ClassId, node: ClassId) {
         BODY_CONTACT_METHODS
             .iter()
             .map(|name| native_method(name, &[], Type::list(Type::Class(node)), false)),
+    );
+    methods.extend(
+        BODY_SURFACE_METHODS
+            .iter()
+            .map(|name| native_method(name, &[], Type::Bool, false)),
     );
     classes.class_mut(body).methods = methods;
 }

@@ -197,7 +197,7 @@ fn follow_bodies(world: &World, physics: &Physics3d) -> EngineResult<()> {
         ) else {
             return;
         };
-        body.measured(velocity);
+        body.measured(velocity, physics.surfaces(id));
         let parent = parent_global(world, node);
         // A parent scaled to nothing has no inside to place the node in.
         if let (Some(to_parent), Some(parent_rotation)) =
@@ -306,6 +306,7 @@ mod tests {
         }));
         // The crate rests on the floor: 0.5 + 0.5 above its center.
         assert!((position(&world, crate_node).y - 1.0).abs() < 0.05);
+        assert!(world.get::<Body3D>(crate_node).unwrap().surfaces().floor);
     }
 
     #[test]

@@ -563,7 +563,7 @@ The engine provides them; their names cannot be used for other classes.
 | `TweenOptions` | `init()`; fields `delay: float` (0.0), `back: bool` (`false`), `repeats: int` (1; `-1` repeats forever): what `tween_with` does besides going to its value once |
 | `Time` | `static async wait(seconds: float)`, `static async next_frame()`: what coroutines wait for (section 7); `static now() -> float`: the seconds of the game so far (the sum of the frames' `delta`s, the clock `wait` counts with); `static delta() -> float`: the seconds of the frame going on, the same `delta` that `update` gets, for code away from `update` (0 before the first frame) |
 | `Decorator` | `before(method: string) -> bool` (`true`), `after(method: string)`: what the program's decorators redefine (see “Decorators”) |
-| `Body` | no `init`: `static circle(kind: string, radius: float) -> Body`, `static rectangle(kind: string, width: float, height: float) -> Body`, `static capsule(kind: string, height: float, radius: float) -> Body`, `static sphere(kind: string, radius: float) -> Body`, `static box(kind: string, width: float, height: float, depth: float) -> Body`, `static mesh(kind: string) -> Body`; fields `kind`, `shape: string`, `radius` (0.5), `width`, `height`, `depth` (1.0), `offset_x`, `offset_y`, `offset_z` (0.0), `gravity_scale` (1.0), `friction` (0.5), `bounciness` (0.0), `density` (1.0), `velocity_x`, `velocity_y`, `velocity_z: float` (0.0), `velocity: Vec2` and `velocity_3d: Vec3` (those velocities as vectors), `fixed_rotation`, `sensor: bool` (`false`); `apply_impulse(x: float, y: float)`, `apply_impulse_3d(x: float, y: float, z: float)`, `touching() -> [Node]`, `just_touched() -> [Node]`, `just_separated() -> [Node]` |
+| `Body` | no `init`: `static circle(kind: string, radius: float) -> Body`, `static rectangle(kind: string, width: float, height: float) -> Body`, `static capsule(kind: string, height: float, radius: float) -> Body`, `static sphere(kind: string, radius: float) -> Body`, `static box(kind: string, width: float, height: float, depth: float) -> Body`, `static mesh(kind: string) -> Body`; fields `kind`, `shape: string`, `radius` (0.5), `width`, `height`, `depth` (1.0), `offset_x`, `offset_y`, `offset_z` (0.0), `gravity_scale` (1.0), `friction` (0.5), `bounciness` (0.0), `density` (1.0), `velocity_x`, `velocity_y`, `velocity_z: float` (0.0), `velocity: Vec2` and `velocity_3d: Vec3` (those velocities as vectors), `fixed_rotation`, `sensor: bool` (`false`); `apply_impulse(x: float, y: float)`, `apply_impulse_3d(x: float, y: float, z: float)`, `touching() -> [Node]`, `just_touched() -> [Node]`, `just_separated() -> [Node]`, `on_floor() -> bool`, `on_wall() -> bool`, `on_ceiling() -> bool` |
 | `Input` | `static is_down(action: string) -> bool`, `static just_pressed(action: string) -> bool`, `static just_released(action: string) -> bool`, `static strength(action: string) -> float`, `static axis(negative: string, positive: string) -> float`, `static vector(left: string, right: string, up: string, down: string) -> Vec2`: `axis(left, right)` and `axis(down, up)` (`+y` is up) as a new vector, shortened to length 1 if longer, so moving diagonally is not faster; `static pointer_x() -> float`, `static pointer_y() -> float`, `static has_pointer() -> bool` |
 
 **A game is a class that extends `Game`**:
@@ -1108,6 +1108,12 @@ class Hero extends Sprite {
   moves the body there at once; setting the velocity makes it move at that
   velocity from then on. `apply_impulse` pushes a dynamic body once (mass
   times velocity: a jump, a hit), when the frame ends.
+- `on_floor()`, `on_wall()` and `on_ceiling()` tell whether the body
+  touched, after the last simulation, a floor (something under it no
+  steeper than 45 degrees), a wall (something beside it) or a ceiling
+  (something above it). Up is against gravity. Sensors are never floors,
+  walls or ceilings. A jump that waits for a floor:
+  `if Input.just_pressed("jump") && solid.on_floor() { solid.apply_impulse(0.0, 5.0) }`.
 - `kind` and `shape` can be changed, like the sizes and the surface
   (`friction`, `bounciness`, `density`, `gravity_scale`, `fixed_rotation`,
   `sensor`): the engine then replaces the body. Only the sizes of the

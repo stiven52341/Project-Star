@@ -277,7 +277,7 @@ impl ScriptNodes {
     #[must_use]
     pub fn body_state<'a>(&'a self, world: &World, id: u64) -> Option<ScriptBodyState<'a>> {
         let mirrored = self.mirrored.get(&id)?;
-        let (is_3d, position, angles, velocity) =
+        let (is_3d, position, angles, velocity, surfaces) =
             if let Some(body) = world.get::<Body3D>(mirrored.entity) {
                 body.id()?;
                 let transform = world.get::<Transform3D>(mirrored.entity)?;
@@ -286,6 +286,7 @@ impl ScriptNodes {
                     transform.position,
                     transform.rotation.to_euler(),
                     body.velocity(),
+                    body.surfaces(),
                 )
             } else {
                 let body = world.get::<Body2D>(mirrored.entity)?;
@@ -297,6 +298,7 @@ impl ScriptNodes {
                     Vec3::new(transform.position.x, transform.position.y, 0.0),
                     Vec3::new(0.0, 0.0, transform.rotation),
                     Vec3::new(velocity.x, velocity.y, 0.0),
+                    body.surfaces(),
                 )
             };
         Some(ScriptBodyState {
@@ -304,6 +306,7 @@ impl ScriptNodes {
             position,
             angles,
             velocity,
+            surfaces,
             touching: &mirrored.touching,
             just_touched: &mirrored.just_touched,
             just_separated: &mirrored.just_separated,
@@ -1046,6 +1049,29 @@ mod tests {
         let state = mirror.body_state(&world, 1).unwrap();
         assert!((state.velocity.x - 6.0).abs() < TOLERANCE, "{state:?}");
         assert!((state.position.x - 1.0).abs() < TOLERANCE, "{state:?}");
+    }
+
+    #[test]
+    fn bodies_tell_their_scripts_the_surfaces_they_touch() {
+        let mut world = physics_world();
+        let mut mirror = ScriptNodes::new();
+        let mut wall = node(1, None, "Wall");
+        wall.transform = Transform2D::from_position(Vec2::new(1.5, 0.0));
+        wall.body = Some(ScriptBody {
+            kind: STATIC,
+            ..ball(1.0)
+        });
+        let mut hero = node(2, None, "Hero");
+        hero.body = Some(ball(0.5));
+
+        frame(&mut mirror, &mut world, &[wall, hero]);
+        simulate(&mut mirror, &mut world);
+
+        let surfaces = mirror.body_state(&world, 2).unwrap().surfaces;
+        assert!(
+            surfaces.wall && !surfaces.floor && !surfaces.ceiling,
+            "{surfaces:?}"
+        );
     }
 
     #[test]
