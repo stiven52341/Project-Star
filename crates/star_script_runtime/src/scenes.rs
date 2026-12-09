@@ -91,10 +91,23 @@ pub struct SceneCamera {
 }
 
 /// The 3D camera a [`SceneNode`] is.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SceneCamera3D {
-    /// How wide it sees from the bottom to the top, in radians.
+    /// How it flattens the world: `"perspective"`, `"orthographic"` or
+    /// `"oblique"`.
+    pub projection: String,
+    /// How wide it sees from the bottom to the top in perspective, in
+    /// radians.
     pub fov: f32,
+    /// World units it shows from the bottom to the top of the window in
+    /// the parallel projections.
+    pub size: f32,
+    /// Which way the oblique projection draws depth, in radians from the
+    /// right towards the top.
+    pub oblique_angle: f32,
+    /// How far the oblique projection moves farther things, for each unit
+    /// of depth.
+    pub oblique_depth: f32,
     /// Whether the game is seen from it once it enters the game's tree.
     pub main: bool,
 }

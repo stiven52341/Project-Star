@@ -93,7 +93,11 @@ fn scene_node(node: NodeOutline) -> SceneNode {
             main: view.main,
         }),
         camera_3d: node.camera_3d.map(|view| SceneCamera3D {
+            projection: view.projection.name().to_owned(),
             fov: view.fov,
+            size: view.size,
+            oblique_angle: view.oblique_angle,
+            oblique_depth: view.oblique_depth,
             main: view.main,
         }),
         light_2d: node

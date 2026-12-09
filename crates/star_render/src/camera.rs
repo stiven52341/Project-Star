@@ -31,6 +31,21 @@ pub enum Projection {
         /// Vertical field of view, in radians.
         vertical_fov: f32,
     },
+    /// Objects keep their size at any distance, and the camera sees as far
+    /// behind it as in front of it: it only marks the middle of the view.
+    /// Used for 3D games drawn in isometric, cavalier and other parallel
+    /// views.
+    Parallel {
+        /// World units visible from the bottom to the top of the screen.
+        view_height: f32,
+        /// Which way on the screen depth is drawn, in radians from the
+        /// right towards the top: farther things are moved that way.
+        oblique_angle: f32,
+        /// How far farther things are moved, in world units on the screen
+        /// for each unit of depth: 0 for an orthographic view, 1 for a
+        /// cavalier one and 0.5 for a cabinet one.
+        oblique_depth: f32,
+    },
 }
 
 /// A camera looking from `position` towards `target`, with +Y as up.
@@ -81,18 +96,18 @@ impl Camera {
         camera
     }
 
-    /// 3D perspective camera placed and turned by `transform`, looking
-    /// along its -Z axis with `vertical_fov` radians. Its roll is ignored:
-    /// +Y stays up, so the view never tilts.
+    /// 3D camera placed and turned by `transform`, looking along its -Z
+    /// axis, that shows the world as `projection` says. Its roll is
+    /// ignored: +Y stays up, so the view never tilts.
     #[must_use]
-    pub fn along_transform(transform: Mat4, vertical_fov: f32) -> Self {
+    pub fn along_transform(transform: Mat4, projection: Projection) -> Self {
         let position = transform.translation();
         let [_, _, backward, _] = transform.to_columns();
         let forward = Vec3::new(-backward[0], -backward[1], -backward[2]);
         Self {
             position,
             target: position + forward,
-            projection: Projection::Perspective { vertical_fov },
+            projection,
         }
     }
 
@@ -109,8 +124,32 @@ impl Camera {
             Projection::Perspective { vertical_fov } => Projection::Perspective {
                 vertical_fov: 2.0 * ((vertical_fov / 2.0).tan() * scale).atan(),
             },
+            Projection::Parallel {
+                view_height,
+                oblique_angle,
+                oblique_depth,
+            } => Projection::Parallel {
+                view_height: view_height * scale,
+                oblique_angle,
+                oblique_depth,
+            },
         };
         Self { projection, ..self }
+    }
+
+    /// Where light is seen from to shade what this camera shows: the
+    /// camera itself in perspective; far behind it in parallel views,
+    /// which see what is behind them too, so every point is seen from the
+    /// same side, as all of them are seen along the same direction.
+    #[must_use]
+    pub(crate) fn lighting_position(&self) -> Vec3 {
+        match self.projection {
+            Projection::Parallel { .. } => match (self.target - self.position).normalized() {
+                Some(forward) => self.position - forward * FAR_PLANE,
+                None => self.position,
+            },
+            Projection::Orthographic { .. } | Projection::Perspective { .. } => self.position,
+        }
     }
 
     /// Matrix that takes world coordinates to the screen.
@@ -195,8 +234,38 @@ impl Camera {
             Projection::Perspective { vertical_fov } => {
                 Mat4::perspective(vertical_fov, aspect_ratio, NEAR_PLANE, far)
             }
+            Projection::Parallel {
+                view_height,
+                oblique_angle,
+                oblique_depth,
+            } => {
+                let half_height = view_height / 2.0;
+                let half_width = half_height * aspect_ratio;
+                let flat = Mat4::orthographic(
+                    -half_width,
+                    half_width,
+                    -half_height,
+                    half_height,
+                    -far,
+                    far,
+                );
+                flat * depth_shear(oblique_angle, oblique_depth)
+            }
         }
     }
+}
+
+/// Moves what the camera sees by `depth` world units towards `angle` on
+/// the screen for each unit it is farther than the camera (in front of the
+/// camera, depth grows along the view's -z).
+fn depth_shear(angle: f32, depth: f32) -> Mat4 {
+    let (sin, cos) = angle.sin_cos();
+    Mat4::from_columns([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [-depth * cos, -depth * sin, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ])
 }
 
 impl Default for Camera {
@@ -215,7 +284,7 @@ mod tests {
         let flat = Camera::centered_2d(Vec2::new(3.0, -1.0), 5.0);
         let turned = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0))
             * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2);
-        let solid = Camera::along_transform(turned, 0.5);
+        let solid = Camera::along_transform(turned, Projection::Perspective { vertical_fov: 0.5 });
 
         assert_eq!(flat.target, Vec3::new(3.0, -1.0, 0.0));
         assert_eq!(
@@ -329,6 +398,58 @@ mod tests {
             flat.screen_to_world_2d(Vec2::ZERO, WindowSize::new(10, 0)),
             None
         );
+    }
+
+    fn parallel(oblique_angle: f32, oblique_depth: f32) -> Camera {
+        Camera {
+            position: Vec3::new(0.0, 0.0, 5.0),
+            target: Vec3::new(0.0, 0.0, 4.0),
+            projection: Projection::Parallel {
+                view_height: 4.0,
+                oblique_angle,
+                oblique_depth,
+            },
+        }
+    }
+
+    #[test]
+    fn parallel_cameras_see_behind_them_too_without_shrinking_things() {
+        let matrix = parallel(0.0, 0.0).view_projection(1.0).unwrap();
+
+        let ahead = matrix.transform_point(Vec3::new(0.0, 2.0, -100.0));
+        let behind = matrix.transform_point(Vec3::new(0.0, 2.0, 100.0));
+
+        assert!((ahead.y - 1.0).abs() < EPSILON);
+        assert!((behind.y - 1.0).abs() < EPSILON);
+        assert!(behind.z >= 0.0 && behind.z < ahead.z && ahead.z <= 1.0);
+    }
+
+    #[test]
+    fn oblique_cameras_draw_farther_things_moved_along_their_angle() {
+        let cavalier = parallel(std::f32::consts::FRAC_PI_2, 1.0)
+            .view_projection(1.0)
+            .unwrap();
+
+        let level = cavalier.transform_point(Vec3::new(0.0, 0.0, 5.0));
+        // One unit farther, drawn one unit (half the screen) higher.
+        let farther = cavalier.transform_point(Vec3::new(0.0, 0.0, 4.0));
+
+        assert!(level.x.abs() < EPSILON && level.y.abs() < EPSILON);
+        assert!(farther.x.abs() < EPSILON && (farther.y - 0.5).abs() < EPSILON);
+    }
+
+    #[test]
+    fn parallel_cameras_are_fitted_and_shade_from_far_behind() {
+        let fit = ScreenFit::new(FitMode::KeepWidth, (16, 9));
+        let shown = parallel(0.5, 0.5).fitted(fit, 4.0 / 3.0);
+
+        let Projection::Parallel { view_height, .. } = shown.projection else {
+            panic!("a parallel camera stays parallel");
+        };
+        assert!((view_height - 4.0 * 4.0 / 3.0).abs() < EPSILON);
+        assert!(shown.lighting_position().z > 500.0);
+        let eye = Camera::new_3d(Vec3::ONE, Vec3::ZERO);
+        assert_eq!(eye.lighting_position(), Vec3::ONE);
     }
 
     #[test]

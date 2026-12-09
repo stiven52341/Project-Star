@@ -370,7 +370,11 @@ fn view<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
         let camera = H::as_camera_3d(object)
             .ok_or_else(|| format!("it is a 3D camera, but `{class}` is not a `Camera3D`"))?;
         let look = H::camera_3d(&camera);
+        look.projection.set(seen.projection.clone());
         look.fov.set(seen.fov);
+        look.size.set(seen.size);
+        look.oblique_angle.set(seen.oblique_angle);
+        look.oblique_depth.set(seen.oblique_depth);
         look.main.set(seen.main);
     }
     Ok(())

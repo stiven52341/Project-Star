@@ -310,7 +310,7 @@ impl SceneRenderer {
         self.surface_pipeline.upload_lights(
             &self.queue,
             &FrameLights {
-                camera_position: frame.camera().position,
+                camera_position: camera.lighting_position(),
                 ambient: frame.ambient_light(),
                 lights: frame.lights(),
                 shadows: &shadows,

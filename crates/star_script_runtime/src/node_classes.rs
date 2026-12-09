@@ -3,7 +3,7 @@
 //! every way of running StarScript.
 
 use std::cell::{Cell, RefCell};
-use std::f32::consts::{FRAC_PI_3, FRAC_PI_6};
+use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, FRAC_PI_6};
 
 use crate::Field;
 use crate::image_settings::ImageStart;
@@ -331,11 +331,32 @@ impl<H: Host> MeshFields<H> {
     }
 }
 
-/// The fields of a `Camera3D`: how wide it sees, and whether it becomes
-/// the game's 3D camera when it enters the game's tree.
+/// A new `Camera3D`'s projection: distant things look smaller.
+const PERSPECTIVE: &str = "perspective";
+/// World units a new `Camera3D` shows from the bottom to the top in the
+/// parallel projections.
+const PARALLEL_VIEW_SIZE: f32 = 10.0;
+/// How far a new `Camera3D` moves farther things in the oblique
+/// projection: half their depth, the cabinet view.
+const OBLIQUE_DEPTH: f32 = 0.5;
+
+/// The fields of a `Camera3D`: how it flattens the world, how much it
+/// sees, and whether it becomes the game's 3D camera when it enters the
+/// game's tree.
 pub struct Camera3dFields {
-    /// `fov`: the field of view, in radians.
+    /// `projection`: `"perspective"`, `"orthographic"` or `"oblique"`.
+    pub projection: Field<String>,
+    /// `fov`: the field of view in perspective, in radians.
     pub fov: Field<f32>,
+    /// `size`: the world units the parallel projections show from the
+    /// bottom to the top.
+    pub size: Field<f32>,
+    /// `oblique_angle`: which way the oblique projection draws depth, in
+    /// radians from the right towards the top.
+    pub oblique_angle: Field<f32>,
+    /// `oblique_depth`: how far the oblique projection moves farther
+    /// things, for each unit of depth.
+    pub oblique_depth: Field<f32>,
     /// `main`
     pub main: Field<bool>,
 }
@@ -345,16 +366,26 @@ impl Camera3dFields {
     #[must_use]
     pub fn copy(&self) -> Self {
         Self {
+            projection: Field::new(self.projection.read(String::clone)),
             fov: Field::new(self.fov.get()),
+            size: Field::new(self.size.get()),
+            oblique_angle: Field::new(self.oblique_angle.get()),
+            oblique_depth: Field::new(self.oblique_depth.get()),
             main: Field::new(self.main.get()),
         }
     }
 
-    /// Seeing 60 degrees, not the main camera.
+    /// Seeing 60 degrees in perspective (and, in the parallel projections,
+    /// 10 units high, with depth drawn at 45 degrees half as long), not
+    /// the main camera.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
+            projection: Field::new(PERSPECTIVE.to_owned()),
             fov: Field::new(FRAC_PI_3),
+            size: Field::new(PARALLEL_VIEW_SIZE),
+            oblique_angle: Field::new(FRAC_PI_4),
+            oblique_depth: Field::new(OBLIQUE_DEPTH),
             main: Field::new(false),
         }
     }

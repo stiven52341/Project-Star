@@ -17,7 +17,9 @@ use star_engine::star_render::{AmbientLight, Camera, Frame};
 use star_script_runtime::nodes::Host;
 
 use crate::input::{share_actions, share_pointer};
-use crate::mirror::{engine_color, mirror_nodes, script_camera, script_camera_3d, sync_bodies};
+use crate::mirror::{
+    engine_color, mirror_nodes, script_camera, sync_bodies, with_script_camera_3d,
+};
 
 /// Runs the game that `new_game` creates in `app`, whose input actions are
 /// `actions` (in the order they were declared to the runtime). The game is
@@ -156,9 +158,9 @@ impl<H: Host, S> EngineGame<H, S> {
     fn view(&self, world: &World) -> Camera {
         let fields = H::game(&self.game);
         if let Some(camera) = fields.camera_3d.get() {
-            return self
-                .mirror
-                .camera_3d(world, &script_camera_3d::<H>(&camera));
+            return with_script_camera_3d::<H, _>(&camera, |seen| {
+                self.mirror.camera_3d(world, seen)
+            });
         }
         fields.camera.read(|camera| match camera {
             Some(camera) => self.mirror.camera(world, &script_camera::<H>(camera)),

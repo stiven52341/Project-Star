@@ -2,16 +2,16 @@
 //! [`ScriptNodes`](crate::script_nodes::ScriptNodes): the meshes of `Mesh`,
 //! the light of `Light` and the view of `Camera3D`.
 //!
-//! As with bodies, shapes and kinds of light are words, and a `Mesh` keeps
+//! As with bodies, shapes, kinds of light and projections are words, and a `Mesh` keeps
 //! the sizes of every shape; only those of its shape are used.
 
 use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec2, Vec3};
 use star_render::{
     Color, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND,
-    MAX_SPOT_ANGLE, MeshShape, ShadowResolution, TextureFilter,
+    MAX_SPOT_ANGLE, MeshShape, Projection, ShadowResolution, TextureFilter,
 };
-use star_scene::{Light2dNode, LightNode, MeshOutline};
+use star_scene::{Camera3dNode, CameraProjection, Light2dNode, LightNode, MeshOutline};
 
 use crate::script_body::{DEFAULT_RADIUS, DEFAULT_SIZE, SPHERE};
 
@@ -35,6 +35,9 @@ const MIN_FIELD_OF_VIEW: f32 = 0.01;
 /// The widest view a script camera shows, in radians: just under half a
 /// turn, where the view turns inside out.
 const MAX_FIELD_OF_VIEW: f32 = 3.1;
+/// The least a script camera shows in the parallel projections, in world
+/// units: a zero, negative or not-a-number size shows nothing.
+const MIN_VIEW_SIZE: f32 = 0.01;
 
 /// What a StarScript `Mesh` shows.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -351,7 +354,7 @@ fn texels_of(resolution: ShadowResolution) -> i32 {
 
 /// A StarScript `Camera3D`, as the generated game describes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ScriptCamera3D {
+pub struct ScriptCamera3D<'a> {
     /// The script object, as in
     /// [`ScriptNode::id`](crate::script_nodes::ScriptNode::id).
     pub id: u64,
@@ -359,11 +362,44 @@ pub struct ScriptCamera3D {
     pub position: Vec3,
     /// How it is turned, relative to its parent: pitch, yaw and roll.
     pub angles: Vec3,
-    /// Vertical field of view, in radians.
+    /// `"perspective"`, `"orthographic"` or `"oblique"`, as
+    /// [`CameraProjection::name`] writes them.
+    pub projection: &'a str,
+    /// Vertical field of view in perspective, in radians.
     pub field_of_view: f32,
+    /// World units shown from the bottom to the top in the parallel
+    /// projections.
+    pub size: f32,
+    /// Which way the oblique projection draws depth, in radians.
+    pub oblique_angle: f32,
+    /// How far the oblique projection moves farther things, for each unit
+    /// of depth.
+    pub oblique_depth: f32,
 }
 
-impl ScriptCamera3D {
+impl ScriptCamera3D<'_> {
+    /// How the renderer projects what the camera sees, with its sizes kept
+    /// between what can be shown; a word that names no projection shows
+    /// it in perspective, as cameras are made.
+    #[must_use]
+    pub fn shown_projection(&self) -> Projection {
+        let projection = CameraProjection::from_name(self.projection).unwrap_or_default();
+        let finite_or_zero = |value: f32| if value.is_finite() { value } else { 0.0 };
+        Camera3dNode {
+            projection,
+            fov: self.shown_field_of_view(),
+            size: if self.size.is_nan() {
+                MIN_VIEW_SIZE
+            } else {
+                self.size.max(MIN_VIEW_SIZE)
+            },
+            oblique_angle: finite_or_zero(self.oblique_angle),
+            oblique_depth: finite_or_zero(self.oblique_depth).max(0.0),
+            main: false,
+        }
+        .render_projection()
+    }
+
     /// The field of view, kept between what can be shown.
     #[must_use]
     pub fn shown_field_of_view(&self) -> f32 {
@@ -566,10 +602,8 @@ mod tests {
     #[test]
     fn fields_of_view_stay_showable() {
         let camera = |field_of_view| ScriptCamera3D {
-            id: 1,
-            position: Vec3::ZERO,
-            angles: Vec3::ZERO,
             field_of_view,
+            ..camera_3d(PERSPECTIVE_WORD)
         };
 
         assert!((camera(1.0).shown_field_of_view() - 1.0).abs() < f32::EPSILON);
@@ -579,5 +613,67 @@ mod tests {
             );
         }
         assert!((camera(10.0).shown_field_of_view() - MAX_FIELD_OF_VIEW).abs() < f32::EPSILON);
+    }
+
+    const PERSPECTIVE_WORD: &str = "perspective";
+
+    fn camera_3d(projection: &str) -> ScriptCamera3D<'_> {
+        ScriptCamera3D {
+            id: 1,
+            position: Vec3::ZERO,
+            angles: Vec3::ZERO,
+            projection,
+            field_of_view: 1.0,
+            size: 6.0,
+            oblique_angle: 0.5,
+            oblique_depth: 1.0,
+        }
+    }
+
+    #[test]
+    fn cameras_show_the_projection_their_word_names() {
+        assert_eq!(
+            camera_3d(PERSPECTIVE_WORD).shown_projection(),
+            Projection::Perspective { vertical_fov: 1.0 }
+        );
+        assert_eq!(
+            camera_3d("orthographic").shown_projection(),
+            Projection::Parallel {
+                view_height: 6.0,
+                oblique_angle: 0.0,
+                oblique_depth: 0.0
+            }
+        );
+        assert_eq!(
+            camera_3d("oblique").shown_projection(),
+            Projection::Parallel {
+                view_height: 6.0,
+                oblique_angle: 0.5,
+                oblique_depth: 1.0
+            }
+        );
+        assert_eq!(
+            camera_3d("fisheye").shown_projection(),
+            camera_3d(PERSPECTIVE_WORD).shown_projection()
+        );
+    }
+
+    #[test]
+    fn parallel_sizes_stay_showable() {
+        let broken = ScriptCamera3D {
+            size: f32::NAN,
+            oblique_angle: f32::INFINITY,
+            oblique_depth: -2.0,
+            ..camera_3d("oblique")
+        };
+
+        assert_eq!(
+            broken.shown_projection(),
+            Projection::Parallel {
+                view_height: MIN_VIEW_SIZE,
+                oblique_angle: 0.0,
+                oblique_depth: 0.0
+            }
+        );
     }
 }

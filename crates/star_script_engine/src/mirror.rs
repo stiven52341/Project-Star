@@ -365,21 +365,31 @@ pub(crate) fn script_camera<H: Host>(camera: &H::Camera2D) -> ScriptCamera {
     }
 }
 
-/// What the engine needs to know about a `Camera3D`; one that is not
-/// placed in 3D is at depth 0, not turned.
-pub(crate) fn script_camera_3d<H: Host>(camera: &H::Camera3D) -> ScriptCamera3D {
+/// `action` on what the engine needs to know about a `Camera3D`; one that
+/// is not placed in 3D is at depth 0, not turned.
+pub(crate) fn with_script_camera_3d<H: Host, R>(
+    camera: &H::Camera3D,
+    action: impl FnOnce(&ScriptCamera3D<'_>) -> R,
+) -> R {
     let node = H::camera_3d_node(camera);
     let fields = H::node(&node);
     let (depth, pitch, yaw) = H::as_node_3d(&node).map_or((0.0, 0.0, 0.0), |node_3d| {
         let depth = H::node_3d(&node_3d);
         (depth.z.get(), depth.pitch.get(), depth.yaw.get())
     });
-    ScriptCamera3D {
-        id: fields.id(),
-        position: Vec3::new(fields.x.get(), fields.y.get(), depth),
-        angles: Vec3::new(pitch, yaw, fields.rotation.get()),
-        field_of_view: H::camera_3d(camera).fov.get(),
-    }
+    let look = H::camera_3d(camera);
+    look.projection.read(|projection| {
+        action(&ScriptCamera3D {
+            id: fields.id(),
+            position: Vec3::new(fields.x.get(), fields.y.get(), depth),
+            angles: Vec3::new(pitch, yaw, fields.rotation.get()),
+            projection,
+            field_of_view: look.fov.get(),
+            size: look.size.get(),
+            oblique_angle: look.oblique_angle.get(),
+            oblique_depth: look.oblique_depth.get(),
+        })
+    })
 }
 
 #[cfg(test)]

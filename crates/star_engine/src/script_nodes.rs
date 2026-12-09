@@ -345,7 +345,7 @@ impl ScriptNodes {
     /// follows and turns with its parents; from its own place if it is not
     /// in the game's tree. Its roll is ignored, so the view never tilts.
     #[must_use]
-    pub fn camera_3d(&self, world: &World, camera: &ScriptCamera3D) -> Camera {
+    pub fn camera_3d(&self, world: &World, camera: &ScriptCamera3D<'_>) -> Camera {
         let matrix = self
             .entity(camera.id)
             .and_then(|entity| {
@@ -356,7 +356,7 @@ impl ScriptNodes {
             .unwrap_or_else(|| {
                 Mat4::from_translation(camera.position) * camera.rotation().to_mat4()
             });
-        Camera::along_transform(matrix, camera.shown_field_of_view())
+        Camera::along_transform(matrix, camera.shown_projection())
     }
 
     fn try_mirror(&mut self, world: &mut World, node: &ScriptNode<'_>) -> EngineResult<()> {
@@ -1297,7 +1297,11 @@ mod tests {
             id: 2,
             position: Vec3::ZERO,
             angles: Vec3::ZERO,
+            projection: "perspective",
             field_of_view: 1.0,
+            size: 10.0,
+            oblique_angle: 0.0,
+            oblique_depth: 0.0,
         };
 
         let view = mirror.camera_3d(&world, &camera);

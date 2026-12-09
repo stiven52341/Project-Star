@@ -12,7 +12,8 @@ use star_engine::prelude::{
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{
-    Bone2dNode, Camera2dNode, Camera3dNode, Light2dNode, LightNode, NodeOutline, SpriteOutline,
+    Bone2dNode, Camera2dNode, Camera3dNode, CameraProjection, Light2dNode, LightNode, NodeOutline,
+    SpriteOutline,
 };
 use star_engine::star_scene::{ModelDrawing, ShownModel, SpriteLook, shaped_by_sprite};
 
@@ -238,7 +239,9 @@ pub(crate) fn preview_camera(
             GlobalTransform2D::from_affine(global).position(),
             camera.view_height,
         ),
-        (_, _, Some(camera), Some(global)) => Camera::along_transform(global, camera.fov),
+        (_, _, Some(camera), Some(global)) => {
+            Camera::along_transform(global, camera.render_projection())
+        }
         _ => return None,
     };
     Some((index, camera))
@@ -387,8 +390,8 @@ fn view_size_2d(camera: Camera2dNode, screen: GameScreen) -> Vec2 {
     Vec2::new(height * screen.shown_aspect(), height)
 }
 
-/// The pyramid a 3D camera placed at `global` sees on `screen`, a little
-/// way along its -z: turned as it is, but not scaled, as the game sees it.
+/// What a 3D camera placed at `global` sees on `screen`, drawn with the
+/// mark [`camera_3d_mark`] chooses.
 fn draw_camera_3d(
     camera: Camera3dNode,
     global: Mat4,
@@ -396,16 +399,34 @@ fn draw_camera_3d(
     screen: GameScreen,
     frame: &mut Frame,
 ) {
+    let (mesh, transform) = camera_3d_mark(camera, global, marks, screen);
+    frame.draw(mesh, transform);
+}
+
+/// The mark of what a 3D camera placed at `global` sees on `screen`, and
+/// where it goes: in perspective, the pyramid it sees a little way along
+/// its -z; in the parallel projections, which see as far behind them as in
+/// front, the rectangle it frames around itself. Turned as it is, but not
+/// scaled, as the game sees it.
+fn camera_3d_mark(
+    camera: Camera3dNode,
+    global: Mat4,
+    marks: Marks,
+    screen: GameScreen,
+) -> (MeshId, Mat4) {
+    let place = without_scale(global);
+    if camera.projection != CameraProjection::Perspective {
+        let height = camera.size * screen.view_scale();
+        let size = Vec3::new(height * screen.shown_aspect(), height, 1.0);
+        return (marks.view, place * Mat4::from_scale(size));
+    }
     let half_height = (camera.fov / 2.0).tan() * CAMERA_PYRAMID_DEPTH * screen.view_scale();
     let size = Vec3::new(
         half_height * screen.shown_aspect(),
         half_height,
         CAMERA_PYRAMID_DEPTH,
     );
-    frame.draw(
-        marks.pyramid,
-        without_scale(global) * Mat4::from_scale(size),
-    );
+    (marks.pyramid, place * Mat4::from_scale(size))
 }
 
 /// A bone placed at `global`, from its place along its rotation, as long
@@ -684,7 +705,7 @@ fn colored_loop(corners: &[Vec3], color: Color) -> Vec<Vertex> {
 
 #[cfg(test)]
 mod tests {
-    use star_engine::prelude::{FitMode, Light, ShadowResolution};
+    use star_engine::prelude::{FitMode, Light, Projection, ShadowResolution};
 
     use super::*;
 
@@ -1106,6 +1127,38 @@ mod tests {
 
         assert!((size.x - 16.0).abs() < 1e-4);
         assert!((size.y - 9.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn parallel_3d_cameras_show_the_frame_around_them() {
+        let flat = Camera3dNode {
+            projection: CameraProjection::Orthographic,
+            size: 9.0,
+            ..Camera3dNode::default()
+        };
+
+        let (frame, place) = camera_3d_mark(flat, Mat4::IDENTITY, MARKS, WIDE);
+        let (eye, _) = camera_3d_mark(Camera3dNode::default(), Mat4::IDENTITY, MARKS, WIDE);
+
+        assert_eq!(frame, MARKS.view);
+        let corner = place.transform_point(Vec3::new(0.5, 0.5, 0.0));
+        assert!((corner - Vec3::new(8.0, 4.5, 0.0)).length() < EPSILON);
+        assert_eq!(eye, MARKS.pyramid);
+    }
+
+    #[test]
+    fn the_preview_sees_from_3d_cameras_as_they_project() {
+        let scene = outline(
+            "[[node]]\nname = \"Eye\"\n[node.transform_3d]\n\
+             [node.camera_3d]\nprojection = \"orthographic\"\nsize = 4.0\n",
+        );
+
+        let (_, eye) = preview_camera(&scene, Some(0)).unwrap();
+
+        assert!(matches!(
+            eye.projection,
+            Projection::Parallel { view_height, .. } if (view_height - 4.0).abs() < EPSILON
+        ));
     }
 
     #[test]

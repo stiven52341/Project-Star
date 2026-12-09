@@ -2023,5 +2023,17 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           switches the arrows and the rings between the world's axes and
           the node's own; scaling keeps its own.
     - [ ] 3D camera profiles: isometric, dimetric, trimetric, cavalier,
-          military (planometric) and others, as presets of a `Camera3D`.
+          military (planometric) and others, as presets of a `Camera3D`
+          (decision 98), in three parts:
+      - [x] CP1. Engine and scenes: perspective, orthographic and oblique
+            projections of a `Camera3D` (`[node.camera_3d]` `projection`,
+            `size`, `oblique_angle`, `oblique_depth`), played by games and
+            seen in the editor's preview, with a parallel camera drawn as
+            the rectangle it frames.
+      - [ ] CP2. StarScript: `projection`, `size`, `oblique_angle` and
+            `oblique_depth` of `Camera3D`, compiled and interpreted, with
+            their conformance test.
+      - [ ] CP3. Editor: the projection's fields in the inspector, and a
+            "Profile" menu of presets that set the projection and turn the
+            node, undoably.
 - [ ] **Future — Consoles** (PlayStation, Xbox).
