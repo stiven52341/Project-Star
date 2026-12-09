@@ -1920,15 +1920,29 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
                   file (left out while off, an unknown quality is an
                   error), and a “Compression” row in the inspector's “On
                   3D meshes” section. Nothing is compressed yet.
-                - T4c2. The editor makes the cache: for every image
-                  with compression on, the KTX2 files of each format
-                  (BC7, ASTC 4x4, ETC2) from the engine's mipmaps, made
-                  again when the image or its settings change, in a
-                  cache folder of the project that is not one of its
-                  assets. The mipmap chain lives today in
-                  `star_render::mipmaps` (crate-private): it has to be
-                  shared first. Images whose sides are not multiples of
-                  4 stay plain (the inspector says why).
+                - T4c2. The editor makes the cache, split in two:
+                  - [x] T4c2a. The engine's side: the mipmap chain moved
+                    from `star_render` to `star_core` (`Image::halved`,
+                    `mipmaps`, `shrunk_to`, `texture_levels`), so the
+                    renderer and the compression make the same levels;
+                    `star_assets::TextureCache` keeps, in the project's
+                    `cache/textures` folder (not one of its assets), a
+                    KTX2 file per format (BC7, ASTC 4x4, ETC2) named after
+                    the image (`textures/wall.png.bc7.ktx2`) and a stamp
+                    (an FNV-1a hash of the image file and the
+                    `CompressionRequest`: largest side, mipmaps, quality),
+                    so they are made again only when one changes; images
+                    whose sides (once shrunk) are not multiples of 4 are
+                    refused with the reason (`is_compressible`).
+                    `TextureImport::compression_request` joins it to the
+                    image's settings.
+                  - [ ] T4c2b. The editor runs it: away from the window's
+                    thread, for every image with compression on, when the
+                    project opens and when the image or its `.image`
+                    change; deletes the files when compression is turned
+                    off or the image is deleted/renamed; the inspector's
+                    “Compression” row says whether it is compressing, done,
+                    or why it cannot be (sides not multiples of 4).
                 - T4c3. Using it: `ImageSettingsLibrary`/the game's
                   asset loading and the editor's scene view upload the
                   kept file in a format the GPU reads

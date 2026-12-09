@@ -6,7 +6,6 @@ use star_core::{EngineError, EngineResult};
 use wgpu::util::DeviceExt as _;
 
 use crate::Image;
-use crate::mipmaps::{Level, level_count};
 
 /// How a texture is sampled when it is drawn bigger or smaller than its pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -153,35 +152,19 @@ impl TextureBindings {
         image: &Image,
         options: TextureOptions,
     ) -> EngineResult<GpuTexture> {
-        let full = Level {
-            width: image.width(),
-            height: image.height(),
-            rgba: image.pixels().to_vec(),
-        };
-        let level = match options.max_size {
-            Some(max_side) => full.shrunk_to(max_side),
-            None => full,
-        };
-        ensure_fits(
-            level.width,
-            level.height,
-            device.limits().max_texture_dimension_2d,
-        )?;
-        let levels = if options.mipmaps {
-            level_count(level.width, level.height)
-        } else {
-            1
-        };
-        let mut rgba = level.rgba.clone();
-        if options.mipmaps {
-            for smaller in level.chain() {
-                rgba.extend_from_slice(&smaller.rgba);
-            }
-        }
+        let levels = image
+            .clone()
+            .texture_levels(options.max_size, options.mipmaps);
+        let (width, height) = levels
+            .first()
+            .map_or((1, 1), |whole| (whole.width(), whole.height()));
+        ensure_fits(width, height, device.limits().max_texture_dimension_2d)?;
+        let level_count = u32::try_from(levels.len()).unwrap_or(u32::MAX);
+        let rgba: Vec<u8> = levels.iter().flat_map(Image::pixels).copied().collect();
         let pixels = TextureData {
-            width: level.width,
-            height: level.height,
-            levels,
+            width,
+            height,
+            levels: level_count,
             format: self.format,
             bytes: &rgba,
         };

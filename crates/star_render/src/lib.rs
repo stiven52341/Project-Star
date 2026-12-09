@@ -25,7 +25,6 @@ mod material;
 mod mesh;
 mod mesh_data;
 mod mesh_pipeline;
-mod mipmaps;
 mod model_mesh;
 mod renderer;
 mod scene_renderer;

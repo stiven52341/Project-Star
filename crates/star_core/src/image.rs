@@ -2,6 +2,8 @@
 
 use crate::{EngineError, EngineResult};
 
+mod mipmaps;
+
 /// Bytes of one pixel: red, green, blue and alpha.
 const BYTES_PER_PIXEL: u32 = 4;
 

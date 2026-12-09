@@ -6,7 +6,7 @@
 //! [`ModelFormat`], and a [`FileWatcher`]
 //! notices when their files change so they can be reloaded while the game
 //! runs. Pictures for 3D meshes can be compressed for the GPU ahead of
-//! time and kept as KTX2 files. The `png`, `zune-jpeg`, `symphonia`, `gltf`
+//! time and kept as KTX2 files, in a project's [`TextureCache`]. The `png`, `zune-jpeg`, `symphonia`, `gltf`
 //! and `ctt` crates stay hidden behind this crate.
 
 mod asset_folder;
@@ -19,6 +19,7 @@ mod jpeg_image;
 mod model_format;
 mod png_image;
 mod sound_format;
+mod texture_cache;
 mod texture_compression;
 
 pub use asset_folder::{AssetFolder, DEFAULT_ASSET_FOLDER, PackagedFiles};
@@ -31,6 +32,7 @@ pub use jpeg_image::decode_jpeg;
 pub use model_format::ModelFormat;
 pub use png_image::{decode_png, encode_png};
 pub use sound_format::SoundFormat;
+pub use texture_cache::{CompressionRequest, TEXTURE_CACHE_FOLDER, TextureCache, is_compressible};
 pub use texture_compression::{
     CompressionQuality, compress_image, decode_compressed, encode_compressed,
 };

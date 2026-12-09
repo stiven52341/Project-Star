@@ -4,7 +4,7 @@
 //! their textures as they always did.
 
 use serde::{Deserialize, Serialize};
-use star_assets::CompressionQuality;
+use star_assets::{CompressionQuality, CompressionRequest};
 use star_core::{EngineError, EngineResult};
 use star_render::{MAX_ANISOTROPY, TextureFilter, TextureOptions, TextureWrap};
 
@@ -57,6 +57,20 @@ impl TextureImport {
             mipmaps: self.mipmaps,
             anisotropy: self.anisotropy,
             max_size: self.max_size,
+        }
+    }
+
+    /// What its compressed textures are made with; `None` while it is not
+    /// compressed.
+    #[must_use]
+    pub const fn compression_request(&self) -> Option<CompressionRequest> {
+        match self.compression {
+            Some(quality) => Some(CompressionRequest {
+                max_size: self.max_size,
+                mipmaps: self.mipmaps,
+                quality,
+            }),
+            None => None,
         }
     }
 
@@ -159,7 +173,24 @@ mod tests {
 
     #[test]
     fn textures_are_not_compressed_by_default() {
-        assert_eq!(TextureImport::default().compression, None);
+        assert_eq!(TextureImport::default().compression_request(), None);
+    }
+
+    #[test]
+    fn compressed_textures_keep_their_size_and_mipmaps() {
+        let import = TextureImport {
+            mipmaps: false,
+            max_size: Some(256),
+            compression: Some(CompressionQuality::High),
+            ..TextureImport::default()
+        };
+
+        let request = CompressionRequest {
+            max_size: Some(256),
+            mipmaps: false,
+            quality: CompressionQuality::High,
+        };
+        assert_eq!(import.compression_request(), Some(request));
     }
 
     #[test]
