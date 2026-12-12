@@ -279,6 +279,41 @@ pub(super) fn angle_slider_row<'row>(
     changed
 }
 
+/// A row to choose one of `choices`, whose first follows something else
+/// (the project's, say): shown faint while chosen, so what is the node's
+/// own stands out.
+pub(super) fn following_choice_row<'row, Choice: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    name: impl Into<RowName<'row>>,
+    value: &mut Choice,
+    choices: &[(Choice, &str)],
+    hint: &str,
+) -> bool {
+    let id = label(ui, name);
+    let before = *value;
+    let shown = choices
+        .iter()
+        .find_map(|(choice, text)| (*choice == before).then_some(*text))
+        .unwrap_or_default();
+    let follows = choices.first().is_some_and(|(choice, _)| *choice == before);
+    let shown = if follows {
+        egui::RichText::new(shown).weak()
+    } else {
+        egui::RichText::new(shown)
+    };
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for (choice, text) in choices {
+                ui.selectable_value(value, *choice, *text);
+            }
+        })
+        .response
+        .on_hover_text(hint);
+    ui.end_row();
+    *value != before
+}
+
 /// A row with a checkbox that explains itself with `hint`.
 pub(super) fn checkbox_hint_row<'row>(
     ui: &mut egui::Ui,

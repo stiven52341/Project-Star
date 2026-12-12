@@ -338,6 +338,7 @@ impl EditorWindow {
                     sounds: self.assets.sounds(),
                 },
                 self.live_check.outline().map(|outline| &outline.classes),
+                &self.shadows,
             ),
             ActiveDocument::Blueprint(tab) => {
                 ui.strong(texts::current().inspector);

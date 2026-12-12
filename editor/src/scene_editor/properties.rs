@@ -29,12 +29,13 @@ use super::components::{
 use super::exported_fields::{edit_exported, exported_fields};
 use super::fields::{
     MIN_SIZE, action_menu_row, angle_row, angle_slider_row, angles_row, checkbox_hint_row,
-    checkbox_row, choice_row, color_row, fraction_row, number_from_row, number_row, size2_row,
-    size3_row, tags_row, text_row, vec2_row, vec3_row, whole_row,
+    checkbox_row, choice_row, color_row, following_choice_row, fraction_row, number_from_row,
+    number_row, size2_row, size3_row, tags_row, text_row, vec2_row, vec3_row, whole_row,
 };
 use super::image_settings::give_image_settings;
 use super::key_buttons::{KeyButtons, keyed};
 use super::region_window::region_window_row;
+use star_script::ProjectShadows;
 use star_script::semantic::ClassTable;
 
 use crate::project::{ProjectDimension, read_sound_groups};
@@ -54,6 +55,8 @@ pub(super) struct NodeContext<'context> {
     /// The key buttons of the node's properties, while the timeline of
     /// an animator that animates it is shown.
     pub(super) keys: Option<&'context KeyButtons>,
+    /// The project's shadows, which lights may follow.
+    pub(super) shadows: &'context ProjectShadows,
 }
 
 /// Shows the parts of `node` to edit. Returns whether it changed.
@@ -87,7 +90,7 @@ pub(super) fn edit_node(
         edit_mesh(ui, mesh, context.images, keys)
     });
     changed |= optional_section(ui, texts.light_section, &mut node.light, |ui, light| {
-        edit_light(ui, light, keys)
+        edit_light(ui, light, keys, context.shadows)
     });
     changed |= optional_section(
         ui,
@@ -618,7 +621,12 @@ fn edit_mesh_shape(ui: &mut egui::Ui, shape: &mut MeshShape, keys: Option<&KeyBu
 /// in degrees: scene files take anything between 0 and 90.
 const SPOT_ANGLE_DEGREES: std::ops::RangeInclusive<f32> = 1.0..=89.0;
 
-fn edit_light(ui: &mut egui::Ui, light: &mut LightNode, keys: Option<&KeyButtons>) -> bool {
+fn edit_light(
+    ui: &mut egui::Ui,
+    light: &mut LightNode,
+    keys: Option<&KeyButtons>,
+    project: &ProjectShadows,
+) -> bool {
     let texts = texts::current();
     let mut kind = LightKind::of(light);
     let choices = LightKind::ALL.map(|choice| (choice, texts.light_kind_name(choice)));
@@ -642,7 +650,7 @@ fn edit_light(ui: &mut egui::Ui, light: &mut LightNode, keys: Option<&KeyButtons
     if let LightNode::Spot { angle, blend, .. } = light {
         changed |= spot_rows(ui, angle, blend, keys);
     }
-    changed | shadow_rows(ui, shadow_of(light))
+    changed | shadow_rows(ui, shadow_of(light), kind, project)
 }
 
 /// A new light of `kind` in place of `light`: it keeps casting the shadow
@@ -662,26 +670,65 @@ const fn shadow_of(light: &mut LightNode) -> &mut LightShadow {
     }
 }
 
-/// Whether a light casts shadows, and how sharp they are when it does.
-/// Choosing either makes it the light's own, not the project's.
-fn shadow_rows(ui: &mut egui::Ui, shadow: &mut LightShadow) -> bool {
+/// Whether a light of `kind` casts shadows, and how sharp they are when
+/// it does: each its own, or the `project`'s, which is shown beside the
+/// choice that follows it.
+fn shadow_rows(
+    ui: &mut egui::Ui,
+    shadow: &mut LightShadow,
+    kind: LightKind,
+    project: &ProjectShadows,
+) -> bool {
     let texts = texts::current();
-    let mut casts = shadow.casts == Some(true);
-    let toggled = checkbox_hint_row(ui, texts.shadows(), &mut casts, texts.shadows_hint());
-    if toggled {
-        shadow.casts = Some(casts);
+    let followed = project_casts(project, kind);
+    let project_casting = format!("{} ({})", texts.project_choice(), texts.on_off(followed));
+    let casting = [
+        (None, project_casting.as_str()),
+        (Some(true), texts.on_off(true)),
+        (Some(false), texts.on_off(false)),
+    ];
+    let mut changed = following_choice_row(
+        ui,
+        texts.shadows(),
+        &mut shadow.casts,
+        &casting,
+        texts.shadows_hint(),
+    );
+    if !shadow.casts.unwrap_or(followed) {
+        return changed;
     }
-    if !casts {
-        return toggled;
+    let project_sharpness = format!(
+        "{} ({})",
+        texts.project_choice(),
+        texts.shadow_resolution_name(project_resolution(project))
+    );
+    let mut sharpness = vec![(None, project_sharpness.as_str())];
+    sharpness.extend(
+        ShadowResolution::ALL.map(|choice| (Some(choice), texts.shadow_resolution_name(choice))),
+    );
+    changed |= following_choice_row(
+        ui,
+        texts.shadow_resolution(),
+        &mut shadow.resolution,
+        &sharpness,
+        texts.light_resolution_hint(),
+    );
+    changed
+}
+
+/// Whether the `project` makes lights of `kind` that follow it cast
+/// shadows.
+const fn project_casts(project: &ProjectShadows, kind: LightKind) -> bool {
+    match kind {
+        LightKind::Directional => project.directional,
+        LightKind::Point => project.point,
+        LightKind::Spot => project.spot,
     }
-    let mut resolution = shadow.resolution.unwrap_or_default();
-    let choices =
-        ShadowResolution::ALL.map(|choice| (choice, texts.shadow_resolution_name(choice)));
-    let chosen = choice_row(ui, texts.shadow_resolution(), &mut resolution, &choices);
-    if chosen {
-        shadow.resolution = Some(resolution);
-    }
-    toggled | chosen
+}
+
+/// How sharp the shadows of lights that follow the `project` are.
+fn project_resolution(project: &ProjectShadows) -> ShadowResolution {
+    ShadowResolution::from_texels(project.resolution).unwrap_or_default()
 }
 
 /// What every light has: its color and how bright it is.
@@ -1178,5 +1225,26 @@ mod tests {
             of_kind(sun, LightKind::Point).shadow(),
             LightShadow::PROJECT
         );
+    }
+
+    #[test]
+    fn lights_follow_what_the_project_says_for_their_kind() {
+        let project = ProjectShadows {
+            directional: true,
+            spot: false,
+            point: true,
+            resolution: 2048,
+            ..ProjectShadows::default()
+        };
+
+        assert!(project_casts(&project, LightKind::Directional));
+        assert!(!project_casts(&project, LightKind::Spot));
+        assert!(project_casts(&project, LightKind::Point));
+        assert_eq!(project_resolution(&project), ShadowResolution::High);
+        let unreadable = ProjectShadows {
+            resolution: 3000,
+            ..project
+        };
+        assert_eq!(project_resolution(&unreadable), ShadowResolution::default());
     }
 }

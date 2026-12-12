@@ -4,6 +4,7 @@
 
 use eframe::egui;
 use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION};
+use star_script::ProjectShadows;
 
 use crate::drag_drop::released;
 use star_script::semantic::ClassTable;
@@ -18,8 +19,9 @@ use crate::texts;
 const DROP_TARGET_WIDTH: f32 = 2.0;
 
 /// The node selected in `scene`, to edit with the `images` of the assets
-/// folder and the `classes` of the scripts (for its `export` fields), or
-/// the project if none is.
+/// folder, the `classes` of the scripts (for its `export` fields) and the
+/// project's `shadows` (which its lights may follow), or the project if
+/// none is.
 pub(crate) fn show_inspector(
     ui: &mut egui::Ui,
     project: &Project,
@@ -27,6 +29,7 @@ pub(crate) fn show_inspector(
     images: &[String],
     animations: AssetFiles<'_>,
     classes: Option<&ClassTable>,
+    shadows: &ProjectShadows,
 ) {
     let area = ui.max_rect();
     ui.strong(texts::current().inspector);
@@ -34,9 +37,9 @@ pub(crate) fn show_inspector(
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
-            let edited = scene
-                .as_deref_mut()
-                .is_some_and(|scene| scene.edit_selected_node(ui, images, animations, classes));
+            let edited = scene.as_deref_mut().is_some_and(|scene| {
+                scene.edit_selected_node(ui, images, animations, classes, shadows)
+            });
             if !edited {
                 egui::CollapsingHeader::new(texts::current().project)
                     .default_open(true)

@@ -127,8 +127,28 @@ impl Texts {
 
     pub(crate) const fn shadows_hint(&self) -> &'static str {
         self.pick(
-            "Whether the light casts shadows of the meshes in its way. In each frame only the first directional light, the first 4 spots and the first 2 point lights that cast them do",
-            "Si la luz proyecta sombras de las mallas que encuentra. En cada fotograma solo las proyectan la primera luz direccional, los 4 primeros focos y las 2 primeras luces puntuales que las tengan",
+            "Whether the light casts shadows of the meshes in its way; Project does as Project > Shadows… says for its kind. In each frame only the first directional light, the first 4 spots and the first 2 point lights that cast them do",
+            "Si la luz proyecta sombras de las mallas que encuentra; Proyecto hace lo que diga Proyecto > Sombras… para su tipo. En cada fotograma solo las proyectan la primera luz direccional, los 4 primeros focos y las 2 primeras luces puntuales que las tengan",
+        )
+    }
+
+    /// The choice that follows the project's shadows.
+    pub(crate) const fn project_choice(&self) -> &'static str {
+        self.pick("Project", "Proyecto")
+    }
+
+    pub(crate) const fn on_off(&self, on: bool) -> &'static str {
+        if on {
+            self.pick("On", "Sí")
+        } else {
+            self.pick("Off", "No")
+        }
+    }
+
+    pub(crate) const fn light_resolution_hint(&self) -> &'static str {
+        self.pick(
+            "How sharp the light's shadow is; Project uses the resolution of Project > Shadows…",
+            "Qué tan nítida es la sombra de la luz; Proyecto usa la resolución de Proyecto > Sombras…",
         )
     }
 

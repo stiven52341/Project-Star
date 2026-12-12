@@ -37,6 +37,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use star_engine::prelude::{Camera, Frame, SceneOutline, Vec3};
 use star_engine::star_scene::NodeOutline;
+use star_script::ProjectShadows;
 use star_script::semantic::ClassTable;
 
 use self::animating::write_animations;
@@ -461,7 +462,8 @@ impl SceneDocument {
     }
 
     /// The node selected, to edit, choosing images among `images` and
-    /// animations among `animations`. Returns
+    /// animations among `animations`, its lights showing what they follow
+    /// of the project's `shadows`. Returns
     /// whether one is selected, so the inspector can show something else
     /// when none is.
     pub(crate) fn edit_selected_node(
@@ -470,6 +472,7 @@ impl SceneDocument {
         images: &[String],
         animations: AssetFiles<'_>,
         classes: Option<&ClassTable>,
+        shadows: &ProjectShadows,
     ) -> bool {
         let keys = self.key_buttons();
         let node = self.content.as_mut().ok().and_then(|outline| {
@@ -485,6 +488,7 @@ impl SceneDocument {
             animations,
             classes,
             keys: keys.as_ref().map(|(keys, _)| keys),
+            shadows,
         };
         let was_main = node.is_main_camera();
         if edit_node(ui, node, &context) {

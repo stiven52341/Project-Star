@@ -1836,7 +1836,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (`App::with_max_shadow_resolution`,
               `RendererConfig::max_shadow_resolution`), chosen in the
               editor's Project menu.
-    - [ ] Global shadow settings (owner's request of 2026-12-08, decision
+    - [x] Global shadow settings (owner's request of 2026-12-08, decision
           100, plan agreed with the owner on 2026-12-11: “Me parece bien,
           adelante”; then MV3b and MV3c of the movement scripts go on):
           setting the shadows of each light one by one is uncomfortable.
@@ -1863,7 +1863,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `ScriptLight`; the conformance program `light_shadows` was
             rewritten for them. A wrong resolution hides the light unless
             `shadows` is `false`.
-      - [ ] GS3. Editor, in parts:
+      - [x] GS3. Editor, in parts:
         - [x] GS3a. Project > “Shadows…” window for `[shadows]` (in
               place of “Max shadow resolution”, whose key it drops), new
               projects with the sun's shadows, the scene view and the
@@ -1871,8 +1871,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (`OffscreenRenderer::set_shadow_settings`). `project_table`
               writes whole tables (`with_table`, shared with the mixer's
               `[audio.groups]`).
-        - [ ] GS3b. The inspector choosing Project / On / Off and Project
-              / a resolution, showing in gray what a light follows.
+        - [x] GS3b. The inspector choosing Project / On / Off and Project
+              / a resolution (`fields::following_choice_row`), the Project
+              choice naming what the project gives the light's kind, faint
+              while chosen; the resolution row shows while the light casts,
+              its own or the project's.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full
