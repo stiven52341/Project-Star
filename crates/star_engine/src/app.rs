@@ -10,7 +10,7 @@ use star_input::{ActionMap, Input};
 use star_math::Vec2;
 use star_physics::DEFAULT_GRAVITY;
 use star_platform::{TargetPlatform, WindowConfig, WindowSize, run_event_loop};
-use star_render::{Color, FitMode, GraphicsBackend, RendererConfig, ShadowResolution};
+use star_render::{Color, FitMode, GraphicsBackend, RendererConfig, ShadowSettings};
 
 use crate::fallback_logger;
 use crate::game::{EmptyGame, Game};
@@ -73,12 +73,13 @@ impl App {
         self
     }
 
-    /// Makes every shadow no sharper than `resolution` (by default, the
-    /// sharpest the GPU can hold): lights that ask for sharper shadows get
-    /// these, so a game can spare weaker devices their cost.
+    /// Casts the game's shadows as `settings` say (decision 100): which
+    /// lights that follow the project cast one and how sharp, the sharpest
+    /// any light casts, and how far the sun's reaches. By default only
+    /// lights that ask for a shadow cast one.
     #[must_use]
-    pub const fn with_max_shadow_resolution(mut self, resolution: ShadowResolution) -> Self {
-        self.renderer_config.max_shadow_resolution = resolution;
+    pub const fn with_shadows(mut self, settings: ShadowSettings) -> Self {
+        self.renderer_config.shadows = settings;
         self
     }
 

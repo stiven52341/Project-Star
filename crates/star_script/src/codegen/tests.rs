@@ -156,24 +156,32 @@ fn programs_without_a_game_play_the_main_scene() {
 }
 
 #[test]
-fn games_lower_their_shadows_as_the_project_says() {
-    let lowered = crate::GameSettings {
-        max_shadow_resolution: Some(1024),
+fn games_cast_their_shadows_as_the_project_says() {
+    let shadowed = crate::GameSettings {
+        shadows: crate::ProjectShadows {
+            directional: true,
+            max_resolution: 1024,
+            sun_distance: 80.0,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
     let game = "class MyGame extends Game {}";
-    let limited = crate::compile_source_with(game, &lowered).expect("valid program");
-    let unlimited = rust(game);
+    let code = crate::compile_source_with(game, &shadowed)
+        .expect("valid program")
+        .code;
+    let plain = rust(game);
 
-    assert!(
-        limited
-            .code
-            .contains(".with_max_shadow_resolution(::star_engine::prelude::ShadowResolution::from_texels(1024)"),
-        "{}",
-        limited.code
-    );
-    assert!(!unlimited.contains("with_max_shadow_resolution"));
+    for part in [
+        ".with_shadows(::star_engine::prelude::ShadowSettings::default()",
+        ".with_directional(true).with_point(false).with_spot(false)",
+        "ShadowResolution::from_texels(1024).unwrap_or(",
+        ".with_sun_distance(80.0_f32)",
+    ] {
+        assert!(code.contains(part), "{part}\n{code}");
+    }
+    assert!(!plain.contains("with_shadows"));
 }
 
 #[test]

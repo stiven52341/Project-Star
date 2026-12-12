@@ -7,7 +7,7 @@ use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec2, Vec3};
 use star_render::{
     Color, DEFAULT_ROUGHNESS, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE,
-    DEFAULT_SPOT_BLEND, MAX_SPOT_ANGLE, MeshShape, ShadowResolution, TextureFilter,
+    DEFAULT_SPOT_BLEND, LightShadow, MAX_SPOT_ANGLE, MeshShape, ShadowResolution, TextureFilter,
 };
 
 use crate::scene_file::FilterData;
@@ -266,11 +266,11 @@ pub(crate) struct LightData {
     /// Of spots: how much of the cone fades, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) blend: Option<f32>,
-    /// Whether the light casts shadows; left out, it casts none.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) shadows: bool,
+    /// Whether the light casts shadows; left out, as the project says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadows: Option<bool>,
     /// How many texels wide its shadow map is: 512, 1024, 2048 or 4096;
-    /// left out, [`ShadowResolution::default`]'s.
+    /// left out, as the project says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) shadow_resolution: Option<u32>,
 }
@@ -345,24 +345,23 @@ impl LightData {
         })
     }
 
-    /// The shadow the table asks for: a resolution only goes with
-    /// `shadows = true`, so it is never written in vain.
-    fn shadow(&self) -> EngineResult<Option<ShadowResolution>> {
-        let resolution = match self.shadow_resolution {
-            None => ShadowResolution::default(),
-            Some(texels) => ShadowResolution::from_texels(texels).ok_or_else(|| {
-                EngineError::Scene(format!(
-                    "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
-                ))
-            })?,
-        };
-        match (self.shadows, self.shadow_resolution) {
-            (true, _) => Ok(Some(resolution)),
-            (false, None) => Ok(None),
-            (false, Some(_)) => Err(scene_error(
-                "a light's shadow_resolution needs shadows = true",
-            )),
-        }
+    /// The shadow the table asks for: what it leaves out follows the
+    /// project (decision 100).
+    fn shadow(&self) -> EngineResult<LightShadow> {
+        let resolution = self
+            .shadow_resolution
+            .map(|texels| {
+                ShadowResolution::from_texels(texels).ok_or_else(|| {
+                    EngineError::Scene(format!(
+                        "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
+                    ))
+                })
+            })
+            .transpose()?;
+        Ok(LightShadow {
+            casts: self.shadows,
+            resolution,
+        })
     }
 
     pub(crate) fn from_light(light: &LightNode) -> Self {
@@ -400,10 +399,8 @@ impl LightData {
             range,
             angle: cone.map(|(angle, _)| angle),
             blend: cone.map(|(_, blend)| blend),
-            shadows: shadow.is_some(),
-            shadow_resolution: shadow
-                .filter(|resolution| *resolution != ShadowResolution::default())
-                .map(ShadowResolution::texels),
+            shadows: shadow.casts,
+            shadow_resolution: shadow.resolution.map(ShadowResolution::texels),
         }
     }
 }
@@ -552,7 +549,7 @@ mod tests {
                 color: Color::rgb(1.0, 0.5, 0.0),
                 intensity: DEFAULT_INTENSITY,
                 range: 5.0,
-                shadow: None
+                shadow: LightShadow::PROJECT
             }
         );
         let text = toml::to_string(&LightData::from_light(&lamp)).unwrap();
@@ -580,7 +577,7 @@ mod tests {
                 range: 8.0,
                 angle: 0.4,
                 blend: DEFAULT_SPOT_BLEND,
-                shadow: None
+                shadow: LightShadow::PROJECT
             }
         );
         let text = toml::to_string(&LightData::from_light(&spot)).unwrap();
@@ -605,24 +602,32 @@ mod tests {
         let sun = read("kind = \"directional\"\nshadows = true").unwrap();
         let sharp =
             read("kind = \"spot\"\nrange = 4.0\nshadows = true\nshadow_resolution = 4096").unwrap();
+        let dark = read("kind = \"point\"\nrange = 1.0\nshadows = false").unwrap();
+        let sharp_if_cast =
+            read("kind = \"point\"\nrange = 1.0\nshadow_resolution = 2048").unwrap();
+        let lamp = read("kind = \"point\"\nrange = 1.0").unwrap();
 
-        assert_eq!(sun.shadow(), Some(ShadowResolution::Medium));
-        assert_eq!(sharp.shadow(), Some(ShadowResolution::Ultra));
-        for light in [sun, sharp] {
+        let own_casting = LightShadow {
+            casts: Some(true),
+            resolution: None,
+        };
+        let own_resolution = LightShadow {
+            casts: None,
+            resolution: Some(ShadowResolution::High),
+        };
+        assert_eq!(sun.shadow(), own_casting);
+        assert_eq!(sharp.shadow(), LightShadow::of(ShadowResolution::Ultra));
+        assert_eq!(dark.shadow(), LightShadow::NONE);
+        assert_eq!(sharp_if_cast.shadow(), own_resolution);
+        assert_eq!(lamp.shadow(), LightShadow::PROJECT);
+        for light in [sun, sharp, dark, sharp_if_cast, lamp] {
             let text = toml::to_string(&LightData::from_light(&light)).unwrap();
             assert_eq!(read(&text).unwrap(), light, "{text}");
         }
-        let sun_text = toml::to_string(&LightData::from_light(&sun)).unwrap();
-        assert!(!sun_text.contains("shadow_resolution"), "{sun_text}");
-        let lamp = read("kind = \"point\"\nrange = 1.0").unwrap();
         let lamp_text = toml::to_string(&LightData::from_light(&lamp)).unwrap();
         assert!(!lamp_text.contains("shadow"), "{lamp_text}");
-        for broken in [
-            "kind = \"point\"\nrange = 1.0\nshadow_resolution = 2048",
-            "kind = \"point\"\nrange = 1.0\nshadows = true\nshadow_resolution = 1000",
-        ] {
-            assert!(read(broken).is_err(), "{broken}");
-        }
+        let broken = "kind = \"point\"\nrange = 1.0\nshadows = true\nshadow_resolution = 1000";
+        assert!(read(broken).is_err(), "{broken}");
     }
 
     #[test]

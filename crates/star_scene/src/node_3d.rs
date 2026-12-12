@@ -4,8 +4,8 @@ use star_core::EngineResult;
 use star_ecs::World;
 use star_math::Vec3;
 use star_render::{
-    Color, DirectionalLight, Frame, Light, MAX_LIGHTS, Material, Mesh3dId, PointLight,
-    ShadowResolution, SpotLight,
+    Color, DirectionalLight, Frame, Light, LightShadow, MAX_LIGHTS, Material, Mesh3dId, PointLight,
+    SpotLight,
 };
 
 use crate::{GlobalTransform3D, is_shown};
@@ -38,8 +38,8 @@ pub enum LightNode {
         color: Color,
         /// How bright it is.
         intensity: f32,
-        /// How sharp the shadow it casts is; `None` casts none.
-        shadow: Option<ShadowResolution>,
+        /// The shadow it casts, its own or the project's.
+        shadow: LightShadow,
     },
     /// Light from the node's position, in every direction.
     Point {
@@ -49,8 +49,8 @@ pub enum LightNode {
         intensity: f32,
         /// Beyond this distance it lights nothing.
         range: f32,
-        /// How sharp the shadow it casts is; `None` casts none.
-        shadow: Option<ShadowResolution>,
+        /// The shadow it casts, its own or the project's.
+        shadow: LightShadow,
     },
     /// Light from the node's position, in a cone along its -z axis.
     Spot {
@@ -64,15 +64,15 @@ pub enum LightNode {
         angle: f32,
         /// How much of the cone, from its edge inwards, fades: 0 to 1.
         blend: f32,
-        /// How sharp the shadow it casts is; `None` casts none.
-        shadow: Option<ShadowResolution>,
+        /// The shadow it casts, its own or the project's.
+        shadow: LightShadow,
     },
 }
 
 impl LightNode {
-    /// How sharp the shadow the light casts is; `None` if it casts none.
+    /// The shadow the light asks for: its own, or the project's.
     #[must_use]
-    pub const fn shadow(self) -> Option<ShadowResolution> {
+    pub const fn shadow(self) -> LightShadow {
         match self {
             Self::Directional { shadow, .. }
             | Self::Point { shadow, .. }
@@ -157,6 +157,7 @@ pub fn draw_3d_nodes(world: &World, frame: &mut Frame) -> EngineResult<()> {
 #[cfg(test)]
 mod tests {
     use star_math::Quat;
+    use star_render::ShadowResolution;
 
     use super::*;
     use crate::{Hierarchy, Transform3D, TransformPropagation};
@@ -208,7 +209,7 @@ mod tests {
                 LightNode::Directional {
                     color: Color::WHITE,
                     intensity: 1.0,
-                    shadow: Some(ShadowResolution::High),
+                    shadow: LightShadow::of(ShadowResolution::High),
                 },
             )
             .unwrap();
@@ -220,7 +221,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 1.0,
             range: 5.0,
-            shadow: None,
+            shadow: LightShadow::NONE,
         };
         world.insert(lamp, bulb).unwrap();
         TransformPropagation::new().run(&mut world).unwrap();
@@ -234,12 +235,12 @@ mod tests {
                 Light::Directional(sun) => {
                     // Looking down after pitching -90°.
                     assert!((sun.direction - Vec3::new(0.0, -1.0, 0.0)).length() < EPSILON);
-                    assert_eq!(sun.shadow, Some(ShadowResolution::High));
+                    assert_eq!(sun.shadow, LightShadow::of(ShadowResolution::High));
                     found.0 = true;
                 }
                 Light::Point(lamp) => {
                     assert_eq!(lamp.position, Vec3::new(1.0, 2.0, 3.0));
-                    assert_eq!(lamp.shadow, None);
+                    assert_eq!(lamp.shadow, LightShadow::NONE);
                     found.1 = true;
                 }
                 Light::Spot(_) => panic!("there are no spots"),
@@ -262,7 +263,7 @@ mod tests {
             range: 5.0,
             angle: 0.5,
             blend: 0.2,
-            shadow: Some(ShadowResolution::Low),
+            shadow: LightShadow::of(ShadowResolution::Low),
         };
         world.insert(node, lamp).unwrap();
         TransformPropagation::new().run(&mut world).unwrap();
@@ -276,7 +277,7 @@ mod tests {
         assert!((spot.position - Vec3::new(0.0, 4.0, 0.0)).length() < EPSILON);
         assert!((spot.direction - Vec3::new(0.0, -1.0, 0.0)).length() < EPSILON);
         assert!((spot.angle - 0.5).abs() < EPSILON);
-        assert_eq!(spot.shadow, Some(ShadowResolution::Low));
+        assert_eq!(spot.shadow, LightShadow::of(ShadowResolution::Low));
     }
 
     #[test]
@@ -291,7 +292,7 @@ mod tests {
                         color: Color::WHITE,
                         intensity: 1.0,
                         range: 1.0,
-                        shadow: None,
+                        shadow: LightShadow::NONE,
                     },
                 )
                 .unwrap();

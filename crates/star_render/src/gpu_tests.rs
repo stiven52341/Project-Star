@@ -11,9 +11,9 @@ use star_math::{Mat4, Vec2, Vec3};
 use crate::compressed_texture::compression_features;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
-    AmbientLight, BlockFormat, Camera, Color, DirectionalLight, FitMode, Frame, Image, Material,
-    MeshData, PointLight, ScreenFit, ShadowResolution, Sprite, TextureFilter, TextureId,
-    TextureOptions,
+    AmbientLight, BlockFormat, Camera, Color, DirectionalLight, FitMode, Frame, Image, LightShadow,
+    Material, MeshData, PointLight, ScreenFit, ShadowResolution, ShadowSettings, Sprite,
+    TextureFilter, TextureId, TextureOptions,
 };
 
 /// Width and height of the target, in pixels.
@@ -479,7 +479,7 @@ fn surfaces_facing_a_light_are_lit_and_the_others_are_not() {
         direction,
         color: Color::WHITE,
         intensity: 1.0,
-        shadow: None,
+        shadow: LightShadow::NONE,
     };
 
     let facing = lit_center(sun(Vec3::new(0.0, 0.0, -1.0)));
@@ -497,7 +497,7 @@ fn point_lights_fade_with_distance_and_end_at_their_range() {
         color: Color::WHITE,
         intensity: 1.0,
         range,
-        shadow: None,
+        shadow: LightShadow::NONE,
     };
 
     let near = lit_center(lamp(0.5, 10.0));
@@ -521,7 +521,7 @@ fn spots_light_inside_their_cone_only() {
         range: 10.0,
         angle: crate::DEFAULT_SPOT_ANGLE,
         blend: crate::DEFAULT_SPOT_BLEND,
-        shadow: None,
+        shadow: LightShadow::NONE,
     };
 
     let at_it = lit_center(spot(Vec3::new(0.0, 0.0, -1.0)));
@@ -665,11 +665,16 @@ impl ShadowScene {
 
     /// A frame of the scene, its sun casting a shadow of `resolution`.
     fn frame(&self, resolution: Option<ShadowResolution>) -> Frame {
+        self.frame_with_sun(resolution.map_or(LightShadow::NONE, LightShadow::of))
+    }
+
+    /// A frame of the scene, its sun asking for `shadow`.
+    fn frame_with_sun(&self, shadow: LightShadow) -> Frame {
         self.frame_lit_by(&[DirectionalLight {
             direction: Vec3::new(1.0, -1.0, 0.0),
             color: Color::WHITE,
             intensity: 1.0,
-            shadow: resolution,
+            shadow,
         }
         .into()])
     }
@@ -738,7 +743,10 @@ fn suns_cast_shadows_on_opengl_too() {
 fn games_can_make_every_shadow_less_sharp() {
     let mut scene = ShadowScene::new();
     let gpu_largest = scene.gpu.scene.max_shadow_texels();
-    scene.gpu.scene.limit_shadows(ShadowResolution::Low);
+    scene
+        .gpu
+        .scene
+        .set_shadow_settings(ShadowSettings::default().with_max_resolution(ShadowResolution::Low));
     let mut frame = scene.frame(Some(ShadowResolution::Ultra));
     frame.draw_mesh_3d(
         scene.block,
@@ -751,8 +759,31 @@ fn games_can_make_every_shadow_less_sharp() {
     assert_eq!(scene.gpu.scene.max_shadow_texels(), 512);
     assert_eq!(shaded, 0, "still a shadow");
     assert!(side > 100, "{side}");
-    scene.gpu.scene.limit_shadows(ShadowResolution::Ultra);
+    scene
+        .gpu
+        .scene
+        .set_shadow_settings(ShadowSettings::default());
     assert_eq!(scene.gpu.scene.max_shadow_texels(), gpu_largest.min(4096));
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn suns_that_follow_the_project_cast_when_it_says() {
+    let mut scene = ShadowScene::new();
+    let block = Mat4::from_translation(BLOCK_PLACE);
+    let mut frame = scene.frame_with_sun(LightShadow::PROJECT);
+    frame.draw_mesh_3d(scene.block, MATTE_WHITE, block);
+
+    let (lit, _) = scene.center_and_side(&frame);
+    scene
+        .gpu
+        .scene
+        .set_shadow_settings(ShadowSettings::default().with_directional(true));
+    let (shaded, side) = scene.center_and_side(&frame);
+
+    assert!(lit > 100, "the project casts none by default: {lit}");
+    assert_eq!(shaded, 0);
+    assert_eq!(side, lit);
 }
 
 #[test]
@@ -795,7 +826,7 @@ fn spot_over(x: f32, shadow: Option<ShadowResolution>) -> crate::Light {
         range: 20.0,
         angle: crate::DEFAULT_SPOT_ANGLE,
         blend: crate::DEFAULT_SPOT_BLEND,
-        shadow,
+        shadow: shadow.map_or(LightShadow::NONE, LightShadow::of),
     }
     .into()
 }
@@ -835,7 +866,7 @@ fn lamp_at(position: Vec3, shadow: Option<ShadowResolution>) -> PointLight {
         color: Color::WHITE,
         intensity: 40.0,
         range: 20.0,
-        shadow,
+        shadow: shadow.map_or(LightShadow::NONE, LightShadow::of),
     }
 }
 

@@ -155,6 +155,7 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
 | 97 | **A project says the shape of screen its game is made for, in profiles** | Agreed with the owner on 2026-12-08, in three parts (AS1 to AS3). AS1: `aspect` in `[project]` of `project.toml` names one of the profiles of `star_script::AspectProfile` (`"16:9"`, the default, `"16:10"`, `"4:3"`, `"21:9"`, `"1:1"`, `"9:16"` and `"3:4"`); the profile is part of `GameSettings`, so the player and the compiled game get it the same way (`App::with_aspect`, a window as tall as the default one and as wide as the profile says, `WindowSize::of_aspect`), and an unknown name is a mistake of the project. The editor chooses it in Project > “Screen aspect” (`project/aspect.rs`), and its scene view draws the cameras' views (a 2D camera's rectangle, a 3D camera's pyramid) and the camera preview with it. AS2: a choice above the camera preview tries another profile (`CameraPreview::tried_aspect`, not saved), which the picture and the cameras' views in the scene follow, without changing the project's; AS3 chooses how games adapt to screens of other shapes: `adapt` in `[project]` (`star_script::ScreenAdapt`, `"keep_height"` as now and by default, `"keep_width"` or `"expand"`), which becomes `star_render::ScreenFit` (`star_player::project::fit_mode`, shared with the editor): the renderer draws each frame's camera `fitted` to the window (a taller view where the window is taller than the game's and the width is kept), and the pointer is found on the same view (the fit is a resource of the world, `EngineWorld::screen_fit`); the editor's scene renderer is not fitted (its camera is the editor's), but its drawings of the game's cameras and the camera preview are. With `"bars"` (`FitMode::Bars`) the game is drawn only in the largest part of the window of its shape (`ScreenFit::shown_area`, the main pass's viewport; the renderer now takes the target's size instead of its aspect), and the rest is covered by black overlays of a white pixel made once the fit needs them, under every other overlay (the frames-per-second counter stays on top); the pointer is found in that part (`Camera::fitted_screen_to_world_2d`), and the editor's camera preview paints the bars itself, since its renderer is shared with the scene view. Rejected: free sizes in pixels (the profiles name the screens people have), and the shape in StarScript before a game needs it |
 | 98 | **3D cameras have profiles: perspective, orthographic and oblique projections, and presets** | Agreed with the owner on 2026-12-08, in three parts (CP1 to CP3). CP1: `star_render::Projection::Parallel { view_height, oblique_angle, oblique_depth }` is the projection of every parallel 3D view: an orthographic matrix times a shear that moves what is farther than the camera by `oblique_depth` world units per unit of depth towards `oblique_angle` on the screen (0 for orthographic; 1 is cavalier, 0.5 cabinet). It sees as far behind the camera as in front of it (its depth goes from `-far` to `far`), so the camera only marks the middle of the view and placing it never hides half the scene; shading sees every point from far behind the camera, along the view. `Projection::Orthographic` stays as the 2D cameras' (it sees only in front). `star_scene::Camera3dNode` gains `projection` (`CameraProjection`: perspective by default), `size` (10), `oblique_angle` (45 degrees) and `oblique_depth` (0.5), written in `[node.camera_3d]` only when not the default, and each keeps its value while another projection is chosen; `render_projection` gives the renderer's. Games get them through `star_script_runtime`'s `Camera3dFields` (`projection` is a word, as a light's `kind`) and `star_engine::ScriptCamera3D::shown_projection`, which keeps sizes showable and shows a word it does not know in perspective. The editor draws a parallel camera as the rectangle it frames around itself instead of the perspective pyramid, and its preview shows it fitted to the screen as any other. CP2: StarScript's `Camera3D` has them as fields (`projection: string`, as a light's `kind`, since the language has no enumerations; `size`, `oblique_angle`, `oblique_depth`), compiled and interpreted (conformance program `camera_projections`), set and read by name for animations and scenes; a word that names no projection shows the camera in perspective, as cameras are made. CP3: the inspector of a `Camera3D` shows its projection and only the fields it uses (field of view in perspective; size; and for oblique the depth's angle and length), all keyable, and a "Profile" menu (`scene_editor::camera_profiles::CameraProfile`) that applies a preset as one undoable edit: isometric (orthographic, pitch -35.26°, yaw 45°: the three axes alike), dimetric 2:1 (pitch -30°, yaw 45°), trimetric (pitch -30°, yaw 30°), front (orthographic, not turned), cavalier and cabinet (oblique at 45°, depth 1 and 0.5, not turned) and military (oblique at 90° with depth 1 from a level camera turned 45°: the floor in its true shape, heights upwards). Presets turn the node without roll and keep its place, size and field of view. A view straight down is left out: the camera cannot look straight up or down. Rejected: shearing about a focus distance (one more field, and the camera would not mark the middle); keeping a near plane in front of parallel cameras (half the scene would hide behind it). |
 | 99 | **Bodies tell the floors, walls and ceilings they touch, from the contacts the solver holds them apart with** | Agreed with the owner on 2026-12-08 as MV1 of the ready-made movement scripts (owner: “Vamos con MV1”). `Physics2d::surfaces` and `Physics3d::surfaces` give a body's `Surfaces` after the last step: each manifold of its contact pairs that has solver contacts (touching, or about to, by rapier's own reckoning) pushes it along its normal, and that direction is a floor when it is within `MAX_FLOOR_SLOPE` (45 degrees) of up, a ceiling within 45 degrees of down, and a wall otherwise; up is against gravity (`+y` without gravity), so upside-down gravity has its floors above. A fixed distance between the shapes was rejected: rapier keeps resting boxes a little apart and reuses old contact points while bodies barely move, so a box standing on a floor would not be on it. `NodeBody` keeps the surfaces with its velocity after each step (static bodies do not ask), `star_engine::ScriptBodyState` carries them, and StarScript's `Body` answers `on_floor()`, `on_wall()` and `on_ceiling()` from them (`star_script_runtime::bodies::Surfaces`), compiled and interpreted (conformance program `bodies`); the physics games of both test sets check them while playing. Sensors are never surfaces. A kinematic character controller (sliding, steps, slopes) is left for 16a |
+| 100 | **A project's shadow settings are followed by every light, unless the light sets its own** | Owner's request of 2026-12-08, plan agreed on 2026-12-11 (“Me parece bien, adelante”): setting each light's shadows one by one was uncomfortable. `[shadows]` in `project.toml` says whether directional, point and spot lights cast a shadow, how sharp (`resolution`), the sharpest any light casts (`max_resolution`, which takes in the older `[project].max_shadow_resolution`) and how far the sun's reaches (`sun_distance`, until then the fixed 50 units). A light's `LightShadow` has two parts, whether it casts and its resolution, each either its own or `None` to follow the project; `ShadowSettings::shadow_of` resolves them in the renderer, so games, “Play”, “Play compiled” and the editor's view agree. In scenes a part left out follows the project; existing scenes only wrote `shadows = true`, so those lights keep casting, and a project without `[shadows]` makes no light that follows it cast, so nothing existing changes how it looks. StarScript says “follows the project” with `null` (`bool?`, `int?`) rather than a third field. The number of lights with shadows and the filtering stay fixed: they depend on the GPU's memory and the shader |
 
 ## ECS
 
@@ -251,9 +252,9 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   when they are not `[1.0, 1.0]` and `[0.0, 0.0]`) and an optional `[node.light]` (`kind` `directional`, `point`
   or `spot`, `color` of three numbers, `intensity`, the `range` of point
   lights and spots, the `angle` in radians and `blend` of spots, and
-  `shadows = true` with an optional `shadow_resolution` of 512, 1024,
-  2048 or 4096 texels, 1024 when left out, which only goes with
-  `shadows`) and an optional `[node.body_3d]` (see Physics). Cameras are an optional
+  `shadows = true` or `false` and `shadow_resolution` of 512, 1024,
+  2048 or 4096 texels, each following the project's `[shadows]` when left
+  out, decision 100) and an optional `[node.body_3d]` (see Physics). Cameras are an optional
   `[node.camera]` (`view_height`, `main`) on 2D nodes and
   `[node.camera_3d]` (`projection`: `perspective`, `orthographic` or
   `oblique`; `fov` in radians for perspective; `size`, the world units
@@ -685,8 +686,10 @@ game → star_engine::App ──(GraphicsBackend: Auto | Vulkan | DirectX12 | Me
   (a point light shining only in a cone: `angle` from its axis to its edge,
   and `blend`, the part of the cone that fades out towards the edge). Each
   light takes four `vec4`s on the GPU. A `DirectionalLight`, `SpotLight`
-  or `PointLight` casts a shadow if its `shadow` names a
-  `ShadowResolution` (decision 95): the first sun of the frame that does,
+  or `PointLight` casts a shadow if its `shadow` (a `LightShadow`) says so,
+  or leaves it to the game's `ShadowSettings` (`RendererConfig::shadows`,
+  `App::with_shadows`), which say it for its kind (decisions 95 and 100):
+  the first sun of the frame that does,
   its first `MAX_SPOT_SHADOWS` (4) spots and its first `MAX_POINT_SHADOWS`
   (2) point lights. Each is drawn first, in a pass of its own (six for a
   point light, one per face of a cube around it), into a shadow map
@@ -694,16 +697,15 @@ game → star_engine::App ──(GraphicsBackend: Auto | Vulkan | DirectX12 | Me
   their size changes; the sun's alone, the spots' and the faces of the
   point lights' cubes as layers of two textures, each as sharp as the
   sharpest of its lights asks, and no sharper than the GPU holds nor than
-  `RendererConfig::max_shadow_resolution`, which games set with
-  `App::with_max_shadow_resolution` and projects with
-  `max_shadow_resolution` in `project.toml`; since arrays of cube textures
+  the settings' `max_resolution`, which projects set in `[shadows]` of
+  `project.toml`; since arrays of cube textures
   are missing on some GPUs) by the
   `vs_shadow` entry points of `surface.wgsl`, both faces and with a depth
   bias, seen from the light whose view a dynamic offset picks. `fs_main`
   dims each of those lights where its map is nearer to it, reading it 3×3
   times around each point lifted along its normal (by a texel, which for
   spots and point lights grows with the distance). The sun's map follows
-  the camera; a spot's sees its cone up to its range, and each face of a
+  the camera, over what it sees up to the settings' `sun_distance`; a spot's sees its cone up to its range, and each face of a
   point light's cube a little more than a right angle, the shader picking
   the face by the axis a point is farthest along (`shadow/`). More lights are
   `EngineError::CapacityExceeded` when rendering; lights that cannot shine
@@ -1502,9 +1504,16 @@ dimension = "3d"
 platforms = ["windows", "linux", "android"]
 main_scene = "scenes/level.scene"
 show_fps = "editor"
-max_shadow_resolution = 2048
 aspect = "16:9"
 adapt = "keep_height"
+
+[shadows]
+directional = true
+spot = true
+point = false
+resolution = 1024
+max_resolution = 2048
+sun_distance = 50.0
 ```
 
 `aspect` is the shape of screen the game is made for (decision 97):
@@ -1517,9 +1526,15 @@ shape keep of the game's view: `"keep_height"` (left out, this one),
 `"bars"` (exactly the view, black bars around it);
 chosen in Project > “Other screens”.
 
-`max_shadow_resolution` (512, 1024, 2048 or 4096 texels; left out, the
-sharpest) caps every light's shadows, for “Play”, “Play compiled” and
-exported games alike; the editor chooses it in Project > “Max shadow
+`[shadows]` (decision 100) is followed by every light that does not set
+its own: `directional`, `point` and `spot` say which kinds cast a shadow
+(left out, none), `resolution` how sharp (512, 1024, 2048 or 4096 texels;
+left out, 1024), `max_resolution` caps every light's shadows, its own
+too (left out, the sharpest), and `sun_distance` is how far from the
+camera the sun's shadow reaches (left out, 50 world units); for “Play”,
+“Play compiled” and exported games alike. Older projects wrote the cap as
+`max_shadow_resolution` in `[project]`, still read when `[shadows]` has no
+`max_resolution`; the editor chooses it in Project > “Max shadow
 resolution” (`project/shadow_limit.rs`).
 
 The main scene is chosen with a right click on a scene in the assets

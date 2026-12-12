@@ -1836,20 +1836,36 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               (`App::with_max_shadow_resolution`,
               `RendererConfig::max_shadow_resolution`), chosen in the
               editor's Project menu.
-    - [ ] Global shadow settings (owner's request of 2026-12-08, to plan
-          with the owner on 2026-12-09, first thing that day; then MV3b
-          and MV3c of the movement scripts go on): setting the
-          shadows of each light one by one is uncomfortable. A project
-          gets shadow settings that every light follows (whether lights
-          cast shadows, by kind, and their resolution; what else belongs
-          there is part of the plan), and a light can still be set apart
-          with its own settings, which then win over the project's. To
-          agree: where they live (`[shadows]` of `project.toml` and a
-          window of the editor's Project menu, which takes in today's
-          `max_shadow_resolution`), how a light says it follows the
-          project or overrides it (scenes, StarScript compiled and
-          interpreted, the inspector), and how existing scenes, whose
-          lights carry `shadows` and `shadow_resolution`, are read.
+    - [ ] Global shadow settings (owner's request of 2026-12-08, decision
+          100, plan agreed with the owner on 2026-12-11: “Me parece bien,
+          adelante”; then MV3b and MV3c of the movement scripts go on):
+          setting the shadows of each light one by one is uncomfortable.
+          A project's `[shadows]` (`directional`, `point`, `spot`,
+          `resolution`, `max_resolution`, which takes in the older
+          `max_shadow_resolution`, and `sun_distance`) is followed by every
+          light, unless the light sets its own: whether it casts and its
+          resolution are each its own or the project's. Without
+          `[shadows]` no light that follows the project casts, so existing
+          projects look the same; new projects cast the sun's.
+      - [x] GS1. Engine and scenes: `star_render::ShadowSettings` (in
+            `RendererConfig::shadows`, `App::with_shadows`) and
+            `LightShadow` on every light (`casts` and `resolution`, each
+            `None` to follow the project); `[node.light]` leaves out what
+            follows the project (`shadows = false` is now written);
+            `[shadows]` read by `star_player` (`ProjectShadows` of
+            `star_script::GameSettings`) and given to compiled games. Until
+            GS2, lights of StarScript games read what follows the project
+            as no shadow of 1024 texels, as before; the inspector makes a
+            light's choices its own when changed.
+      - [ ] GS2. StarScript: `Light.shadows` becomes `bool?` and
+            `Light.shadow_resolution` `int?`, `null` following the project,
+            compiled and interpreted, through the runtime's fields and
+            scenes, with a conformance program.
+      - [ ] GS3. Editor: Project > “Shadows…” window for `[shadows]` (in
+            place of “Max shadow resolution”), new projects with the sun's
+            shadows, the scene view following the project's settings, and
+            the inspector choosing Project / On / Off and Project / a
+            resolution, showing in gray what a light follows.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full

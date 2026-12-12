@@ -797,7 +797,7 @@ mod tests {
     use star_math::Quat;
     use star_physics::{BodyKind, BodySettings, Physics2d, Physics3d, Shape2d, Shape3d};
     use star_render::{
-        DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, Projection, ShadowResolution, Sprite,
+        DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, LightShadow, Projection, ShadowResolution, Sprite,
     };
     use star_scene::{TransformPropagation, step_node_physics, step_node_physics_3d};
 
@@ -1236,7 +1236,10 @@ mod tests {
             light,
             LightNode::Point {
                 range: 6.0,
-                shadow: Some(ShadowResolution::Low),
+                shadow: LightShadow {
+                    casts: Some(true),
+                    resolution: Some(ShadowResolution::Low),
+                },
                 ..
             }
         ));

@@ -8,7 +8,7 @@
 
 use star_math::{Mat4, Vec3};
 
-use super::{NEAR_SHARE, casters, packed, up_for};
+use super::{NEAR_SHARE, ShadowSettings, casters, packed, up_for};
 use crate::{Light, PointLight};
 
 /// The most point lights that cast a shadow in one frame: the first ones
@@ -49,18 +49,19 @@ pub(crate) struct PointShadow {
 }
 
 /// The shadows of the first [`MAX_POINT_SHADOWS`] point lights of
-/// `lights` that cast one (and can shine), one after the other, and how
-/// many texels wide their maps are: the most any of them asks for, and at
-/// most `max_texels` (the GPU's largest texture).
+/// `lights` that cast one with `settings` (and can shine), one after the
+/// other, and how many texels wide their maps are: the most any of them
+/// asks for, and at most `max_texels`.
 #[must_use]
 pub(crate) fn point_shadows(
     lights: &[Light],
+    settings: &ShadowSettings,
     max_texels: u32,
 ) -> ([Option<PointShadow>; MAX_POINT_SHADOWS], u32) {
     let (casting, texels) = casters::<_, MAX_POINT_SHADOWS>(
         lights,
         |light| match *light {
-            Light::Point(lamp) => Some((lamp, lamp.shadow?)),
+            Light::Point(lamp) => Some((lamp, settings.shadow_of(light)?)),
             _ => None,
         },
         max_texels,
@@ -104,7 +105,7 @@ fn fit_point(lamp: &PointLight, texels: u32) -> Option<([Mat4; CUBE_FACES], f32)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Color, ShadowResolution};
+    use crate::{Color, LightShadow, ShadowResolution};
 
     const PLENTY: u32 = 8192;
     const LAMP_PLACE: Vec3 = Vec3::new(1.0, 2.0, 3.0);
@@ -115,7 +116,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 1.0,
             range: 10.0,
-            shadow,
+            shadow: shadow.map_or(LightShadow::NONE, LightShadow::of),
         }
     }
 
@@ -129,7 +130,7 @@ mod tests {
         broken.range = f32::NAN;
         let lights = lights(&[lamp(None), broken, lamp(Some(ShadowResolution::Low))]);
 
-        let (shadows, texels) = point_shadows(&lights, PLENTY);
+        let (shadows, texels) = point_shadows(&lights, &ShadowSettings::default(), PLENTY);
 
         let cast: Vec<usize> = shadows
             .iter()
@@ -144,21 +145,21 @@ mod tests {
     fn only_the_first_lamps_cast_shadows() {
         let lights = lights(&[lamp(Some(ShadowResolution::Low)); MAX_POINT_SHADOWS + 1]);
 
-        let (shadows, _) = point_shadows(&lights, 256);
+        let (shadows, _) = point_shadows(&lights, &ShadowSettings::default(), 256);
 
         assert!(shadows.iter().all(Option::is_some));
         assert_eq!(
             shadows[MAX_POINT_SHADOWS - 1].unwrap().light,
             MAX_POINT_SHADOWS - 1
         );
-        let (_, texels) = point_shadows(&lights, 256);
+        let (_, texels) = point_shadows(&lights, &ShadowSettings::default(), 256);
         assert_eq!(texels, 256, "no bigger than the GPU allows");
     }
 
     #[test]
     fn each_face_sees_its_side_of_the_lamp() {
         let lights = lights(&[lamp(Some(ShadowResolution::Low))]);
-        let (shadows, _) = point_shadows(&lights, PLENTY);
+        let (shadows, _) = point_shadows(&lights, &ShadowSettings::default(), PLENTY);
         let shadow = shadows[0].unwrap();
 
         for (face, direction) in FACE_DIRECTIONS.iter().enumerate() {
@@ -178,7 +179,7 @@ mod tests {
     #[test]
     fn faces_overlap_a_little_at_their_edges() {
         let lights = lights(&[lamp(Some(ShadowResolution::Low))]);
-        let (shadows, _) = point_shadows(&lights, PLENTY);
+        let (shadows, _) = point_shadows(&lights, &ShadowSettings::default(), PLENTY);
         let shadow = shadows[0].unwrap();
 
         // Exactly between the +x and +y faces: inside both.

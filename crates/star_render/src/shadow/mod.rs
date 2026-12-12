@@ -3,6 +3,7 @@
 
 mod gpu;
 mod point;
+mod settings;
 mod spot;
 mod sun;
 
@@ -11,8 +12,8 @@ use star_math::Vec3;
 pub(crate) use gpu::{SHADOWS_SIZE, encode_shadows};
 pub use point::MAX_POINT_SHADOWS;
 pub(crate) use point::{CUBE_FACES, PointShadow};
+pub use settings::{DEFAULT_SUN_SHADOW_DISTANCE, LightShadow, ShadowSettings};
 pub(crate) use spot::SpotShadow;
-pub use sun::SUN_SHADOW_DISTANCE;
 pub(crate) use sun::SunShadow;
 
 use crate::{Camera, Light, MAX_LIGHTS};
@@ -126,20 +127,21 @@ pub(crate) struct FrameShadows {
 }
 
 impl FrameShadows {
-    /// The shadows `lights` cast, seen by `camera` on a target of
-    /// `aspect_ratio`, with maps of at most `max_texels` (the GPU's largest
-    /// texture).
+    /// The shadows `lights` cast with `settings`, seen by `camera` on a
+    /// target of `aspect_ratio`, with maps of at most `max_texels` (the
+    /// GPU's largest texture, or the settings' limit if it is smaller).
     #[must_use]
     pub(crate) fn of(
         lights: &[Light],
+        settings: &ShadowSettings,
         camera: &Camera,
         aspect_ratio: f32,
         max_texels: u32,
     ) -> Self {
-        let (spots, spot_texels) = spot::spot_shadows(lights, max_texels);
-        let (points, point_texels) = point::point_shadows(lights, max_texels);
+        let (spots, spot_texels) = spot::spot_shadows(lights, settings, max_texels);
+        let (points, point_texels) = point::point_shadows(lights, settings, max_texels);
         Self {
-            sun: sun::sun_shadow(lights, camera, aspect_ratio, max_texels),
+            sun: sun::sun_shadow(lights, settings, camera, aspect_ratio, max_texels),
             spots,
             spot_texels,
             points,
@@ -209,27 +211,27 @@ mod tests {
             range: 5.0,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
-            shadow: Some(ShadowResolution::Low),
+            shadow: LightShadow::of(ShadowResolution::Low),
         };
         let sun = DirectionalLight {
             direction: Vec3::new(1.0, -1.0, 0.0),
             color: Color::WHITE,
             intensity: 1.0,
-            shadow: Some(ShadowResolution::High),
+            shadow: LightShadow::of(ShadowResolution::High),
         };
         let lamp = PointLight {
             position: Vec3::new(0.0, 3.0, 0.0),
             color: Color::WHITE,
             intensity: 1.0,
             range: 5.0,
-            shadow: Some(ShadowResolution::Medium),
+            shadow: LightShadow::of(ShadowResolution::Medium),
         };
         let lights = [
             spot.into(),
             sun.into(),
             lamp.into(),
             SpotLight {
-                shadow: None,
+                shadow: LightShadow::NONE,
                 ..spot
             }
             .into(),
@@ -237,7 +239,7 @@ mod tests {
         ];
         let camera = Camera::new_3d(Vec3::new(0.0, 4.0, 4.0), Vec3::ZERO);
 
-        let shadows = FrameShadows::of(&lights, &camera, 1.0, 8192);
+        let shadows = FrameShadows::of(&lights, &ShadowSettings::default(), &camera, 1.0, 8192);
 
         assert_eq!(shadows.sun.unwrap().light, 1);
         assert_eq!(shadows.spot_layer(0), Some(0));
@@ -248,7 +250,7 @@ mod tests {
         assert_eq!(shadows.point_cube(0), None);
         assert_eq!(shadows.point_texels, 1024);
         assert_eq!(
-            FrameShadows::of(&[], &camera, 1.0, 8192),
+            FrameShadows::of(&[], &ShadowSettings::default(), &camera, 1.0, 8192),
             FrameShadows::default()
         );
     }

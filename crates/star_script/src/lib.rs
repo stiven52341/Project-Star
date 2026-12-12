@@ -35,7 +35,9 @@ mod token;
 pub use diagnostic::CompileError;
 pub use lexer::{LexError, LexErrorKind, Scan, scan, tokenize};
 pub use parser::{ParseError, ParseErrorKind, parse};
-pub use settings::{AspectProfile, GameSettings, InputAction, MainScene, ScreenAdapt, ShowFps};
+pub use settings::{
+    AspectProfile, GameSettings, InputAction, MainScene, ProjectShadows, ScreenAdapt, ShowFps,
+};
 pub use source::{LineIndex, Position, Span};
 pub use source_set::{SourceLocation, SourceSet};
 pub use token::{Keyword, Token, TokenKind};

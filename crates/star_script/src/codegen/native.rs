@@ -7,7 +7,7 @@
 use super::conversions::RUNTIME;
 use super::native_nodes;
 use super::writer::Writer;
-use crate::{AspectProfile, GameSettings, InputAction, ScreenAdapt, ShowFps};
+use crate::{AspectProfile, GameSettings, InputAction, ProjectShadows, ScreenAdapt, ShowFps};
 
 /// The crate that connects StarScript's runtime with the engine.
 const SCRIPT_ENGINE: &str = "::star_script_engine";
@@ -1401,6 +1401,30 @@ pub mod TweenOptions {
     }
 }";
 
+/// The call that gives a game the project's `shadows`, or nothing if they
+/// are the engine's defaults.
+fn shadow_settings(shadows: &ProjectShadows) -> String {
+    if *shadows == ProjectShadows::default() {
+        return String::new();
+    }
+    let ProjectShadows {
+        directional,
+        point,
+        spot,
+        resolution,
+        max_resolution,
+        sun_distance,
+    } = *shadows;
+    // Checked when `project.toml` was read: the fallbacks are never taken.
+    format!(
+        "\n        .with_shadows(::star_engine::prelude::ShadowSettings::default()\
+         .with_directional({directional}).with_point({point}).with_spot({spot})\
+         .with_resolution(::star_engine::prelude::ShadowResolution::from_texels({resolution}).unwrap_or_default())\
+         .with_max_resolution(::star_engine::prelude::ShadowResolution::from_texels({max_resolution}).unwrap_or(::star_engine::prelude::ShadowResolution::Ultra))\
+         .with_sun_distance({sun_distance:?}_f32).unwrap_or_default())"
+    )
+}
+
 /// `fn main` that runs the game `class_path` in a window of the engine, with
 /// the input actions of the project's `settings`, showing the frames per
 /// second from the start as they say.
@@ -1424,12 +1448,7 @@ pub(super) fn game_entry_point(
         ShowFps::Always => "true",
         ShowFps::Never => "false",
     };
-    // Checked when `project.toml` was read: the sharpest is never wrong.
-    let shadow_limit = settings.max_shadow_resolution.map_or_else(String::new, |texels| {
-        format!(
-            "\n        .with_max_shadow_resolution(::star_engine::prelude::ShadowResolution::from_texels({texels}).unwrap_or(::star_engine::prelude::ShadowResolution::Ultra))"
-        )
-    });
+    let shadows = shadow_settings(&settings.shadows);
     let aspect = if settings.aspect == AspectProfile::default() {
         String::new()
     } else {
@@ -1464,7 +1483,7 @@ fn run_() -> ::star_engine::star_core::EngineResult<()> {{
         .with_title({title})
         .with_actions(actions_)
         .with_fps_shown({fps_shown})
-        .with_sound_groups(::std::vec![{sound_groups}]){shadow_limit}{aspect}{fit_mode};
+        .with_sound_groups(::std::vec![{sound_groups}]){shadows}{aspect}{fit_mode};
     {SCRIPT_ENGINE}::game::run::<crate::classes::Host_>(app_, &ACTION_NAMES_, || {{
         let game_: crate::classes::Game::Ref = {new_game};
         ::std::result::Result::Ok(game_)

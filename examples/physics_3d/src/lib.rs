@@ -151,7 +151,7 @@ impl Physics3dGame {
             LightNode::Directional {
                 color: SUN_COLOR,
                 intensity: SUN_INTENSITY,
-                shadow: Some(ShadowResolution::High),
+                shadow: LightShadow::of(ShadowResolution::High),
             },
         )?;
         Ok(())

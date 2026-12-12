@@ -171,6 +171,50 @@ impl ScreenAdapt {
     }
 }
 
+/// How many texels wide the shadows of lights that follow the project
+/// are, when it does not say.
+pub const DEFAULT_SHADOW_RESOLUTION: u32 = 1024;
+/// How many texels wide the sharpest shadows are, when the project does
+/// not lower them.
+pub const DEFAULT_MAX_SHADOW_RESOLUTION: u32 = 4096;
+/// How far from the camera the sun's shadow reaches, in world units, when
+/// the project does not say.
+pub const DEFAULT_SUN_SHADOW_DISTANCE: f32 = 50.0;
+
+/// The project's shadows, which every light follows unless it sets its own
+/// (decision 100): `[shadows]` in `project.toml`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProjectShadows {
+    /// Whether directional lights cast a shadow.
+    pub directional: bool,
+    /// Whether point lights cast a shadow.
+    pub point: bool,
+    /// Whether spot lights cast a shadow.
+    pub spot: bool,
+    /// How many texels wide their shadow maps are: 512, 1024, 2048 or 4096.
+    pub resolution: u32,
+    /// How many texels wide the sharpest shadow maps of any light are, its
+    /// own included: 512, 1024, 2048 or 4096.
+    pub max_resolution: u32,
+    /// How far from the camera the sun's shadow reaches, in world units.
+    pub sun_distance: f32,
+}
+
+impl Default for ProjectShadows {
+    /// No light casts a shadow unless it says so, as before projects had
+    /// shadow settings.
+    fn default() -> Self {
+        Self {
+            directional: false,
+            point: false,
+            spot: false,
+            resolution: DEFAULT_SHADOW_RESOLUTION,
+            max_resolution: DEFAULT_MAX_SHADOW_RESOLUTION,
+            sun_distance: DEFAULT_SUN_SHADOW_DISTANCE,
+        }
+    }
+}
+
 /// Project settings that change how scripts are compiled.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GameSettings {
@@ -183,9 +227,8 @@ pub struct GameSettings {
     /// The groups of sounds and their volumes when the game starts
     /// (decision 87), by name.
     pub sound_groups: Vec<(String, f32)>,
-    /// How many texels wide the sharpest shadow maps are, if the project
-    /// lowers them: 512, 1024, 2048 or 4096 (`max_shadow_resolution`).
-    pub max_shadow_resolution: Option<u32>,
+    /// The game's shadows.
+    pub shadows: ProjectShadows,
     /// The shape the game is made for: its window opens with it.
     pub aspect: AspectProfile,
     /// What windows of other shapes keep of the game's view.

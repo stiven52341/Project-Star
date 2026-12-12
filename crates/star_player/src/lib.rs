@@ -26,7 +26,6 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use star_engine::app::{App, played_from_editor};
-use star_engine::prelude::ShadowResolution;
 use star_engine::star_core::{EngineError, EngineResult};
 use star_engine::star_input::{ActionMap, Binding};
 use star_script::{InputAction, ShowFps};
@@ -136,14 +135,7 @@ fn play_game(
     let app = app
         .with_aspect(width_part, height_part)
         .with_fit_mode(project::fit_mode(project.settings().adapt));
-    let app = match project
-        .settings()
-        .max_shadow_resolution
-        .and_then(ShadowResolution::from_texels)
-    {
-        Some(limit) => app.with_max_shadow_resolution(limit),
-        None => app,
-    };
+    let app = app.with_shadows(project::shadow_settings(&project.settings().shadows));
     // A runtime error while the game is created is the game's, not the
     // engine's: it is printed as a compiled game prints it.
     let mut failed_start = None;

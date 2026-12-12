@@ -11,7 +11,7 @@ use star_blueprint::{Blueprint, Translation, translate};
 use star_script::{GameSettings, SourceSet, Span, check_program_with};
 use star_script_interpreter::Program;
 
-pub use crate::settings::{fit_mode, read_game_settings};
+pub use crate::settings::{fit_mode, read_game_settings, shadow_settings};
 
 /// The file with a project's settings, in its folder.
 pub const MANIFEST_FILE_NAME: &str = "project.toml";

@@ -1,12 +1,15 @@
 //! The parts of `project.toml` that change how scripts are compiled and
-//! played: the input actions scripts name, and the scene a game without a
-//! `Game` class plays. The editor's check reads them here too.
+//! played: the input actions scripts name, the scene a game without a
+//! `Game` class plays, and how the game looks (its screen, its shadows).
+//! The editor's check reads them here too.
 
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use star_engine::prelude::{FitMode, ShadowResolution};
-use star_script::{AspectProfile, GameSettings, InputAction, MainScene, ScreenAdapt, ShowFps};
+use star_engine::prelude::{FitMode, ShadowResolution, ShadowSettings};
+use star_script::{
+    AspectProfile, GameSettings, InputAction, MainScene, ProjectShadows, ScreenAdapt, ShowFps,
+};
 
 /// The parts of `project.toml` that change how scripts are compiled; the
 /// rest of the file is read by the project's manifest.
@@ -18,6 +21,31 @@ struct ScriptSettingsFile {
     input: InputSection,
     #[serde(default)]
     audio: AudioSection,
+    #[serde(default)]
+    shadows: ShadowsSection,
+}
+
+/// `[shadows]`: what it leaves out is the engine's default.
+#[derive(Debug, Default, Deserialize)]
+struct ShadowsSection {
+    /// Whether directional lights that follow the project cast a shadow.
+    #[serde(default)]
+    directional: Option<bool>,
+    /// Whether point lights that follow the project cast a shadow.
+    #[serde(default)]
+    point: Option<bool>,
+    /// Whether spot lights that follow the project cast a shadow.
+    #[serde(default)]
+    spot: Option<bool>,
+    /// How many texels wide their shadow maps are.
+    #[serde(default)]
+    resolution: Option<u32>,
+    /// How many texels wide the sharpest shadow maps are.
+    #[serde(default)]
+    max_resolution: Option<u32>,
+    /// How far from the camera the sun's shadow reaches.
+    #[serde(default)]
+    sun_distance: Option<f32>,
 }
 
 /// `[audio]`
@@ -42,7 +70,8 @@ struct ProjectSection {
     #[serde(default)]
     show_fps: Option<String>,
     /// How many texels wide the sharpest shadow maps are: 512, 1024, 2048
-    /// or 4096.
+    /// or 4096. Written by projects older than `[shadows]`, whose
+    /// `max_resolution` wins over it.
     #[serde(default)]
     max_shadow_resolution: Option<u32>,
     /// The shape the game is made for: `"16:9"`, `"4:3"`…
@@ -74,6 +103,56 @@ pub const fn fit_mode(adapt: ScreenAdapt) -> FitMode {
     }
 }
 
+/// The project's shadows as `[shadows]` gives them, with the limit older
+/// projects wrote as `max_shadow_resolution` in `[project]`.
+fn project_shadows(
+    section: &ShadowsSection,
+    older_limit: Option<u32>,
+) -> Result<ProjectShadows, String> {
+    let default = ProjectShadows::default();
+    let texels = |name: &str, given: Option<u32>, otherwise: u32| match given {
+        Some(texels) if ShadowResolution::from_texels(texels).is_none() => {
+            Err(format!("{name} is 512, 1024, 2048 or 4096, not {texels}"))
+        }
+        given => Ok(given.unwrap_or(otherwise)),
+    };
+    let (limit_name, limit) = match section.max_resolution {
+        Some(texels) => ("max_resolution", Some(texels)),
+        None => ("max_shadow_resolution", older_limit),
+    };
+    let max_resolution = texels(limit_name, limit, default.max_resolution)?;
+    let sun_distance = section.sun_distance.unwrap_or(default.sun_distance);
+    if !(sun_distance.is_finite() && sun_distance > 0.0) {
+        return Err(format!(
+            "sun_distance is a positive number, not {sun_distance}"
+        ));
+    }
+    Ok(ProjectShadows {
+        directional: section.directional.unwrap_or(default.directional),
+        point: section.point.unwrap_or(default.point),
+        spot: section.spot.unwrap_or(default.spot),
+        resolution: texels("resolution", section.resolution, default.resolution)?,
+        max_resolution,
+        sun_distance,
+    })
+}
+
+/// The engine's shadow settings for a project's `shadows`, which were
+/// checked when `project.toml` was read.
+#[must_use]
+pub fn shadow_settings(shadows: &ProjectShadows) -> ShadowSettings {
+    let resolution = |texels| ShadowResolution::from_texels(texels).unwrap_or_default();
+    let settings = ShadowSettings::default()
+        .with_directional(shadows.directional)
+        .with_point(shadows.point)
+        .with_spot(shadows.spot)
+        .with_resolution(resolution(shadows.resolution))
+        .with_max_resolution(resolution(shadows.max_resolution));
+    settings
+        .with_sun_distance(shadows.sun_distance)
+        .unwrap_or(settings)
+}
+
 /// The settings scripts are compiled with, read from the text of
 /// `project.toml`.
 ///
@@ -100,13 +179,7 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
             )
         })?,
     };
-    if let Some(texels) = file.project.max_shadow_resolution
-        && ShadowResolution::from_texels(texels).is_none()
-    {
-        return Err(format!(
-            "max_shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
-        ));
-    }
+    let shadows = project_shadows(&file.shadows, file.project.max_shadow_resolution)?;
     let aspect = match file.project.aspect.as_deref() {
         None => AspectProfile::default(),
         Some(name) => AspectProfile::from_name(name).ok_or_else(|| {
@@ -153,7 +226,7 @@ pub fn read_game_settings(text: &str) -> Result<GameSettings, String> {
         main_scene,
         show_fps,
         sound_groups: file.audio.groups.into_iter().collect(),
-        max_shadow_resolution: file.project.max_shadow_resolution,
+        shadows,
         aspect,
         adapt,
     })
@@ -175,17 +248,75 @@ mod tests {
     }
 
     #[test]
-    fn projects_may_lower_their_shadows() {
-        let read =
-            |text: &str| read_game_settings(text).map(|settings| settings.max_shadow_resolution);
+    fn projects_say_which_lights_cast_shadows() {
+        let read = |text: &str| read_game_settings(text).map(|settings| settings.shadows);
 
-        assert_eq!(read("[project]\nname = \"Demo\"\n"), Ok(None));
         assert_eq!(
-            read("[project]\nmax_shadow_resolution = 2048\n"),
-            Ok(Some(2048))
+            read("[project]\nname = \"Demo\"\n"),
+            Ok(ProjectShadows::default())
         );
-        let error = read("[project]\nmax_shadow_resolution = 3000\n").unwrap_err();
+        let shadows = read(
+            "[shadows]\ndirectional = true\nspot = true\nresolution = 2048\n\
+             max_resolution = 2048\nsun_distance = 120.0\n",
+        )
+        .unwrap();
+        assert_eq!(
+            shadows,
+            ProjectShadows {
+                directional: true,
+                point: false,
+                spot: true,
+                resolution: 2048,
+                max_resolution: 2048,
+                sun_distance: 120.0,
+            }
+        );
+        for (broken, word) in [
+            ("[shadows]\nresolution = 3000\n", "3000"),
+            ("[shadows]\nmax_resolution = 100\n", "100"),
+            ("[shadows]\nsun_distance = 0.0\n", "sun_distance"),
+            ("[shadows]\nsun_distance = -1.0\n", "sun_distance"),
+        ] {
+            let error = read(broken).unwrap_err();
+            assert!(error.contains(word), "{error}");
+        }
+    }
+
+    #[test]
+    fn older_projects_keep_their_shadow_limit() {
+        let limit = |text: &str| read_game_settings(text).map(|s| s.shadows.max_resolution);
+
+        assert_eq!(limit("[project]\nmax_shadow_resolution = 2048\n"), Ok(2048));
+        assert_eq!(
+            limit("[project]\nmax_shadow_resolution = 2048\n[shadows]\nmax_resolution = 512\n"),
+            Ok(512),
+            "[shadows] wins"
+        );
+        let error = limit("[project]\nmax_shadow_resolution = 3000\n").unwrap_err();
         assert!(error.contains("3000"), "{error}");
+    }
+
+    #[test]
+    fn the_engine_casts_the_project_s_shadows() {
+        assert_eq!(
+            shadow_settings(&ProjectShadows::default()),
+            ShadowSettings::default(),
+            "the defaults of both agree"
+        );
+        let shadows = ProjectShadows {
+            point: true,
+            resolution: 512,
+            max_resolution: 2048,
+            sun_distance: 30.0,
+            ..ProjectShadows::default()
+        };
+
+        let settings = shadow_settings(&shadows);
+
+        assert!(settings.point() && !settings.directional() && !settings.spot());
+        assert_eq!(settings.resolution(), ShadowResolution::Low);
+        assert_eq!(settings.max_resolution(), ShadowResolution::High);
+        assert_eq!(settings.sun_distance(), 30.0);
     }
 
     #[test]

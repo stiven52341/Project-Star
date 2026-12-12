@@ -259,6 +259,7 @@ impl Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LightShadow;
 
     fn any_mesh_id() -> MeshId {
         MeshId(0)
@@ -301,7 +302,7 @@ mod tests {
             direction: star_math::Vec3::UP,
             color: Color::WHITE,
             intensity: 1.0,
-            shadow: None,
+            shadow: LightShadow::NONE,
         });
 
         frame.set_ambient_light_2d(AmbientLight::new(Color::BLACK, 1.0));

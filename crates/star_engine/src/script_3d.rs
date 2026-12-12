@@ -9,7 +9,7 @@ use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec2, Vec3};
 use star_render::{
     Color, DEFAULT_SPHERE_RINGS, DEFAULT_SPHERE_SEGMENTS, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND,
-    MAX_SPOT_ANGLE, MeshShape, Projection, ShadowResolution, TextureFilter,
+    LightShadow, MAX_SPOT_ANGLE, MeshShape, Projection, ShadowResolution, TextureFilter,
 };
 use star_scene::{Camera3dNode, CameraProjection, Light2dNode, LightNode, MeshOutline};
 
@@ -155,9 +155,11 @@ impl ScriptLight<'static> {
     /// The script light that a scene's `light` describes.
     #[must_use]
     pub fn from_light(light: &LightNode) -> Self {
+        // Until scripts can follow the project (GS2), what follows it is
+        // read as today's lights were: no shadow, of the default size.
         let shadow = light.shadow();
-        let (shadows, shadow_resolution) =
-            (shadow.is_some(), texels_of(shadow.unwrap_or_default()));
+        let shadows = shadow.casts.unwrap_or(false);
+        let shadow_resolution = texels_of(shadow.resolution.unwrap_or_default());
         match *light {
             LightNode::Directional {
                 color, intensity, ..
@@ -249,14 +251,14 @@ impl ScriptLight<'_> {
 
     /// The shadow the light casts: none without `shadows`, whatever its
     /// resolution says, so a script may choose it before turning them on.
-    fn shadow(&self) -> EngineResult<Option<ShadowResolution>> {
+    fn shadow(&self) -> EngineResult<LightShadow> {
         if !self.shadows {
-            return Ok(None);
+            return Ok(LightShadow::NONE);
         }
         u32::try_from(self.shadow_resolution)
             .ok()
             .and_then(ShadowResolution::from_texels)
-            .map(Some)
+            .map(LightShadow::of)
             .ok_or_else(|| {
                 EngineError::Rendering(format!(
                     "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {}",
@@ -488,7 +490,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 2.0,
             range: 3.0,
-            shadow: Some(ShadowResolution::Ultra),
+            shadow: LightShadow::of(ShadowResolution::Ultra),
         };
         assert_eq!(ScriptLight::from_light(&lamp).to_light().unwrap(), lamp);
     }
@@ -557,7 +559,7 @@ mod tests {
 
         let cast = sun.to_light().unwrap();
 
-        assert_eq!(cast.shadow(), Some(ShadowResolution::High));
+        assert_eq!(cast.shadow(), LightShadow::of(ShadowResolution::High));
         assert_eq!(ScriptLight::from_light(&cast), sun);
         let unlit = ScriptLight {
             shadows: false,
@@ -566,7 +568,7 @@ mod tests {
         };
         assert_eq!(
             unlit.to_light().unwrap().shadow(),
-            None,
+            LightShadow::NONE,
             "chosen before turned on"
         );
         for broken in [1000, -1] {

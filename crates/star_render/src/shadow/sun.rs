@@ -1,21 +1,18 @@
 //! The sun's shadow: a shadow map, the depth of what the sun reaches,
 //! drawn from the sun into a square texture, and compared with the depth
-//! of every lit point. The map covers what the camera sees up to
-//! [`SUN_SHADOW_DISTANCE`]; cascades, which spend more texels near the
+//! of every lit point. The map covers what the camera sees up to the
+//! project's [`ShadowSettings::sun_distance`]; cascades, which spend more texels near the
 //! camera, can come on top of it.
 
 use star_math::{Mat4, Vec3};
 
-use super::up_for;
+use super::{ShadowSettings, up_for};
 use crate::{Camera, Light, MAX_LIGHTS};
 
-/// How far from the camera the sun's shadow reaches, in world units: the
-/// map is spread over what the camera sees up to here.
-pub const SUN_SHADOW_DISTANCE: f32 = 50.0;
-
 /// How far beyond what the camera sees, towards the sun, things still cast
-/// shadows into the view: a tall tower behind the camera, for example.
-const CASTER_REACH: f32 = SUN_SHADOW_DISTANCE;
+/// shadows into the view, in world units: a tall tower behind the camera,
+/// for example.
+const CASTER_REACH: f32 = 50.0;
 
 /// The size of the map is rounded up to steps of this many world units, so
 /// rounding errors while the camera turns do not change it (which would
@@ -35,13 +32,14 @@ pub(crate) struct SunShadow {
     pub(crate) texel_size: f32,
 }
 
-/// The shadow of the first directional light of `lights` that casts one,
-/// seen by `camera` on a target of `aspect_ratio`, with a map of at most
-/// `max_texels` (the GPU's largest texture). `None` if no light casts a
-/// shadow, or the camera or the light have no view.
+/// The shadow of the first directional light of `lights` that casts one
+/// with `settings`, seen by `camera` on a target of `aspect_ratio`, with a
+/// map of at most `max_texels`. `None` if no light casts a shadow, or the
+/// camera or the light have no view.
 #[must_use]
 pub(crate) fn sun_shadow(
     lights: &[Light],
+    settings: &ShadowSettings,
     camera: &Camera,
     aspect_ratio: f32,
     max_texels: u32,
@@ -52,11 +50,11 @@ pub(crate) fn sun_shadow(
             .take(MAX_LIGHTS)
             .enumerate()
             .find_map(|(index, light)| match light {
-                Light::Directional(sun) => Some((index, sun.direction, sun.shadow?)),
+                Light::Directional(sun) => Some((index, sun.direction, settings.shadow_of(light)?)),
                 _ => None,
             })?;
     let texels = resolution.texels().min(max_texels);
-    let seen = camera.view_projection_within(aspect_ratio, SUN_SHADOW_DISTANCE)?;
+    let seen = camera.view_projection_within(aspect_ratio, settings.sun_distance())?;
     let (view_projection, texel_size) = fit_sun(direction, seen, texels)?;
     Some(SunShadow {
         light,
@@ -132,7 +130,7 @@ fn view_corners(seen: Mat4) -> Option<[Vec3; 8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Color, DirectionalLight, PointLight, ShadowResolution};
+    use crate::{Color, DirectionalLight, LightShadow, PointLight, ShadowResolution};
 
     const SQUARE: f32 = 1.0;
     const PLENTY: u32 = 8192;
@@ -142,7 +140,7 @@ mod tests {
             direction,
             color: Color::WHITE,
             intensity: 1.0,
-            shadow,
+            shadow: shadow.map_or(LightShadow::NONE, LightShadow::of),
         }
         .into()
     }
@@ -160,7 +158,7 @@ mod tests {
             color: Color::WHITE,
             intensity: 1.0,
             range: 2.0,
-            shadow: None,
+            shadow: LightShadow::NONE,
         };
         let lights = [
             lamp.into(),
@@ -169,7 +167,14 @@ mod tests {
             sun(SLANTED, Some(ShadowResolution::Low)),
         ];
 
-        let shadow = sun_shadow(&lights, &camera(), SQUARE, PLENTY).unwrap();
+        let shadow = sun_shadow(
+            &lights,
+            &ShadowSettings::default(),
+            &camera(),
+            SQUARE,
+            PLENTY,
+        )
+        .unwrap();
 
         assert_eq!(shadow.light, 2);
         assert_eq!(shadow.texels, 2048);
@@ -179,10 +184,20 @@ mod tests {
     fn without_a_sun_that_casts_one_there_is_no_shadow() {
         let lights = [sun(SLANTED, None), sun(Vec3::ZERO, None)];
 
-        assert_eq!(sun_shadow(&lights, &camera(), SQUARE, PLENTY), None);
+        assert_eq!(
+            sun_shadow(
+                &lights,
+                &ShadowSettings::default(),
+                &camera(),
+                SQUARE,
+                PLENTY
+            ),
+            None
+        );
         assert_eq!(
             sun_shadow(
                 &[sun(Vec3::ZERO, Some(ShadowResolution::Low))],
+                &ShadowSettings::default(),
                 &camera(),
                 SQUARE,
                 PLENTY
@@ -196,7 +211,8 @@ mod tests {
     fn maps_are_no_bigger_than_the_gpu_allows() {
         let lights = [sun(SLANTED, Some(ShadowResolution::Ultra))];
 
-        let shadow = sun_shadow(&lights, &camera(), SQUARE, 2048).unwrap();
+        let shadow =
+            sun_shadow(&lights, &ShadowSettings::default(), &camera(), SQUARE, 2048).unwrap();
 
         assert_eq!(shadow.texels, 2048);
     }
@@ -215,6 +231,7 @@ mod tests {
     fn the_map_covers_what_the_camera_sees_and_what_shades_it() {
         let shadow = sun_shadow(
             &[sun(SLANTED, Some(ShadowResolution::Medium))],
+            &ShadowSettings::default(),
             &camera(),
             SQUARE,
             PLENTY,
@@ -233,6 +250,7 @@ mod tests {
     fn nearer_to_the_sun_is_less_deep() {
         let shadow = sun_shadow(
             &[sun(SLANTED, Some(ShadowResolution::Medium))],
+            &ShadowSettings::default(),
             &camera(),
             SQUARE,
             PLENTY,
@@ -251,6 +269,7 @@ mod tests {
     fn suns_straight_down_still_cast_shadows() {
         let shadow = sun_shadow(
             &[sun(Vec3::new(0.0, -1.0, 0.0), Some(ShadowResolution::Low))],
+            &ShadowSettings::default(),
             &camera(),
             SQUARE,
             PLENTY,
@@ -264,7 +283,7 @@ mod tests {
         let lights = [sun(SLANTED, Some(ShadowResolution::Low))];
         let at = |offset: f32| {
             let camera = Camera::new_3d(Vec3::new(offset, 4.0, 4.0), Vec3::new(offset, 0.0, 0.0));
-            sun_shadow(&lights, &camera, SQUARE, PLENTY).unwrap()
+            sun_shadow(&lights, &ShadowSettings::default(), &camera, SQUARE, PLENTY).unwrap()
         };
         let (before, after) = (at(0.0), at(0.013));
 

@@ -8,19 +8,19 @@ use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
     BlockFormat, CompressedImage, Frame, GpuInfo, GraphicsBackend, Image, Mesh3dId, MeshData,
-    MeshId, ScreenFit, ShadowResolution, TextureId, TextureOptions, Vertex,
+    MeshId, ScreenFit, ShadowSettings, TextureId, TextureOptions, Vertex,
 };
 
 /// Settings that control how the renderer is created.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RendererConfig {
     /// Native graphics API to use.
     pub backend: GraphicsBackend,
     /// Synchronize frames with the display refresh rate to avoid tearing.
     pub vsync: bool,
-    /// The sharpest shadows any light casts: lights that ask for sharper
-    /// ones get these, so weaker devices can be spared their cost.
-    pub max_shadow_resolution: ShadowResolution,
+    /// The game's shadows: which lights cast one, how sharp, and how far
+    /// the sun's reaches.
+    pub shadows: ShadowSettings,
     /// How the game's view adapts to screens of another shape than the
     /// one it was made for.
     pub screen_fit: ScreenFit,
@@ -31,7 +31,7 @@ impl Default for RendererConfig {
         Self {
             backend: GraphicsBackend::Auto,
             vsync: true,
-            max_shadow_resolution: ShadowResolution::Ultra,
+            shadows: ShadowSettings::default(),
             screen_fit: ScreenFit::default(),
         }
     }
@@ -75,7 +75,7 @@ impl Renderer {
             surface_config.width,
             surface_config.height,
         );
-        scene.limit_shadows(config.max_shadow_resolution);
+        scene.set_shadow_settings(config.shadows);
         scene.fit_screen(config.screen_fit)?;
 
         let renderer = Self {

@@ -6,8 +6,9 @@ use std::sync::Arc;
 use star_engine::MeshFile;
 use star_engine::prelude::{
     Affine2, AmbientLight, Camera, Color, DirectionalLight, Frame, GlobalTransform2D,
-    GlobalTransform3D, MAX_LIGHTS, Mat4, Material, Mesh3dId, MeshId, MeshShape, SceneOutline,
-    ScreenFit, SpriteNode, TextureFilter, TextureId, TextureRegion, Vec2, Vec3, Vertex,
+    GlobalTransform3D, LightShadow, MAX_LIGHTS, Mat4, Material, Mesh3dId, MeshId, MeshShape,
+    SceneOutline, ScreenFit, SpriteNode, TextureFilter, TextureId, TextureRegion, Vec2, Vec3,
+    Vertex,
 };
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::PixelRegion;
@@ -491,7 +492,7 @@ fn light_for_preview(frame: &mut Frame) {
         direction: PREVIEW_SUN_DIRECTION,
         color: Color::WHITE,
         intensity: PREVIEW_SUN_INTENSITY,
-        shadow: None,
+        shadow: LightShadow::NONE,
     });
 }
 
@@ -1001,7 +1002,7 @@ mod tests {
         let [Light::Point(lamp)] = frame.lights() else {
             panic!("the lamp shines alone: {:?}", frame.lights());
         };
-        assert_eq!(lamp.shadow, Some(ShadowResolution::Low));
+        assert_eq!(lamp.shadow, LightShadow::of(ShadowResolution::Low));
     }
 
     #[test]

@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 
 use star_math::Mat4;
 
-use super::{MAX_SPOT_SHADOWS, NEAR_SHARE, casters, packed, up_for};
+use super::{MAX_SPOT_SHADOWS, NEAR_SHARE, ShadowSettings, casters, packed, up_for};
 use crate::{Light, MAX_SPOT_ANGLE, SpotLight};
 
 /// The map sees a little wider than the cone, so the filtering at its edge
@@ -30,18 +30,19 @@ pub(crate) struct SpotShadow {
 }
 
 /// The shadows of the first [`MAX_SPOT_SHADOWS`] spots of `lights` that
-/// cast one (and can shine), one after the other, and how many texels wide
-/// their maps are: the most any of them asks for, and at most
-/// `max_texels` (the GPU's largest texture).
+/// cast one with `settings` (and can shine), one after the other, and how
+/// many texels wide their maps are: the most any of them asks for, and at
+/// most `max_texels`.
 #[must_use]
 pub(crate) fn spot_shadows(
     lights: &[Light],
+    settings: &ShadowSettings,
     max_texels: u32,
 ) -> ([Option<SpotShadow>; MAX_SPOT_SHADOWS], u32) {
     let (casting, texels) = casters::<_, MAX_SPOT_SHADOWS>(
         lights,
         |light| match *light {
-            Light::Spot(spot) => Some((spot, spot.shadow?)),
+            Light::Spot(spot) => Some((spot, settings.shadow_of(light)?)),
             _ => None,
         },
         max_texels,
@@ -85,7 +86,7 @@ fn fit_spot(spot: &SpotLight, texels: u32) -> Option<(Mat4, f32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Color, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, ShadowResolution};
+    use crate::{Color, DEFAULT_SPOT_ANGLE, DEFAULT_SPOT_BLEND, LightShadow, ShadowResolution};
     use star_math::Vec3;
 
     const PLENTY: u32 = 8192;
@@ -99,7 +100,7 @@ mod tests {
             range: 10.0,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
-            shadow,
+            shadow: shadow.map_or(LightShadow::NONE, LightShadow::of),
         }
     }
 
@@ -118,7 +119,7 @@ mod tests {
             spot(Some(ShadowResolution::High)),
         ]);
 
-        let (shadows, texels) = spot_shadows(&lights, PLENTY);
+        let (shadows, texels) = spot_shadows(&lights, &ShadowSettings::default(), PLENTY);
 
         let cast: Vec<usize> = shadows
             .iter()
@@ -133,7 +134,7 @@ mod tests {
     fn only_the_first_spots_cast_shadows() {
         let lights = lights(&[spot(Some(ShadowResolution::Low)); MAX_SPOT_SHADOWS + 2]);
 
-        let (shadows, _) = spot_shadows(&lights, PLENTY);
+        let (shadows, _) = spot_shadows(&lights, &ShadowSettings::default(), PLENTY);
 
         assert!(shadows.iter().all(Option::is_some));
         assert_eq!(
@@ -146,14 +147,15 @@ mod tests {
     fn spot_maps_are_no_bigger_than_the_gpu_allows() {
         let lights = lights(&[spot(Some(ShadowResolution::Ultra))]);
 
-        let (_, texels) = spot_shadows(&lights, 1024);
+        let (_, texels) = spot_shadows(&lights, &ShadowSettings::default(), 1024);
 
         assert_eq!(texels, 1024);
     }
 
     #[test]
     fn without_spots_that_cast_one_there_are_no_spot_shadows() {
-        let (shadows, texels) = spot_shadows(&lights(&[spot(None)]), PLENTY);
+        let (shadows, texels) =
+            spot_shadows(&lights(&[spot(None)]), &ShadowSettings::default(), PLENTY);
 
         assert!(shadows.iter().all(Option::is_none));
         assert_eq!(texels, 0);
@@ -162,7 +164,7 @@ mod tests {
     #[test]
     fn the_map_sees_the_cone_up_to_its_range() {
         let lights = lights(&[spot(Some(ShadowResolution::Medium))]);
-        let (shadows, _) = spot_shadows(&lights, PLENTY);
+        let (shadows, _) = spot_shadows(&lights, &ShadowSettings::default(), PLENTY);
         let shadow = shadows[0].unwrap();
         let on_map = |point: Vec3| shadow.view_projection.transform_point(point);
 

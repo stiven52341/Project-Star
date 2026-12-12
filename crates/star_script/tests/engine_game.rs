@@ -14,7 +14,7 @@ use std::process::Command;
 
 use common::{ENGINE_CRATES, binary, build, compile_with, package_directory};
 use star_script::package::Package;
-use star_script::{GameSettings, InputAction, MainScene};
+use star_script::{GameSettings, InputAction, MainScene, ProjectShadows};
 
 /// The games, their scenes and what they print, in `games/`: the
 /// interpreter's `window` test plays the same files and expects the same
@@ -71,6 +71,55 @@ fn play(directory: &Path, name: &str) -> (String, String) {
     (String::from_utf8_lossy(&output.stdout).into_owned(), stderr)
 }
 
+/// Adds to `package` the games played after `counting_game`, built with
+/// `valid` settings, a 3D one with the project's shadows, and one played
+/// only with a scene.
+fn add_games(package: &mut Package, valid: &GameSettings) {
+    for (name, source) in [
+        ("node_game", NODE_GAME),
+        ("physics_game", PHYSICS_GAME),
+        ("physics_3d_game", PHYSICS_3D_GAME),
+        ("square_game", SQUARE_GAME),
+        ("coroutine_game", COROUTINE_GAME),
+        ("animation_game", ANIMATION_GAME),
+        ("animator_game", ANIMATOR_GAME),
+        ("tween_game", TWEEN_GAME),
+        ("states_game", STATES_GAME),
+        ("model_game", MODEL_GAME),
+        ("image_game", IMAGE_GAME),
+        ("slice_clip_game", SLICE_CLIP_GAME),
+    ] {
+        package
+            .add_program(name, compile_with(name, source, valid))
+            .expect("valid name");
+    }
+    // A 3D game whose project casts shadows: its generated settings build.
+    let shadowed = GameSettings {
+        shadows: ProjectShadows {
+            directional: true,
+            spot: true,
+            max_resolution: 2048,
+            sun_distance: 80.0,
+            ..ProjectShadows::default()
+        },
+        ..valid.clone()
+    };
+    package
+        .add_program("mesh_game", compile_with("mesh_game", MESH_GAME, &shadowed))
+        .expect("valid name");
+    // Never quits by itself: played only with a scene it cannot load.
+    let scene_only = GameSettings {
+        main_scene: Some(MainScene {
+            path: "levels/nowhere.scene".to_owned(),
+            title: "Scene only".to_owned(),
+        }),
+        ..valid.clone()
+    };
+    package
+        .add_program("scene_game", compile_with("scene_game", "", &scene_only))
+        .expect("valid name");
+}
+
 #[test]
 #[ignore = "builds the whole engine and opens a window"]
 fn games_run_in_the_engine_until_they_quit() {
@@ -87,36 +136,7 @@ fn games_run_in_the_engine_until_they_quit() {
             compile_with("misspelled_game", GAME, &misspelled),
         )
         .expect("valid name");
-    for (name, source) in [
-        ("node_game", NODE_GAME),
-        ("physics_game", PHYSICS_GAME),
-        ("physics_3d_game", PHYSICS_3D_GAME),
-        ("mesh_game", MESH_GAME),
-        ("square_game", SQUARE_GAME),
-        ("coroutine_game", COROUTINE_GAME),
-        ("animation_game", ANIMATION_GAME),
-        ("animator_game", ANIMATOR_GAME),
-        ("tween_game", TWEEN_GAME),
-        ("states_game", STATES_GAME),
-        ("model_game", MODEL_GAME),
-        ("image_game", IMAGE_GAME),
-        ("slice_clip_game", SLICE_CLIP_GAME),
-    ] {
-        package
-            .add_program(name, compile_with(name, source, &valid))
-            .expect("valid name");
-    }
-    // Never quits by itself: played only with a scene it cannot load.
-    let scene_only = GameSettings {
-        main_scene: Some(MainScene {
-            path: "levels/nowhere.scene".to_owned(),
-            title: "Scene only".to_owned(),
-        }),
-        ..valid.clone()
-    };
-    package
-        .add_program("scene_game", compile_with("scene_game", "", &scene_only))
-        .expect("valid name");
+    add_games(&mut package, &valid);
     package.write(&directory).expect("package written");
 
     build(&directory);

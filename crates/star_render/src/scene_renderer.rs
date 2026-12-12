@@ -8,7 +8,7 @@ use crate::depth::{DepthBuffer, FARTHEST_DEPTH};
 use crate::mesh::{GpuMesh, Topology, primitive_vertex_count};
 use crate::mesh_pipeline::MeshPipeline;
 use crate::screen_fit::{FitMode, ScreenArea, ScreenFit};
-use crate::shadow::{CUBE_FACES, FrameShadows, ShadowResolution};
+use crate::shadow::{CUBE_FACES, FrameShadows, ShadowSettings};
 use crate::shadow_map::begin_shadow_pass;
 use crate::shadow_pipeline::{SUN_VIEW, point_view, spot_view};
 use crate::sprite_pipeline::{SpriteLights, SpritePipeline};
@@ -45,9 +45,8 @@ pub(crate) struct SceneRenderer {
     textures: Store<GpuTexture>,
     /// What 3D materials without a texture show: one white pixel.
     white_texture: GpuTexture,
-    /// How many texels wide shadow maps are at most: what the GPU can
-    /// hold, or less if the game says so.
-    max_shadow_texels: u32,
+    /// The game's shadows: which lights cast one, and how sharp.
+    shadow_settings: ShadowSettings,
     /// How frames' cameras adapt to targets of another shape than the
     /// game's.
     screen_fit: ScreenFit,
@@ -88,7 +87,7 @@ impl SceneRenderer {
             meshes: Store::default(),
             surface_meshes: Store::default(),
             textures: Store::default(),
-            max_shadow_texels: device.limits().max_texture_dimension_2d,
+            shadow_settings: ShadowSettings::default(),
             screen_fit: ScreenFit::default(),
             bar_texture: None,
             device,
@@ -105,14 +104,9 @@ impl SceneRenderer {
         &self.queue
     }
 
-    /// Makes shadow maps no sharper than `resolution`, nor than the GPU
-    /// can hold.
-    pub(crate) fn limit_shadows(&mut self, resolution: ShadowResolution) {
-        self.max_shadow_texels = self
-            .device
-            .limits()
-            .max_texture_dimension_2d
-            .min(resolution.texels());
+    /// Casts the shadows of frames as `settings` say.
+    pub(crate) const fn set_shadow_settings(&mut self, settings: ShadowSettings) {
+        self.shadow_settings = settings;
     }
 
     /// Adapts frames' cameras to targets of another shape as `fit` says.
@@ -129,10 +123,13 @@ impl SceneRenderer {
         Ok(())
     }
 
-    /// How many texels wide shadow maps are at most.
-    #[cfg(test)]
-    pub(crate) const fn max_shadow_texels(&self) -> u32 {
-        self.max_shadow_texels
+    /// How many texels wide shadow maps are at most: what the GPU can
+    /// hold, or less if the settings say so.
+    pub(crate) fn max_shadow_texels(&self) -> u32 {
+        self.device
+            .limits()
+            .max_texture_dimension_2d
+            .min(self.shadow_settings.max_resolution().texels())
     }
 
     /// Matches the depth buffer to a new target size.
@@ -301,9 +298,10 @@ impl SceneRenderer {
         )?;
         let shadows = FrameShadows::of(
             frame.lights(),
+            &self.shadow_settings,
             &camera,
             aspect_ratio,
-            self.max_shadow_texels,
+            self.max_shadow_texels(),
         );
         self.surface_pipeline
             .prepare_shadows(&self.device, &self.queue, &shadows);

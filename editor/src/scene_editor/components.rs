@@ -3,8 +3,8 @@
 
 use eframe::egui;
 use star_engine::prelude::{
-    BodyKind, BodySettings, Color, LightNode, MeshShape, Shape2d, Shape3d, Sprite, TextureFilter,
-    Transform2D, Transform3D, Vec2, Vec3,
+    BodyKind, BodySettings, Color, LightNode, LightShadow, MeshShape, Shape2d, Shape3d, Sprite,
+    TextureFilter, Transform2D, Transform3D, Vec2, Vec3,
 };
 use star_engine::star_assets::{AssetPath, BuiltinImage};
 use star_engine::star_render::{
@@ -502,13 +502,13 @@ pub(super) const fn new_light(kind: LightKind) -> LightNode {
         LightKind::Directional => LightNode::Directional {
             color: Color::WHITE,
             intensity: DEFAULT_SUN_INTENSITY,
-            shadow: None,
+            shadow: LightShadow::PROJECT,
         },
         LightKind::Point => LightNode::Point {
             color: Color::WHITE,
             intensity: DEFAULT_LAMP_INTENSITY,
             range: DEFAULT_LAMP_RANGE,
-            shadow: None,
+            shadow: LightShadow::PROJECT,
         },
         LightKind::Spot => LightNode::Spot {
             color: Color::WHITE,
@@ -516,7 +516,7 @@ pub(super) const fn new_light(kind: LightKind) -> LightNode {
             range: DEFAULT_LAMP_RANGE,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
-            shadow: None,
+            shadow: LightShadow::PROJECT,
         },
     }
 }

@@ -9,7 +9,7 @@ use star_math::Vec3;
 
 use crate::bytes::extend_with_f32s;
 use crate::shadow::{FrameShadows, SHADOWS_SIZE, encode_shadows};
-use crate::{Color, ShadowResolution};
+use crate::{Color, LightShadow};
 
 /// The most lights a frame can have, besides its ambient light.
 pub const MAX_LIGHTS: usize = 16;
@@ -61,9 +61,10 @@ pub struct DirectionalLight {
     pub color: Color,
     /// How bright it is.
     pub intensity: f32,
-    /// The size of the shadow it casts, if it casts one. Only the first
-    /// sun of a frame with a shadow casts it.
-    pub shadow: Option<ShadowResolution>,
+    /// Whether it casts a shadow and how sharp, or whether it follows the
+    /// game's [`ShadowSettings`](crate::ShadowSettings). Only the first sun
+    /// of a frame with a shadow casts it.
+    pub shadow: LightShadow,
 }
 
 /// Light from a point, in every direction, fading with distance: a lamp, a
@@ -78,11 +79,12 @@ pub struct PointLight {
     pub intensity: f32,
     /// Beyond this distance it lights nothing; it must be positive.
     pub range: f32,
-    /// The size of the shadow it casts, if it casts one. Only the first
+    /// Whether it casts a shadow and how sharp, or whether it follows the
+    /// game's [`ShadowSettings`](crate::ShadowSettings). Only the first
     /// [`MAX_POINT_SHADOWS`](crate::MAX_POINT_SHADOWS) point lights of a
     /// frame with a shadow cast it, each drawing its casters six times; the
     /// maps of all of them are as sharp as the sharpest one.
-    pub shadow: Option<ShadowResolution>,
+    pub shadow: LightShadow,
 }
 
 /// How wide spot lights shine when nothing says otherwise: 30° from their
@@ -115,11 +117,12 @@ pub struct SpotLight {
     /// How much of the cone, from its edge inwards, fades into the dark:
     /// 0 is a sharp edge, 1 fades from the very axis.
     pub blend: f32,
-    /// The size of the shadow it casts, if it casts one. Only the first
+    /// Whether it casts a shadow and how sharp, or whether it follows the
+    /// game's [`ShadowSettings`](crate::ShadowSettings). Only the first
     /// [`MAX_SPOT_SHADOWS`](crate::MAX_SPOT_SHADOWS) spots of a frame with
     /// a shadow cast it; the maps of all of them are as sharp as the
     /// sharpest one.
-    pub shadow: Option<ShadowResolution>,
+    pub shadow: LightShadow,
 }
 
 /// A light of a frame.
@@ -294,7 +297,7 @@ mod tests {
             direction,
             color: Color::WHITE,
             intensity: 1.0,
-            shadow: None,
+            shadow: LightShadow::NONE,
         }
         .into()
     }
@@ -350,7 +353,7 @@ mod tests {
                     color: Color::WHITE,
                     intensity: 1.0,
                     range: 1.0,
-                    shadow: None,
+                    shadow: LightShadow::NONE,
                 }
                 .into(),
             ],
@@ -397,7 +400,7 @@ mod tests {
                 color: Color::WHITE,
                 intensity: 1.0,
                 range,
-                shadow: None,
+                shadow: LightShadow::NONE,
             }
             .into()
         };
@@ -417,7 +420,7 @@ mod tests {
             range: 5.0,
             angle,
             blend,
-            shadow: None,
+            shadow: LightShadow::NONE,
         }
     }
 
