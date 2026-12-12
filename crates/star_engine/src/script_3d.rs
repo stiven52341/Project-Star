@@ -145,21 +145,21 @@ pub struct ScriptLight<'a> {
     pub angle: f32,
     /// How much of a spot's cone fades, from 0 to 1.
     pub blend: f32,
-    /// Whether a 3D light casts shadows.
-    pub shadows: bool,
-    /// How many texels wide its shadow map is: 512, 1024, 2048 or 4096.
-    pub shadow_resolution: i32,
+    /// Whether a 3D light casts shadows; `None` follows the project's
+    /// (decision 100).
+    pub shadows: Option<bool>,
+    /// How many texels wide its shadow map is: 512, 1024, 2048 or 4096;
+    /// `None` follows the project's.
+    pub shadow_resolution: Option<i32>,
 }
 
 impl ScriptLight<'static> {
     /// The script light that a scene's `light` describes.
     #[must_use]
     pub fn from_light(light: &LightNode) -> Self {
-        // Until scripts can follow the project (GS2), what follows it is
-        // read as today's lights were: no shadow, of the default size.
         let shadow = light.shadow();
-        let shadows = shadow.casts.unwrap_or(false);
-        let shadow_resolution = texels_of(shadow.resolution.unwrap_or_default());
+        let shadows = shadow.casts;
+        let shadow_resolution = shadow.resolution.map(texels_of);
         match *light {
             LightNode::Directional {
                 color, intensity, ..
@@ -249,22 +249,31 @@ impl ScriptLight<'_> {
         }
     }
 
-    /// The shadow the light casts: none without `shadows`, whatever its
-    /// resolution says, so a script may choose it before turning them on.
+    /// The shadow the light asks for: none when `shadows` is `false`,
+    /// whatever its resolution says, so a script may choose it before
+    /// turning them on; otherwise its own choices, where `None` follows the
+    /// project's.
     fn shadow(&self) -> EngineResult<LightShadow> {
-        if !self.shadows {
+        if self.shadows == Some(false) {
             return Ok(LightShadow::NONE);
         }
-        u32::try_from(self.shadow_resolution)
-            .ok()
-            .and_then(ShadowResolution::from_texels)
-            .map(LightShadow::of)
-            .ok_or_else(|| {
-                EngineError::Rendering(format!(
-                    "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {}",
-                    self.shadow_resolution
-                ))
+        let resolution = self
+            .shadow_resolution
+            .map(|texels| {
+                u32::try_from(texels)
+                    .ok()
+                    .and_then(ShadowResolution::from_texels)
+                    .ok_or_else(|| {
+                        EngineError::Rendering(format!(
+                            "a light's shadow_resolution is 512, 1024, 2048 or 4096, not {texels}"
+                        ))
+                    })
             })
+            .transpose()?;
+        Ok(LightShadow {
+            casts: self.shadows,
+            resolution,
+        })
     }
 }
 
@@ -284,8 +293,8 @@ impl ScriptLight<'static> {
                 range,
                 angle: DEFAULT_SPOT_ANGLE,
                 blend: DEFAULT_SPOT_BLEND,
-                shadows: false,
-                shadow_resolution: texels_of(ShadowResolution::Medium),
+                shadows: None,
+                shadow_resolution: None,
             },
             Light2dNode::Spot {
                 color,
@@ -300,8 +309,8 @@ impl ScriptLight<'static> {
                 range,
                 angle,
                 blend,
-                shadows: false,
-                shadow_resolution: texels_of(ShadowResolution::Medium),
+                shadows: None,
+                shadow_resolution: None,
             },
         }
     }
@@ -504,8 +513,8 @@ mod tests {
             range: 5.0,
             angle: 0.5,
             blend: 3.0,
-            shadows: false,
-            shadow_resolution: 0,
+            shadows: None,
+            shadow_resolution: None,
         };
 
         assert!(matches!(
@@ -553,8 +562,8 @@ mod tests {
             range: DEFAULT_RANGE,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
-            shadows: true,
-            shadow_resolution: 2048,
+            shadows: Some(true),
+            shadow_resolution: Some(2048),
         };
 
         let cast = sun.to_light().unwrap();
@@ -562,8 +571,8 @@ mod tests {
         assert_eq!(cast.shadow(), LightShadow::of(ShadowResolution::High));
         assert_eq!(ScriptLight::from_light(&cast), sun);
         let unlit = ScriptLight {
-            shadows: false,
-            shadow_resolution: 7,
+            shadows: Some(false),
+            shadow_resolution: Some(7),
             ..sun
         };
         assert_eq!(
@@ -571,13 +580,24 @@ mod tests {
             LightShadow::NONE,
             "chosen before turned on"
         );
+        let following = ScriptLight {
+            shadows: None,
+            shadow_resolution: None,
+            ..sun
+        };
+        let followed = following.to_light().unwrap();
+        assert_eq!(followed.shadow(), LightShadow::PROJECT);
+        assert_eq!(ScriptLight::from_light(&followed), following);
         for broken in [1000, -1] {
-            let error = ScriptLight {
-                shadow_resolution: broken,
-                ..sun
+            for shadows in [Some(true), None] {
+                let error = ScriptLight {
+                    shadows,
+                    shadow_resolution: Some(broken),
+                    ..sun
+                }
+                .to_light();
+                assert!(matches!(error, Err(EngineError::Rendering(_))), "{broken}");
             }
-            .to_light();
-            assert!(matches!(error, Err(EngineError::Rendering(_))), "{broken}");
         }
     }
 

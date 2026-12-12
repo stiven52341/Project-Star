@@ -1210,8 +1210,8 @@ mod tests {
             range: 6.0,
             angle: DEFAULT_SPOT_ANGLE,
             blend: DEFAULT_SPOT_BLEND,
-            shadows: true,
-            shadow_resolution: 512,
+            shadows: Some(true),
+            shadow_resolution: Some(512),
         });
 
         frame(&mut mirror, &mut world, &[crate_node, lamp]);

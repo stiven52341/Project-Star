@@ -1,4 +1,7 @@
-false 1024
+project project
 true 4096
-true 512 4096
+true 512 / true 4096
+project 512
+project project
+false project
 true

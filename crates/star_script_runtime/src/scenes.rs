@@ -183,10 +183,11 @@ pub struct SceneLight {
     pub angle: f32,
     /// How much of a spot's cone fades, from 0 to 1.
     pub blend: f32,
-    /// Whether it casts shadows.
-    pub shadows: bool,
-    /// How many texels wide its shadow map is.
-    pub shadow_resolution: i32,
+    /// Whether it casts shadows; `None` follows the project's.
+    pub shadows: Option<bool>,
+    /// How many texels wide its shadow map is; `None` follows the
+    /// project's.
+    pub shadow_resolution: Option<i32>,
 }
 
 /// Where a [`SceneNode`] is, relative to its parent.

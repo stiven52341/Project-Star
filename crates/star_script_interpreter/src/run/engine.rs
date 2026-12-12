@@ -49,6 +49,10 @@ enum Slot<'a> {
     Float(&'a Field<f32>),
     Int(&'a Field<i32>),
     Bool(&'a Field<bool>),
+    /// A `bool?`: `None` is `null`.
+    MaybeBool(&'a Field<Option<bool>>),
+    /// An `int?`: `None` is `null`.
+    MaybeInt(&'a Field<Option<i32>>),
     Text(&'a Field<String>),
     Color(&'a Field<Rc<Object<ColorFields>>>),
     Tags(&'a Field<Tags>),
@@ -70,6 +74,8 @@ pub(super) fn read_field(object: &Value, field: FieldRef) -> Result<Value, RunEr
         Slot::Float(number) => Value::Float(number.get()),
         Slot::Int(number) => Value::Int(number.get()),
         Slot::Bool(flag) => Value::Bool(flag.get()),
+        Slot::MaybeBool(flag) => flag.get().map_or(Value::Null, Value::Bool),
+        Slot::MaybeInt(number) => number.get().map_or(Value::Null, Value::Int),
         Slot::Text(text) => Value::String(text.read(|text| Arc::from(text.as_str()))),
         Slot::Color(color) => Value::Color(color.get()),
         Slot::Tags(tags) => Value::List(tags.get().0),
@@ -92,6 +98,10 @@ pub(super) fn write_field(object: &Value, field: FieldRef, value: Value) -> Resu
         (Slot::Float(number), Value::Float(value)) => number.set(value),
         (Slot::Int(number), Value::Int(value)) => number.set(value),
         (Slot::Bool(flag), Value::Bool(value)) => flag.set(value),
+        (Slot::MaybeBool(flag), Value::Bool(value)) => flag.set(Some(value)),
+        (Slot::MaybeBool(flag), Value::Null) => flag.set(None),
+        (Slot::MaybeInt(number), Value::Int(value)) => number.set(Some(value)),
+        (Slot::MaybeInt(number), Value::Null) => number.set(None),
         (Slot::Text(text), Value::String(value)) => text.set(value.to_string()),
         (Slot::Color(color), Value::Color(value)) => color.set(value),
         (Slot::Tags(tags), Value::List(elements)) => tags.set(Tags(elements)),
@@ -346,8 +356,8 @@ fn light_slot(light: &LightFields<Interpreted>, field: EngineField) -> Option<Sl
         EngineField::Range => Slot::Float(&light.range),
         EngineField::Angle => Slot::Float(&light.angle),
         EngineField::Blend => Slot::Float(&light.blend),
-        EngineField::Shadows => Slot::Bool(&light.shadows),
-        EngineField::ShadowResolution => Slot::Int(&light.shadow_resolution),
+        EngineField::Shadows => Slot::MaybeBool(&light.shadows),
+        EngineField::ShadowResolution => Slot::MaybeInt(&light.shadow_resolution),
         _ => return None,
     })
 }

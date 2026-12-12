@@ -244,7 +244,6 @@ parent = 0
 
 [node.light]
 kind = "directional"
-shadows = true
 shadow_resolution = 2048
 "#;
 
@@ -281,7 +280,11 @@ shadow_resolution = 2048
         );
         assert_eq!(ball.fields.len(), 1);
         let sun = nodes[2].light.as_ref().expect("light");
-        assert_eq!((sun.shadows, sun.shadow_resolution), (true, 2048));
+        assert_eq!(
+            (sun.shadows, sun.shadow_resolution),
+            (None, Some(2048)),
+            "casts as the project says, with its own resolution"
+        );
     }
 
     #[test]

@@ -1853,14 +1853,16 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `None` to follow the project); `[node.light]` leaves out what
             follows the project (`shadows = false` is now written);
             `[shadows]` read by `star_player` (`ProjectShadows` of
-            `star_script::GameSettings`) and given to compiled games. Until
-            GS2, lights of StarScript games read what follows the project
-            as no shadow of 1024 texels, as before; the inspector makes a
-            light's choices its own when changed.
-      - [ ] GS2. StarScript: `Light.shadows` becomes `bool?` and
-            `Light.shadow_resolution` `int?`, `null` following the project,
-            compiled and interpreted, through the runtime's fields and
-            scenes, with a conformance program.
+            `star_script::GameSettings`) and given to compiled games; the
+            inspector makes a light's choices its own when changed.
+      - [x] GS2. StarScript: `Light.shadows` is `bool?` and
+            `Light.shadow_resolution` `int?`, `null` (where new lights
+            start) following the project, compiled and interpreted (the
+            interpreter's `Slot::MaybeBool` and `MaybeInt`), through the
+            runtime's `LightFields`, `SceneLight` and the engine's
+            `ScriptLight`; the conformance program `light_shadows` was
+            rewritten for them. A wrong resolution hides the light unless
+            `shadows` is `false`.
       - [ ] GS3. Editor: Project > “Shadows…” window for `[shadows]` (in
             place of “Max shadow resolution”), new projects with the sun's
             shadows, the scene view following the project's settings, and
