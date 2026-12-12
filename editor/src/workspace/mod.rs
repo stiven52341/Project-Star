@@ -17,6 +17,7 @@ mod menu_bar;
 mod output_panel;
 mod problems_panel;
 mod project_classes;
+mod shadows_window;
 mod texture_import_rows;
 mod thumbnails;
 mod unsaved_dialog;
@@ -25,9 +26,9 @@ mod viewport_assets;
 mod viewport_tools;
 
 use eframe::{egui, egui_wgpu};
-use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION, ShadowResolution};
+use star_engine::prelude::{ENGINE_NAME, ENGINE_VERSION};
 use star_engine::star_assets::TextureCache;
-use star_script::{AspectProfile, ScreenAdapt, ShowFps, Span};
+use star_script::{AspectProfile, ProjectShadows, ScreenAdapt, ShowFps, Span};
 
 pub(crate) use self::asset_files::{AssetFileError, NewAsset};
 use self::assets_panel::{AssetEvent, AssetsPanel, OpenedAsset};
@@ -44,6 +45,7 @@ use self::menu_bar::{
 };
 use self::output_panel::OutputPanel;
 use self::problems_panel::{CheckEnd, ProblemsPanel};
+use self::shadows_window::show_shadows_window;
 use self::unsaved_dialog::{UnsavedChoice, show_unsaved_dialog};
 use self::viewport::SceneViewport;
 use crate::editor_audio::EditorAudio;
@@ -52,7 +54,7 @@ use crate::game_run::{EngineWarmUp, PlayMode, PlayRequest};
 use crate::last_scenes::LastSceneStore;
 use crate::project::{
     ASSETS_DIRECTORY, BLUEPRINT_EXTENSION, Project, SCRIPT_EXTENSION, read_adapt, read_aspect,
-    read_shadow_limit, read_show_fps, set_adapt, set_aspect, set_shadow_limit, set_show_fps,
+    read_shadows, read_show_fps, set_adapt, set_aspect, set_shadows, set_show_fps,
 };
 use crate::project_check::Problem;
 use crate::scene_editor::AssetFiles;
@@ -137,8 +139,10 @@ pub(crate) struct EditorWindow {
     about_open: bool,
     /// When the game shows its frames per second, as `project.toml` says.
     show_fps: ShowFps,
-    /// The sharpest shadows of the project's game.
-    shadow_limit: ShadowResolution,
+    /// The shadows of the project's game.
+    shadows: ProjectShadows,
+    /// Whether the window of the game's shadows is open.
+    shadows_open: bool,
     /// The shape the project's game is made for.
     aspect: AspectProfile,
     /// What screens of other shapes keep of the game's view.
@@ -179,8 +183,10 @@ impl EditorWindow {
             });
         let aspect = read_aspect(project.directory());
         let adapt = read_adapt(project.directory());
+        let shadows = read_shadows(project.directory());
         let viewport = viewport.map(|mut viewport| {
             viewport.set_game_screen(aspect, adapt);
+            viewport.set_shadows(&shadows);
             viewport
         });
         if let Err(error) = &viewport {
@@ -192,7 +198,6 @@ impl EditorWindow {
         let mut live_check = LiveCheck::new();
         live_check.request();
         let show_fps = read_show_fps(project.directory());
-        let shadow_limit = read_shadow_limit(project.directory());
         let texture_compression = start_texture_compression(context, &project, &assets);
         let mut documents = Documents::new();
         if let Some(scene) = last_scene.scene(assets.directory()) {
@@ -216,7 +221,8 @@ impl EditorWindow {
             audio: EditorAudio::default(),
             about_open: false,
             show_fps,
-            shadow_limit,
+            shadows,
+            shadows_open: false,
             aspect,
             adapt,
             icon_size_chosen: None,
@@ -290,6 +296,7 @@ impl EditorWindow {
                 .map(EditorAction::ChangeIconSize);
         }
         self.show_about(ui.ctx());
+        self.show_shadows(ui.ctx());
         action
     }
 
@@ -391,7 +398,6 @@ impl EditorWindow {
             compiling: self.problems.is_compiling(),
             playing: self.output.is_playing(),
             show_fps: self.show_fps,
-            shadow_limit: self.shadow_limit,
             aspect: self.aspect,
             adapt: self.adapt,
         };
@@ -432,12 +438,7 @@ impl EditorWindow {
                         Err(error) => log::warn!("{error}"),
                     }
                 }
-                Some(MenuAction::SetShadowLimit(limit)) => {
-                    match set_shadow_limit(self.project.directory(), limit) {
-                        Ok(()) => self.shadow_limit = limit,
-                        Err(error) => log::warn!("{error}"),
-                    }
-                }
+                Some(MenuAction::OpenShadows) => self.shadows_open = true,
                 Some(MenuAction::SetAspect(profile)) => self.set_aspect(profile),
                 Some(MenuAction::SetAdapt(choice)) => self.set_adapt(choice),
                 None => {}
@@ -914,6 +915,24 @@ impl EditorWindow {
                 }
             });
         });
+    }
+
+    /// The window of the game's shadows, while open: what changes in it is
+    /// written in `project.toml` and drawn in the scene view at once.
+    fn show_shadows(&mut self, context: &egui::Context) {
+        let Some(changed) = show_shadows_window(context, &mut self.shadows_open, &self.shadows)
+        else {
+            return;
+        };
+        match set_shadows(self.project.directory(), &changed) {
+            Ok(()) => {
+                self.shadows = changed;
+                if let Ok(viewport) = &mut self.viewport {
+                    viewport.set_shadows(&changed);
+                }
+            }
+            Err(error) => log::warn!("{error}"),
+        }
     }
 
     fn show_about(&mut self, context: &egui::Context) {

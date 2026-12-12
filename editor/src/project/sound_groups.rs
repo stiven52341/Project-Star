@@ -5,12 +5,12 @@
 //! The file is the user's: the rest of it is kept as it is, and the table
 //! is written in place of the one it had, or at the end.
 
-use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use super::MANIFEST_FILE_NAME;
+use super::project_table::with_table;
 
 /// The header of the table of groups.
 const GROUPS_HEADER: &str = "[audio.groups]";
@@ -61,35 +61,11 @@ fn sound_groups_of(text: &str) -> Vec<(String, f32)> {
 /// `text` with `groups` as its table of groups: in place of the one it
 /// had, or at its end; without one if there are no groups.
 fn with_sound_groups(text: &str, groups: &[(String, f32)]) -> io::Result<String> {
-    let lines: Vec<&str> = text.lines().collect();
-    let header = lines.iter().position(|line| line.trim() == GROUPS_HEADER);
-    let (before, after) = match header {
-        Some(header) => {
-            let end = lines
-                .iter()
-                .skip(header + 1)
-                .position(|line| line.trim_start().starts_with('['))
-                .map_or(lines.len(), |end| header + 1 + end);
-            (&lines[..header], &lines[end..])
-        }
-        None => (&lines[..], &[][..]),
-    };
-    let mut new_text = before.join("\n").trim_end().to_owned();
-    if !groups.is_empty() {
-        new_text.push_str("\n\n");
-        new_text.push_str(GROUPS_HEADER);
-        for (name, volume) in groups {
-            let key = toml::Value::String(name.clone());
-            // Writing to a `String` cannot fail.
-            let _ = write!(new_text, "\n{key} = {volume:?}");
-        }
-    }
-    let rest = after.join("\n");
-    if !rest.trim().is_empty() {
-        new_text.push_str("\n\n");
-        new_text.push_str(rest.trim_start());
-    }
-    new_text.push('\n');
+    let entries: Vec<String> = groups
+        .iter()
+        .map(|(name, volume)| format!("{} = {volume:?}", toml::Value::String(name.clone())))
+        .collect();
+    let new_text = with_table(text, GROUPS_HEADER, &entries);
     if sound_groups_of(&new_text).len() == groups.len() {
         Ok(new_text)
     } else {

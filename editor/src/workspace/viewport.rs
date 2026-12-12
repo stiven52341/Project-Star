@@ -12,9 +12,9 @@ use eframe::egui;
 use eframe::egui_wgpu;
 use star_engine::prelude::{Color, EngineResult, Frame, Mat4, MeshId, ScreenFit, Vec2};
 use star_engine::star_assets::TextureCache;
-use star_player::project::fit_mode;
+use star_player::project::{fit_mode, shadow_settings};
 use star_render::interop::{OffscreenRenderer, wgpu};
-use star_script::{AspectProfile, ScreenAdapt};
+use star_script::{AspectProfile, ProjectShadows, ScreenAdapt};
 
 use super::camera_preview::CameraPreview;
 use super::editor_camera::EditorCamera;
@@ -129,6 +129,12 @@ impl SceneViewport {
     pub(crate) const fn set_game_screen(&mut self, profile: AspectProfile, adapt: ScreenAdapt) {
         self.game_aspect = profile;
         self.game_adapt = adapt;
+    }
+
+    /// Draws the scene's shadows as the project's game casts them, `shadows`
+    /// (the camera's preview too, which shares the renderer).
+    pub(crate) fn set_shadows(&mut self, shadows: &ProjectShadows) {
+        self.renderer.set_shadow_settings(shadow_settings(shadows));
     }
 
     /// The screen the cameras' views are shown on: the shape tried on the

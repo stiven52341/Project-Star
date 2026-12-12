@@ -1863,11 +1863,16 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `ScriptLight`; the conformance program `light_shadows` was
             rewritten for them. A wrong resolution hides the light unless
             `shadows` is `false`.
-      - [ ] GS3. Editor: Project > “Shadows…” window for `[shadows]` (in
-            place of “Max shadow resolution”), new projects with the sun's
-            shadows, the scene view following the project's settings, and
-            the inspector choosing Project / On / Off and Project / a
-            resolution, showing in gray what a light follows.
+      - [ ] GS3. Editor, in parts:
+        - [x] GS3a. Project > “Shadows…” window for `[shadows]` (in
+              place of “Max shadow resolution”, whose key it drops), new
+              projects with the sun's shadows, the scene view and the
+              camera preview casting as the project says
+              (`OffscreenRenderer::set_shadow_settings`). `project_table`
+              writes whole tables (`with_table`, shared with the mixer's
+              `[audio.groups]`).
+        - [ ] GS3b. The inspector choosing Project / On / Off and Project
+              / a resolution, showing in gray what a light follows.
     - [ ] Lighting profiles and path tracing (decision 95), after the
           shadows and phase 17: basic (shadow maps, baked lightmaps), high
           (screen-space ambient occlusion and reflections), hybrid and full

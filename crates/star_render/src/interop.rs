@@ -14,8 +14,8 @@ use crate::depth::DepthBuffer;
 use crate::mesh::Topology;
 use crate::scene_renderer::SceneRenderer;
 use crate::{
-    BlockFormat, CompressedImage, Frame, Image, Mesh3dId, MeshData, MeshId, TextureId,
-    TextureOptions, Vertex,
+    BlockFormat, CompressedImage, Frame, Image, Mesh3dId, MeshData, MeshId, ShadowSettings,
+    TextureId, TextureOptions, Vertex,
 };
 
 /// The features to ask a device on `adapter` for, so an
@@ -102,6 +102,12 @@ impl OffscreenRenderer {
     #[must_use]
     pub fn color_view(&self) -> &wgpu::TextureView {
         self.target.color_view()
+    }
+
+    /// Casts the shadows of the frames drawn from now on as `settings`
+    /// say, as the game's renderer does.
+    pub const fn set_shadow_settings(&mut self, settings: ShadowSettings) {
+        self.scene.set_shadow_settings(settings);
     }
 
     /// Sets the size of the target in pixels (zero is treated as one).

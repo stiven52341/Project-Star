@@ -12,7 +12,7 @@ mod name;
 mod opening;
 mod project_table;
 mod settings;
-mod shadow_limit;
+mod shadows;
 mod show_fps;
 mod sound_groups;
 #[cfg(test)]
@@ -37,7 +37,7 @@ pub(crate) use manifest::MANIFEST_FILE_NAME;
 pub(crate) use name::{MAX_NAME_LENGTH, ProjectNameError};
 pub(crate) use opening::{OpenProjectError, Project, open_project};
 pub(crate) use settings::{ProjectSettings, ProjectSettingsError};
-pub(crate) use shadow_limit::{read_shadow_limit, set_shadow_limit};
+pub(crate) use shadows::{read_shadows, set_shadows};
 pub(crate) use show_fps::{read_show_fps, set_show_fps};
 pub(crate) use sound_groups::{read_sound_groups, set_sound_groups};
 #[cfg(test)]

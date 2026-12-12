@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use star_engine::prelude::{ENGINE_VERSION, TargetPlatform};
 
+use super::shadows::new_project_shadows;
 use super::{ProjectDimension, ProjectSettings, ProjectSettingsError};
 
 /// File name of the project manifest, at the root of the project folder:
@@ -53,7 +54,8 @@ struct ManifestProject {
     platforms: Vec<String>,
 }
 
-/// Renders the manifest of `settings` as TOML.
+/// Renders the manifest of `settings` as TOML, with the shadows new
+/// projects start with.
 pub(crate) fn render_manifest(settings: &ProjectSettings) -> Result<String, toml::ser::Error> {
     let file = ManifestFile {
         project: ManifestProject {
@@ -67,7 +69,11 @@ pub(crate) fn render_manifest(settings: &ProjectSettings) -> Result<String, toml
                 .collect(),
         },
     };
-    Ok(format!("{MANIFEST_HEADER}{}", toml::to_string(&file)?))
+    Ok(format!(
+        "{MANIFEST_HEADER}{}\n{}",
+        toml::to_string(&file)?,
+        new_project_shadows()
+    ))
 }
 
 /// Reads the project settings stored in a manifest's `text`.
@@ -107,6 +113,10 @@ mod tests {
         assert!(manifest.contains("name = \"Space Game\""));
         assert!(manifest.contains("dimension = \"3d\""));
         assert!(manifest.contains(&format!("engine_version = \"{ENGINE_VERSION}\"")));
+        assert!(
+            manifest.contains("[shadows]\ndirectional = true"),
+            "{manifest}"
+        );
     }
 
     #[test]

@@ -1534,8 +1534,11 @@ too (left out, the sharpest), and `sun_distance` is how far from the
 camera the sun's shadow reaches (left out, 50 world units); for “Play”,
 “Play compiled” and exported games alike. Older projects wrote the cap as
 `max_shadow_resolution` in `[project]`, still read when `[shadows]` has no
-`max_resolution`; the editor chooses it in Project > “Max shadow
-resolution” (`project/shadow_limit.rs`).
+`max_resolution`. The editor chooses them in Project > “Shadows…”
+(`workspace/shadows_window.rs`, `project/shadows.rs`), which writes the
+whole table, every key, drops the older key, and casts the scene view's
+shadows (and the camera preview's) as the game will; new projects start
+with `[shadows]` and `directional = true`.
 
 The main scene is chosen with a right click on a scene in the assets
 (“Set as main scene”); the first scene created becomes it, and renaming

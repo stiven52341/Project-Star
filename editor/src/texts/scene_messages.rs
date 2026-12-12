@@ -308,6 +308,60 @@ impl Texts {
         )
     }
 
+    /// The Project menu's entry that opens the window of the game's
+    /// shadows, and the window's title.
+    pub(crate) const fn shadows_window(&self) -> &'static str {
+        self.pick("Shadows…", "Sombras…")
+    }
+
+    pub(crate) const fn lights_casting_shadows(&self) -> &'static str {
+        self.pick("Cast shadows", "Proyectan sombras")
+    }
+
+    pub(crate) const fn lights_casting_shadows_hint(&self) -> &'static str {
+        self.pick(
+            "Which kinds of lights cast shadows. Lights that set their own in the inspector do as they say",
+            "Qué tipos de luces proyectan sombras. Las luces que eligen las suyas en el inspector hacen lo que dicen",
+        )
+    }
+
+    pub(crate) const fn directional_lights(&self) -> &'static str {
+        self.pick("Directional lights", "Luces direccionales")
+    }
+
+    pub(crate) const fn spot_lights(&self) -> &'static str {
+        self.pick("Spots", "Focos")
+    }
+
+    pub(crate) const fn point_lights(&self) -> &'static str {
+        self.pick("Point lights", "Luces puntuales")
+    }
+
+    pub(crate) const fn point_shadows_hint(&self) -> &'static str {
+        self.pick(
+            "The costliest: each draws the scene six times",
+            "Las más costosas: cada una dibuja la escena seis veces",
+        )
+    }
+
+    pub(crate) const fn project_resolution_hint(&self) -> &'static str {
+        self.pick(
+            "How sharp the shadows of lights that do not choose their own are",
+            "Qué tan nítidas son las sombras de las luces que no eligen la suya",
+        )
+    }
+
+    pub(crate) const fn sun_distance(&self) -> &'static str {
+        self.pick("Sun shadow distance", "Distancia de sombra del sol")
+    }
+
+    pub(crate) const fn sun_distance_hint(&self) -> &'static str {
+        self.pick(
+            "How far from the camera the sun's shadow reaches, in world units: farther covers more with blurrier shadows",
+            "Hasta qué distancia de la cámara llega la sombra del sol, en unidades del mundo: más lejos cubre más con sombras más borrosas",
+        )
+    }
+
     pub(crate) const fn shadow_resolution(&self) -> &'static str {
         self.pick("Shadow resolution", "Resolución de sombra")
     }
