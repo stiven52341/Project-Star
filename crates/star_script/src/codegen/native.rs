@@ -111,7 +111,20 @@ pub mod Game {
 
     /// Prepares an object of this class: `make_` builds it from its fields.
     pub fn init_<O: Object + 'static>(make_: impl FnOnce(Fields) -> ::std::rc::Rc<O>) -> ::std::rc::Rc<O> {
-        make_(Fields::new(crate::classes::Node::new_root_()))
+        let game_ = make_(Fields::new(crate::classes::Node::new_root_()));
+        let object_: Ref = ::std::rc::Rc::clone(&game_) as Ref;
+        GAME_.with(|kept_| *kept_.borrow_mut() = ::std::option::Option::Some(::std::rc::Rc::downgrade(&object_)));
+        game_
+    }
+
+    thread_local! {
+        /// The game, once it exists.
+        static GAME_: ::std::cell::RefCell<::std::option::Option<::std::rc::Weak<dyn Object>>> = const { ::std::cell::RefCell::new(::std::option::Option::None) };
+    }
+
+    /// The game; `None` in a console program.
+    pub fn current_() -> ::std::option::Option<Ref> {
+        GAME_.with(|kept_| kept_.borrow().as_ref().and_then(::std::rc::Weak::upgrade))
     }
 
     /// Creates an object of this class.
@@ -1218,6 +1231,17 @@ pub mod Scene {
             ::std::option::Option::Some(root_) => crate::classes::Node::Methods::find_by_tag(&root_, tag),
             ::std::option::Option::None => ::star_script_runtime::List::new(),
         }
+    }
+
+    /// `static func camera`: the game's `camera`; `None` without a game.
+    pub fn camera() -> ::std::option::Option<crate::classes::Camera2D::Ref> {
+        crate::classes::Game::current_().and_then(|game_| crate::classes::Game::HasFields::fields(&*game_).camera.get())
+    }
+
+    /// `static func camera_3d`: the game's `camera_3d`; `None` without a
+    /// game.
+    pub fn camera_3d() -> ::std::option::Option<crate::classes::Camera3D::Ref> {
+        crate::classes::Game::current_().and_then(|game_| crate::classes::Game::HasFields::fields(&*game_).camera_3d.get())
     }
 }";
 

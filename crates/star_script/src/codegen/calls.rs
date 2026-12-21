@@ -331,7 +331,7 @@ fn native_call(class: &str, method: &str, arguments: &str) -> Option<String> {
     match (class, method) {
         ("Debug", "print") => Some(format!("{RUNTIME}::print(&({arguments}))")),
         ("Debug", "show_fps") => Some(format!("{RUNTIME}::fps::show_fps({arguments})")),
-        ("Scene", "load" | "find_by_name" | "find_by_tag") => {
+        ("Scene", "load" | "find_by_name" | "find_by_tag" | "camera" | "camera_3d") => {
             Some(format!("crate::classes::Scene::{method}({arguments})"))
         }
         ("Sound", "load") => Some(format!("crate::classes::Sound::load({arguments})")),

@@ -1918,9 +1918,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         - [x] MV3a. Trigonometry: `sin()`, `cos()` and `atan2(x)` on
               `float` and `double`, as `sqrt()` (conformance program
               `trigonometry`).
-        - [ ] MV3b. `Scene.camera_3d() -> Camera3D?` and
+        - [x] MV3b. `Scene.camera_3d() -> Camera3D?` and
               `Scene.camera() -> Camera2D?`: the game's cameras from any
-              script, `null` in a console program.
+              script, `null` in a console program (the conformance program
+              `finding`, and the games `node_game` and `mesh_game`).
         - [ ] MV3c. The `Character3D` template, in "Script from a
               template" for 3D projects.
       - Left for Phase 16: the kinematic character controller of 16a

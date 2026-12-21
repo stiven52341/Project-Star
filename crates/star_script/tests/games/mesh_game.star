@@ -8,6 +8,13 @@ class Ball extends Mesh {
         y = 2.0
         body = Body.sphere("dynamic", 0.5)
     }
+
+    override func start() {
+        const eye = Scene.camera_3d()
+        if eye != null {
+            Debug.print("seen from " + eye.name + " " + eye.z.to_string() + " " + (Scene.camera() == null).to_string())
+        }
+    }
 }
 
 class Crate extends Mesh {

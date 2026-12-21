@@ -20,6 +20,9 @@ thread_local! {
     /// that game lives: as compiled, it exists from the moment the game
     /// object does, before it is played.
     static GAME_ROOT: RefCell<Option<Weak<NodeObject>>> = const { RefCell::new(None) };
+    /// The last game made on this thread, while it lives: as the root, from
+    /// the moment the game object exists.
+    static CURRENT_GAME: RefCell<Option<Weak<GameObject>>> = const { RefCell::new(None) };
     /// The program loading a scene, whose classes the runtime's `Host`
     /// creates the scene's nodes as.
     static LOADING: RefCell<Option<Machine>> = const { RefCell::new(None) };
@@ -61,6 +64,20 @@ pub(crate) fn set_game_root(root: &Rc<NodeObject>) {
 /// The root of the game's tree; `None` without a game (a console program).
 pub(crate) fn game_root() -> Option<Rc<NodeObject>> {
     GAME_ROOT.with(|game_root| game_root.try_borrow().ok()?.as_ref()?.upgrade())
+}
+
+/// Remembers `game` as the game whose cameras `Scene` gives.
+pub(crate) fn set_current_game(game: &Rc<GameObject>) {
+    CURRENT_GAME.with(|current| {
+        if let Ok(mut current) = current.try_borrow_mut() {
+            *current = Some(Rc::downgrade(game));
+        }
+    });
+}
+
+/// The game; `None` in a console program.
+pub(crate) fn current_game() -> Option<Rc<GameObject>> {
+    CURRENT_GAME.with(|current| current.try_borrow().ok()?.as_ref()?.upgrade())
 }
 
 /// Whether `node` is in the game's tree, so its coroutines go on. Without

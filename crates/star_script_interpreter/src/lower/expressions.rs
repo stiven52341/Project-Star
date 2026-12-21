@@ -752,6 +752,8 @@ pub(super) fn static_method(class: &str, name: &str) -> Option<EngineMethod> {
         (SCENE_CLASS, "load") => EngineMethod::LoadScene,
         (SCENE_CLASS, "find_by_name") => EngineMethod::FindInGame,
         (SCENE_CLASS, "find_by_tag") => EngineMethod::FindTaggedInGame,
+        (SCENE_CLASS, "camera") => EngineMethod::GameCamera,
+        (SCENE_CLASS, "camera_3d") => EngineMethod::GameCamera3D,
         (BODY_CLASS, "circle") => EngineMethod::NewBody(BodyShape::Circle),
         (BODY_CLASS, "rectangle") => EngineMethod::NewBody(BodyShape::Rectangle),
         (BODY_CLASS, "capsule") => EngineMethod::NewBody(BodyShape::Capsule),

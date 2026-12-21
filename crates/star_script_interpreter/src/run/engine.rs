@@ -449,8 +449,9 @@ pub(super) fn new_object(
         EngineClass::Game => {
             let root = game_root();
             play::set_game_root(&root);
-            let game: GameObject = Object::new(class, fields, GameFields::new(root));
-            Value::Game(Rc::new(game))
+            let game: Rc<GameObject> = Rc::new(Object::new(class, fields, GameFields::new(root)));
+            play::set_current_game(&game);
+            Value::Game(game)
         }
         EngineClass::Node
         | EngineClass::Camera2D
@@ -583,6 +584,16 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
                 |root| node_list(&nodes::find_by_tag::<Interpreted>(&root, tag)),
             )
         }
+        (EngineMethod::GameCamera, []) => play::current_game().map_or(Value::Null, |game| {
+            game.engine
+                .camera
+                .read(|camera| camera_value(camera.as_ref()))
+        }),
+        (EngineMethod::GameCamera3D, []) => play::current_game().map_or(Value::Null, |game| {
+            game.engine
+                .camera_3d
+                .read(|camera| camera_value(camera.as_ref()))
+        }),
         (EngineMethod::NewBody(shape), [kind, sizes @ ..]) => new_body(shape, kind, sizes)?,
         (EngineMethod::Body(method), [Value::Body(body), arguments @ ..]) => {
             body_method(method, &body.engine, arguments)?

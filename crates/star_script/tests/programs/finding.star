@@ -38,5 +38,6 @@ class Main {
         // A console program has no game, so nothing is in it.
         Debug.print((Scene.find_by_name("Orc") == null).to_string())
         Debug.print(Scene.find_by_tag("enemy").length().to_string())
+        Debug.print((Scene.camera() == null).to_string() + " " + (Scene.camera_3d() == null).to_string())
     }
 }

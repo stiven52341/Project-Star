@@ -325,7 +325,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     add_animator_class(classes, node);
     add_bone_2d_class(classes, node);
 
-    add_scene_class(classes, node);
+    add_scene_class(classes, node, camera, camera_3d);
 
     add_sound_class(classes);
     add_audio_class(classes);
@@ -808,8 +808,13 @@ fn add_bone_2d_class(classes: &mut ClassTable, node: ClassId) -> ClassId {
 }
 
 /// `Scene`: builds the nodes of a `.scene` file, or gives `null` if it
-/// cannot, and finds the nodes of the game's tree.
-fn add_scene_class(classes: &mut ClassTable, node: ClassId) -> ClassId {
+/// cannot, and finds the nodes of the game's tree and its cameras.
+fn add_scene_class(
+    classes: &mut ClassTable,
+    node: ClassId,
+    camera: ClassId,
+    camera_3d: ClassId,
+) -> ClassId {
     let mut scene = ClassInfo::new(SCENE_CLASS.to_owned(), ClassOrigin::Native);
     scene.methods.push(native_method(
         "load",
@@ -828,6 +833,19 @@ fn add_scene_class(classes: &mut ClassTable, node: ClassId) -> ClassId {
         "find_by_tag",
         &[("tag", Type::String)],
         Type::list(Type::Class(node)),
+        true,
+    ));
+    // The cameras the game is seen from, from any script.
+    scene.methods.push(native_method(
+        "camera",
+        &[],
+        Type::Class(camera).nullable(),
+        true,
+    ));
+    scene.methods.push(native_method(
+        "camera_3d",
+        &[],
+        Type::Class(camera_3d).nullable(),
         true,
     ));
     classes.add(scene)

@@ -357,6 +357,20 @@ fn nodes_of_the_game_run_and_main_cameras_are_seen_from() {
 }
 
 #[test]
+fn scripts_find_the_game_s_cameras_as_soon_as_the_game_exists() {
+    let source = "class Probe extends Node {\n init() {\n super.init(\"Probe\")\n }\n \
+                  func report() {\n Debug.print((Scene.camera()?.name ?? \"none\") + \" \" + (Scene.camera_3d()?.name ?? \"none\"))\n }\n}\n\
+                  class Level extends Game {\n init() {\n const probe = Probe()\n probe.report()\n \
+                  camera = Camera2D(\"Flat\")\n camera_3d = Camera3D(\"Deep\")\n probe.report()\n \
+                  camera = null\n probe.report()\n quit()\n }\n}\n";
+
+    let (printed, result) = play(source, 10);
+
+    assert_eq!(printed, "none none\nFlat Deep\nnone Deep\n");
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[test]
 fn main_3d_cameras_are_seen_from() {
     let source = "class Eye extends Camera3D {\n init() {\n super.init(\"Eye\")\n main = true\n }\n \
                   override func update(delta: float) {\n z += delta\n }\n}\n\

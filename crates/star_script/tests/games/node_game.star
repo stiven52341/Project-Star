@@ -14,6 +14,10 @@ class Ship extends Sprite {
     override func update(delta: float) {
         x += 1.0
         Debug.print("ship x " + x.to_string())
+        // The scene's camera, deeper in the tree, starts after the ship.
+        if x == 2.0 {
+            Debug.print("seen from " + (Scene.camera()?.name ?? "nothing") + " " + (Scene.camera_3d() == null).to_string())
+        }
     }
 }
 

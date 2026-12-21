@@ -562,7 +562,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
 | `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec2`, `dot(other: Vec2) -> float`, `distance_to(other: Vec2) -> float`, `lerp(to: Vec2, weight: float) -> Vec2`, `angle() -> float`, `rotated(angle: float) -> Vec2`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` |
 | `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec3`, `dot(other: Vec3) -> float`, `distance_to(other: Vec3) -> float`, `lerp(to: Vec3, weight: float) -> Vec3`, `cross(other: Vec3) -> Vec3`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `FORWARD`, `BACK` |
-| `Scene` | `static load(path: string) -> Node?`, `static find_by_name(name: string) -> Node?`, `static find_by_tag(tag: string) -> [Node]` |
+| `Scene` | `static load(path: string) -> Node?`, `static find_by_name(name: string) -> Node?`, `static find_by_tag(tag: string) -> [Node]`, `static camera() -> Camera2D?`, `static camera_3d() -> Camera3D?` |
 | `Sound` | no `init`: `static load(path: string) -> Sound?`; fields `volume: float` (1.0), `looping: bool` (`false`), `group: string` (`""`: the group of sounds it plays in); `play()`, `stop()`, `is_playing() -> bool` |
 | `Audio` | `static volume() -> float`, `static set_volume(volume: float)`; `static group_volume(group: string) -> float`, `static set_group_volume(group: string, volume: float)`: the volume of a group of sounds (music, effects…), which scales the sounds and players of that `group`; groups start as `[audio.groups]` of `project.toml` says, at 1.0 otherwise (decision 87) |
 | `TweenOptions` | `init()`; fields `delay: float` (0.0), `back: bool` (`false`), `repeats: int` (1; `-1` repeats forever): what `tween_with` does besides going to its value once |
@@ -662,6 +662,10 @@ class Space extends Game {
   a scene can bring the camera it is seen from. A scene has at most one
   main camera. Cameras that enter later win; `main` changed afterwards
   does nothing until the camera enters the tree again. The game can still set `camera` itself at any time.
+- Any script reads the game's cameras with `Scene.camera()` and
+  `Scene.camera_3d()`: what the game's `camera` and `camera_3d` are right
+  then, `null` while they are, and always `null` in a console program,
+  which has no game.
 - Sprites are lit by the game's `ambient_2d`, white at first, so they show
   their own colors, and by its `Light2D` nodes, which add their color to
   the sprites they reach. Darken `ambient_2d` (a night, a cave) for the

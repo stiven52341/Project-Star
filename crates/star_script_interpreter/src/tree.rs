@@ -460,6 +460,10 @@ pub(crate) enum EngineMethod {
     FindInGame,
     /// `Scene.find_by_tag(tag)`, in the tree of the game being played.
     FindTaggedInGame,
+    /// `Scene.camera()`, of the game being played.
+    GameCamera,
+    /// `Scene.camera_3d()`, of the game being played.
+    GameCamera3D,
     /// `Body.circle`, `rectangle`, `capsule`, `sphere` or `box`.
     NewBody(BodyShape),
     /// A method of `Body`, with the body first.

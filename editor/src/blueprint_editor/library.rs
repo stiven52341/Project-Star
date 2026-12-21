@@ -398,6 +398,11 @@ mod tests {
             scene.contains(&"Scene.find_by_tag(tag) -> [Node]"),
             "{scene:?}"
         );
+        assert!(scene.contains(&"Scene.camera() -> Camera2D?"), "{scene:?}");
+        assert!(
+            scene.contains(&"Scene.camera_3d() -> Camera3D?"),
+            "{scene:?}"
+        );
         assert!(node.contains(&"find_by_tag(tag) -> [Node]"), "{node:?}");
         assert!(node.contains(&"has_tag(tag) -> bool"), "{node:?}");
     }
