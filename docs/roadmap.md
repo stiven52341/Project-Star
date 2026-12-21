@@ -1885,7 +1885,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       - [ ] PT2. Hybrid: traced soft shadows and reflections over the
             rasterized frame.
       - [ ] PT3. Full path tracing, accumulated and denoised.
-    - [ ] Ready-made 2D and 3D movement scripts with physics (part of
+    - [x] Ready-made 2D and 3D movement scripts with physics (part of
           16b's `Player2D` and `Player3D`; planned 2026-12-08 and approved
           by the owner the same day, with StarScript scripts only and
           dynamic bodies for now), in three parts:
@@ -1908,7 +1908,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
             `Node` (the image goes in a `Sprite` under them), with a
             conformance program each (`script_platformer2d`,
             `script_topdown2d`).
-      - [ ] MV3. 3D script: `Character3D`, a dynamic capsule that does
+      - [x] MV3. 3D script: `Character3D`, a dynamic capsule that does
             not tip over, walks on the ground relative to the game's
             `camera_3d` (its own turn without one), jumps from a floor and
             faces where it walks.
@@ -1922,8 +1922,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
               `Scene.camera() -> Camera2D?`: the game's cameras from any
               script, `null` in a console program (the conformance program
               `finding`, and the games `node_game` and `mesh_game`).
-        - [ ] MV3c. The `Character3D` template, in "Script from a
-              template" for 3D projects.
+        - [x] MV3c. The `Character3D` template, in "Script from a
+              template" for 3D projects (conformance program
+              `script_character3d`). The 3D nodes under it turn to face
+              where it walks, not the character, so a camera under it
+              does not turn with each step.
       - Left for Phase 16: the kinematic character controller of 16a
         (sliding along walls, steps and slopes without bouncing), a
         first-person mouse camera (needs mouse movement and a locked

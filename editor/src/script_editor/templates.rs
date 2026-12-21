@@ -1,21 +1,25 @@
 //! Ready-made StarScript scripts a project can start from: characters
-//! that move with physics, in a platform game or seen from above.
+//! that move with physics, in a platform game, seen from
+//! above or in 3D.
 //!
 //! Each one is copied into the project under the name the user gives it,
 //! so it is the project's own to change, as a new script is.
 
-use crate::project::{MOVEMENT_ACTIONS, PLATFORM_ACTIONS, ProjectDimension, TemplateAction};
+use crate::project::{
+    CHARACTER_ACTIONS, MOVEMENT_ACTIONS, PLATFORM_ACTIONS, ProjectDimension, TemplateAction,
+};
 
 /// A ready-made script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ScriptTemplate {
     Platformer2D,
     TopDown2D,
+    Character3D,
 }
 
 impl ScriptTemplate {
     /// Every template, in the order the menu lists them.
-    pub(crate) const ALL: [Self; 2] = [Self::Platformer2D, Self::TopDown2D];
+    pub(crate) const ALL: [Self; 3] = [Self::Platformer2D, Self::TopDown2D, Self::Character3D];
 
     /// The templates that fit a project of `dimension`.
     pub(crate) fn of(dimension: ProjectDimension) -> impl Iterator<Item = Self> {
@@ -29,6 +33,7 @@ impl ScriptTemplate {
         match self {
             Self::Platformer2D => "Platformer2D",
             Self::TopDown2D => "TopDown2D",
+            Self::Character3D => "Character3D",
         }
     }
 
@@ -36,6 +41,7 @@ impl ScriptTemplate {
     const fn dimension(self) -> ProjectDimension {
         match self {
             Self::Platformer2D | Self::TopDown2D => ProjectDimension::TwoD,
+            Self::Character3D => ProjectDimension::ThreeD,
         }
     }
 
@@ -45,6 +51,7 @@ impl ScriptTemplate {
         match self {
             Self::Platformer2D => &PLATFORM_ACTIONS,
             Self::TopDown2D => &MOVEMENT_ACTIONS,
+            Self::Character3D => &CHARACTER_ACTIONS,
         }
     }
 
@@ -52,6 +59,7 @@ impl ScriptTemplate {
         match self {
             Self::Platformer2D => include_str!("../../templates/scripts/Platformer2D.star"),
             Self::TopDown2D => include_str!("../../templates/scripts/TopDown2D.star"),
+            Self::Character3D => include_str!("../../templates/scripts/Character3D.star"),
         }
     }
 
@@ -142,12 +150,15 @@ mod tests {
     }
 
     #[test]
-    fn two_d_projects_get_the_two_d_templates() {
+    fn projects_get_the_templates_of_their_dimension() {
         let two_d: Vec<_> = ScriptTemplate::of(ProjectDimension::TwoD).collect();
         let three_d: Vec<_> = ScriptTemplate::of(ProjectDimension::ThreeD).collect();
 
-        assert_eq!(two_d, ScriptTemplate::ALL);
-        assert_eq!(three_d, []);
+        assert_eq!(
+            two_d,
+            [ScriptTemplate::Platformer2D, ScriptTemplate::TopDown2D]
+        );
+        assert_eq!(three_d, [ScriptTemplate::Character3D]);
     }
 
     #[test]

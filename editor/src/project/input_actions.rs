@@ -35,6 +35,9 @@ pub(crate) const MOVEMENT_ACTIONS: [TemplateAction; 4] = [LEFT, RIGHT, UP, DOWN]
 /// The actions of running sideways and jumping.
 pub(crate) const PLATFORM_ACTIONS: [TemplateAction; 3] = [LEFT, RIGHT, JUMP];
 
+/// The actions of walking in four directions and jumping, in 3D.
+pub(crate) const CHARACTER_ACTIONS: [TemplateAction; 5] = [LEFT, RIGHT, UP, DOWN, JUMP];
+
 /// Adds to the `project.toml` of the project in `directory` each of
 /// `actions` it does not have yet, with its bindings. Returns the names of
 /// those added; the file is not touched if none is missing.

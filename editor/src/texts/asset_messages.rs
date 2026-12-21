@@ -66,6 +66,10 @@ impl Texts {
                 "A character seen from above: walks in eight directions with left, right, up and down (WASD, arrows or the left stick), no faster diagonally, without gravity. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
                 "Un personaje visto desde arriba: camina en ocho direcciones con left, right, up y down (WASD, flechas o el stick izquierdo), sin ir más rápido en diagonal y sin gravedad. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
             ),
+            ScriptTemplate::Character3D => self.pick(
+                "A character of a 3D game: walks with left, right, up and down (WASD, arrows or the left stick) as the game's 3D camera sees them, and jumps with jump (Space or the gamepad's lower button) from a floor. It makes its own body if the node has none; put its model in a 3D node under it, which turns to face where it walks. Adds the actions the project lacks.",
+                "Un personaje de un juego 3D: camina con left, right, up y down (WASD, flechas o el stick izquierdo) según los ve la cámara 3D del juego, y salta con jump (Espacio o el botón inferior del mando) desde el suelo. Se crea su propio cuerpo si el nodo no tiene; pon su modelo en un nodo 3D debajo, que gira hacia donde camina. Añade al proyecto las acciones que le falten.",
+            ),
         }
     }
 

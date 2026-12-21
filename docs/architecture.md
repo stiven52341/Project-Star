@@ -849,8 +849,14 @@ of the StarScript compiler and of the project check stay in English:
    `start` if its node has none (a dynamic capsule that does not turn; the
    platformer's without friction, so it does not stick to walls), and its
    image goes in a `Sprite` under it (an empty `Sprite` would warn of its
-   missing image). Each has a conformance program that starts with it as
-   it is (`script_platformer2d`, `script_topdown2d`). Names are given in a
+   missing image). `Character3D`, for 3D projects, walks as the game's
+   `camera_3d` sees the directions (its own turn without one), jumps as
+   the platformer does, and turns the 3D nodes under it, cameras aside,
+   to face where it walks. It never turns itself: a camera under it, or
+   its own turn, says where “away” is, so turning with each step would
+   make it walk in circles. Each has a conformance program that starts
+   with it as it is (`script_platformer2d`, `script_topdown2d`,
+   `script_character3d`). Names are given in a
    row over the grid; `asset_files.rs` checks them and never overwrites.
    Scripts and blueprints are one program, so a new one, or one renamed,
    cannot take the name of a class that already exists: the engine's or
