@@ -5,6 +5,7 @@ use std::f32::consts::{FRAC_PI_4, PI};
 
 use serde::{Deserialize, Serialize};
 use star_core::{EngineError, EngineResult};
+use star_math::Vec2;
 use star_render::{DEFAULT_2D_VIEW_HEIGHT, DEFAULT_VERTICAL_FOV, Projection};
 
 /// World units a 3D camera in a parallel view shows from the bottom to the
@@ -17,14 +18,29 @@ pub const DEFAULT_OBLIQUE_ANGLE: f32 = FRAC_PI_4;
 /// otherwise: half their depth, the cabinet view, which looks natural.
 pub const DEFAULT_OBLIQUE_DEPTH: f32 = 0.5;
 
+/// The node a camera goes after in StarScript's games: a game written in
+/// Rust moves its cameras itself.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CameraFollow {
+    /// The name of the node; it follows nothing while empty.
+    pub target: String,
+    /// The seconds it takes to go about two thirds of the way to the node,
+    /// 0 or more: it stays on it at 0.
+    pub smoothing: f32,
+    /// How far from the node it stays, in world units.
+    pub offset: Vec2,
+}
+
 /// A 2D node the game can be seen from: the window is centered on it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Camera2dNode {
     /// World units shown from the bottom to the top of the window; the
     /// width follows the window's shape. It must be positive.
     pub view_height: f32,
     /// Whether the game is seen from it as soon as it enters the game.
     pub main: bool,
+    /// The node it follows.
+    pub follow: CameraFollow,
 }
 
 impl Default for Camera2dNode {
@@ -32,6 +48,7 @@ impl Default for Camera2dNode {
         Self {
             view_height: DEFAULT_2D_VIEW_HEIGHT,
             main: false,
+            follow: CameraFollow::default(),
         }
     }
 }
@@ -138,6 +155,14 @@ pub(crate) struct Camera2dData {
     view_height: Option<f32>,
     #[serde(default, skip_serializing_if = "is_false")]
     main: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    follow: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    smoothing: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_y: Option<f32>,
 }
 
 /// A `[node.camera_3d]` table; what it leaves out takes its default.
@@ -177,14 +202,44 @@ impl Camera2dData {
         Ok(Camera2dNode {
             view_height,
             main: self.main,
+            follow: self.to_follow()?,
         })
     }
 
-    pub(crate) fn from_camera(camera: Camera2dNode) -> Self {
+    fn to_follow(&self) -> EngineResult<CameraFollow> {
+        let smoothing = self.smoothing.unwrap_or_default();
+        if !(smoothing.is_finite() && smoothing >= 0.0) {
+            return Err(EngineError::Scene(format!(
+                "a camera must follow with a smoothing of 0 or more seconds, not {smoothing}"
+            )));
+        }
+        let offset = Vec2::new(
+            self.follow_x.unwrap_or_default(),
+            self.follow_y.unwrap_or_default(),
+        );
+        if !(offset.x.is_finite() && offset.y.is_finite()) {
+            return Err(EngineError::Scene(format!(
+                "a camera must stay at a finite distance of what it follows, not ({}, {})",
+                offset.x, offset.y
+            )));
+        }
+        Ok(CameraFollow {
+            target: self.follow.clone(),
+            smoothing,
+            offset,
+        })
+    }
+
+    pub(crate) fn from_camera(camera: &Camera2dNode) -> Self {
+        let unless_zero = |value: f32| (value != 0.0).then_some(value);
         Self {
             view_height: (camera.view_height != DEFAULT_2D_VIEW_HEIGHT)
                 .then_some(camera.view_height),
             main: camera.main,
+            follow: camera.follow.target.clone(),
+            smoothing: unless_zero(camera.follow.smoothing),
+            follow_x: unless_zero(camera.follow.offset.x),
+            follow_y: unless_zero(camera.follow.offset.y),
         }
     }
 }
@@ -268,7 +323,8 @@ mod tests {
             camera_2d("view_height = 10.0\nmain = true").unwrap(),
             Camera2dNode {
                 view_height: 10.0,
-                main: true
+                main: true,
+                ..Camera2dNode::default()
             }
         );
         assert_eq!(camera_3d("fov = 1.2").unwrap().fov, 1.2);
@@ -280,6 +336,9 @@ mod tests {
             "view_height = 0.0",
             "view_height = -3.0",
             "view_height = nan",
+            "smoothing = -1.0",
+            "smoothing = nan",
+            "follow_x = inf",
         ] {
             assert!(
                 matches!(camera_2d(text), Err(EngineError::Scene(_))),
@@ -316,7 +375,7 @@ mod tests {
             ..Camera3dNode::default()
         };
 
-        let default_text = toml::to_string(&Camera2dData::from_camera(Camera2dNode::default()));
+        let default_text = toml::to_string(&Camera2dData::from_camera(&Camera2dNode::default()));
         let wide_text = toml::to_string(&Camera3dData::from_camera(wide)).unwrap();
 
         assert_eq!(default_text.unwrap(), "");
@@ -327,6 +386,26 @@ mod tests {
             "{cavalier_text}"
         );
         assert_eq!(camera_3d(&cavalier_text).unwrap(), cavalier);
+    }
+
+    #[test]
+    fn cameras_keep_what_they_follow() {
+        let trailing = Camera2dNode {
+            follow: CameraFollow {
+                target: "Hero".to_owned(),
+                smoothing: 0.25,
+                offset: Vec2::new(0.0, 1.5),
+            },
+            ..Camera2dNode::default()
+        };
+
+        let text = toml::to_string(&Camera2dData::from_camera(&trailing)).unwrap();
+
+        assert_eq!(
+            text,
+            "follow = \"Hero\"\nsmoothing = 0.25\nfollow_y = 1.5\n"
+        );
+        assert_eq!(camera_2d(&text).unwrap(), trailing);
     }
 
     #[test]

@@ -249,8 +249,8 @@ impl Scene {
             if let Some(body) = node.body_3d {
                 world.insert(entity, Body3D::new(body))?;
             }
-            if let Some(camera) = node.camera {
-                world.insert(entity, camera)?;
+            if let Some(camera) = &node.camera {
+                world.insert(entity, camera.clone())?;
             }
             if let Some(camera) = node.camera_3d {
                 world.insert(entity, camera)?;
@@ -388,7 +388,7 @@ fn outline_node(node: &SceneNode, sources: &impl SceneSources) -> EngineResult<N
         mesh,
         light: node.light,
         body_3d: node.body_3d,
-        camera: node.camera,
+        camera: node.camera.clone(),
         camera_3d: node.camera_3d,
         animator: node.animator.clone(),
         bone: node.bone,
@@ -476,7 +476,9 @@ fn capture_node(world: &World, entity: Entity, parent: Option<usize>) -> SceneNo
         mesh: world.get::<MeshNode>(entity).map(|mesh| *mesh),
         light: world.get::<LightNode>(entity).map(|light| *light),
         body_3d: world.get::<Body3D>(entity).map(|body| *body.settings()),
-        camera: world.get::<Camera2dNode>(entity).map(|camera| *camera),
+        camera: world
+            .get::<Camera2dNode>(entity)
+            .map(|camera| camera.clone()),
         camera_3d: world.get::<Camera3dNode>(entity).map(|camera| *camera),
         animator: None,
         bone: None,

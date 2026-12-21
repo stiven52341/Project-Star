@@ -14,6 +14,7 @@ pub mod animations;
 pub mod audio;
 pub mod bodies;
 pub mod calls;
+pub mod cameras;
 pub mod color;
 pub mod describe;
 mod equality;

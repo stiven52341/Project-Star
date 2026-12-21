@@ -552,7 +552,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Light2D` (extends `Node`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (3.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2) |
 | `Animator` (extends `Node`) | `init(name: string)`; fields `animations: string` (`""`): its `.anim` file, and `states: string` (`""`): the `.states` file of its state machine; `play(name: string)`, `stop()`, `is_playing() -> bool`, `animation() -> string`; the event `animation_finished(name: string)`; its machine's `set_value(name: string, value: float)`, `set_flag(name: string, value: bool)`, `trigger(name: string)` and `state() -> string` |
 | `Bone2D` (extends `Node`) | `init(name: string)`; field `length: float` (0.5): how far the bone reaches along its rotation. Bones are joints of cut-out characters: their sprites are their children and turn with them; they are not drawn while the game plays (decision 82). A scene's bone is a `[node.bone]` (`length = 0.5`) |
-| `Camera2D` (extends `Node`) | `init(name: string)`; fields `view_height: float` (2.0), `main: bool` (`false`) |
+| `Camera2D` (extends `Node`) | `init(name: string)`; fields `view_height: float` (2.0), `main: bool` (`false`), `follow: string` (`""`: nothing), `smoothing`, `follow_x`, `follow_y: float` (0.0) |
 | `Node3D` (extends `Node`) | `init(name: string)`; fields `z`, `pitch`, `yaw: float` (0.0), `scale_z: float` (1.0), `position_3d`, `scale_3d: Vec3` (vectors of `x`, `y`, `z` and of the three scales); `look_at(x: float, y: float, z: float)`, `global_z() -> float`, `global_position_3d() -> Vec3`, `set_global_position_3d(x: float, y: float, z: float)`, `translate_3d(x: float, y: float, z: float)`, `translate_global_3d(x: float, y: float, z: float)` |
 | `Mesh` (extends `Node3D`) | `init(name: string, shape: string)`; fields `shape: string`, `width`, `height`, `depth` (1.0), `radius` (0.5), `color: Color` (white), `metallic` (0.0), `roughness: float` (0.5), `texture: string` (`""`: none), `pixelated: bool` (`false`), `tiling_x`, `tiling_y` (1.0), `offset_x`, `offset_y` (0.0), and as vectors `tiling: Vec2` and `offset: Vec2` |
 | `Model` (extends `Node3D`) | `init(name: string, file: string)`; field `file: string`: the `.glb` or `.gltf` of the assets it shows, every mesh and material of it, placed and turned as the node (decision 83). A file that cannot be read is a warning, once, and the node shows nothing. A scene's model is a `[node.model]` (`file = "chars/knight.glb"`) |
@@ -662,6 +662,28 @@ class Space extends Game {
   a scene can bring the camera it is seen from. A scene has at most one
   main camera. Cameras that enter later win; `main` changed afterwards
   does nothing until the camera enters the tree again. The game can still set `camera` itself at any time.
+- A `Camera2D` with a `follow` goes after the node of the game's tree with
+  that name (the first one, as `Scene.find_by_name` gives), moved once
+  every `update` and coroutine of the frame has run, so it is never a
+  frame late. It stays `follow_x` to the right of the node and `follow_y`
+  above it. With a `smoothing` of 0 it is always there; otherwise it goes
+  about two thirds of the way left in that many seconds, the same at any
+  frame rate (`0.2` trails a character softly). The first time it follows
+  it goes there at once. Following wins over the place its parent gives
+  it, so a smooth camera can be a child of what it follows. It stays where
+  it is while `follow` is `""`, no node has that name, or the node is the
+  camera itself or something under it; when it follows again it goes on
+  from there.
+
+```
+const eye = Camera2D("Eye")
+eye.view_height = 8.0
+eye.follow = "Hero"
+eye.smoothing = 0.2
+eye.follow_y = 1.0
+eye.main = true
+add_child(eye)
+```
 - Any script reads the game's cameras with `Scene.camera()` and
   `Scene.camera_3d()`: what the game's `camera` and `camera_3d` are right
   then, `null` while they are, and always `null` in a console program,
@@ -1006,7 +1028,8 @@ class Space extends Game {
   so it runs its own `start` and `update`, and then gets what the scene
   writes, which wins over what `init` set: its name always, its transform
   and image only if the file has them. A node with a
-  `[node.camera]` table (`view_height`, `main`) is a `Camera2D`, or
+  `[node.camera]` table (`view_height`, `main`, `follow`, `smoothing`,
+  `follow_x`, `follow_y`) is a `Camera2D`, or
   the class it names, which must extend it; `class = "Camera2D"` alone
   gives a plain camera. If a class does not exist, needs arguments, or is not a `Sprite`
   but the node shows an image, the whole scene is not loaded (`null`) and

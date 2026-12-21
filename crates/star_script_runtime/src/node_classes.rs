@@ -139,13 +139,25 @@ impl<H: Host> SpriteFields<H> {
     }
 }
 
-/// The fields of a `Camera2D`: how much of the world it shows, and whether
-/// it becomes the game's camera when it enters the game's tree.
+/// The fields of a `Camera2D`: how much of the world it shows, whether it
+/// becomes the game's camera when it enters the game's tree, and the node
+/// it follows (see [`crate::cameras`]).
 pub struct Camera2dFields {
     /// `view_height`, in world units.
     pub view_height: Field<f32>,
     /// `main`
     pub main: Field<bool>,
+    /// `follow`: the name of the node it follows; none while empty.
+    pub follow: Field<String>,
+    /// `smoothing`: the seconds it takes to go about two thirds of the way
+    /// to that node; it stays on it at 0.
+    pub smoothing: Field<f32>,
+    /// `follow_x`: how far to the right of the node it stays.
+    pub follow_x: Field<f32>,
+    /// `follow_y`: how far above the node it stays.
+    pub follow_y: Field<f32>,
+    /// Where following left it in the world, once it has followed.
+    pub(crate) followed_to: Cell<Option<[f32; 2]>>,
 }
 
 impl Camera2dFields {
@@ -155,15 +167,25 @@ impl Camera2dFields {
         Self {
             view_height: Field::new(self.view_height.get()),
             main: Field::new(self.main.get()),
+            follow: Field::new(self.follow.get()),
+            smoothing: Field::new(self.smoothing.get()),
+            follow_x: Field::new(self.follow_x.get()),
+            follow_y: Field::new(self.follow_y.get()),
+            followed_to: Cell::new(None),
         }
     }
 
-    /// Showing 2 units of height, not the main camera.
+    /// Showing 2 units of height, not the main camera, following nothing.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             view_height: Field::new(2.0),
             main: Field::new(false),
+            follow: Field::new(String::new()),
+            smoothing: Field::new(0.0),
+            follow_x: Field::new(0.0),
+            follow_y: Field::new(0.0),
+            followed_to: Cell::new(None),
         }
     }
 }

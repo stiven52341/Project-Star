@@ -288,6 +288,10 @@ fn class_slot(class: &ClassParts, field: EngineField) -> Option<Slot<'_>> {
 fn camera_slot(camera: &Camera2dFields, field: EngineField) -> Option<Slot<'_>> {
     Some(match field {
         EngineField::ViewHeight => Slot::Float(&camera.view_height),
+        EngineField::Follow => Slot::Text(&camera.follow),
+        EngineField::Smoothing => Slot::Float(&camera.smoothing),
+        EngineField::FollowX => Slot::Float(&camera.follow_x),
+        EngineField::FollowY => Slot::Float(&camera.follow_y),
         EngineField::Main => Slot::Bool(&camera.main),
         _ => return None,
     })

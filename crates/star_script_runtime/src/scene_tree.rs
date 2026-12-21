@@ -365,6 +365,11 @@ fn view<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
         let look = H::camera_2d(&camera);
         look.view_height.set(seen.view_height);
         look.main.set(seen.main);
+        look.follow.set(seen.follow.clone());
+        look.smoothing.set(seen.smoothing);
+        let [follow_x, follow_y] = seen.follow_offset;
+        look.follow_x.set(follow_x);
+        look.follow_y.set(follow_y);
     }
     if let Some(seen) = &node.camera_3d {
         let camera = H::as_camera_3d(object)

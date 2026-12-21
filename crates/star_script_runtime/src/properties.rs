@@ -53,6 +53,10 @@ pub fn set_property<H: Host>(node: &H::Node, name: &str, value: &SceneValue) -> 
         .or_else(|| {
             H::as_camera_2d(node).and_then(|camera| match name {
                 "view_height" => Some(set_float(&H::camera_2d(&camera).view_height, name, value)),
+                "follow" => Some(set_text(&H::camera_2d(&camera).follow, name, value)),
+                "smoothing" => Some(set_float(&H::camera_2d(&camera).smoothing, name, value)),
+                "follow_x" => Some(set_float(&H::camera_2d(&camera).follow_x, name, value)),
+                "follow_y" => Some(set_float(&H::camera_2d(&camera).follow_y, name, value)),
                 _ => None,
             })
         })
@@ -118,6 +122,10 @@ pub fn property<H: Host>(node: &H::Node, name: &str) -> Result<SceneValue, Strin
         .or_else(|| {
             H::as_camera_2d(node).and_then(|camera| match name {
                 "view_height" => Some(float(&H::camera_2d(&camera).view_height)),
+                "follow" => Some(SceneValue::Text(H::camera_2d(&camera).follow.get())),
+                "smoothing" => Some(float(&H::camera_2d(&camera).smoothing)),
+                "follow_x" => Some(float(&H::camera_2d(&camera).follow_x)),
+                "follow_y" => Some(float(&H::camera_2d(&camera).follow_y)),
                 _ => None,
             })
         })

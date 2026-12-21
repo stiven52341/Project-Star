@@ -72,7 +72,7 @@ class NodeGame extends Game {
         Debug.print("game frame " + frames.to_string())
         const view = camera
         if view != null {
-            Debug.print("camera " + view.name + " " + view.view_height.to_string())
+            Debug.print("camera " + view.name + " " + view.view_height.to_string() + " at " + view.global_position().to_string())
         }
         if frames == 3 {
             quit()

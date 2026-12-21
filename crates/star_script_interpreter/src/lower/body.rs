@@ -498,18 +498,31 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Light2D" | "Light", "blend") => EngineField::Blend,
         ("Light", "shadows") => EngineField::Shadows,
         ("Light", "shadow_resolution") => EngineField::ShadowResolution,
+        ("Camera2D" | "Camera3D", _) => return camera_field(class, field),
+        ("Game", "background") => EngineField::Background,
+        ("Game", "camera") => EngineField::Camera,
+        ("Game", "camera_3d") => EngineField::Camera3D,
+        ("Game", "ambient") => EngineField::Ambient,
+        ("Game", "ambient_2d") => EngineField::Ambient2D,
+        _ => return None,
+    })
+}
+
+/// The field `field` of the camera class `class`, if the interpreter
+/// knows it.
+fn camera_field(class: &str, field: &str) -> Option<EngineField> {
+    Some(match (class, field) {
         ("Camera2D", "view_height") => EngineField::ViewHeight,
+        ("Camera2D", "follow") => EngineField::Follow,
+        ("Camera2D", "smoothing") => EngineField::Smoothing,
+        ("Camera2D", "follow_x") => EngineField::FollowX,
+        ("Camera2D", "follow_y") => EngineField::FollowY,
         ("Camera2D" | "Camera3D", "main") => EngineField::Main,
         ("Camera3D", "projection") => EngineField::Projection,
         ("Camera3D", "fov") => EngineField::Fov,
         ("Camera3D", "size") => EngineField::Size,
         ("Camera3D", "oblique_angle") => EngineField::ObliqueAngle,
         ("Camera3D", "oblique_depth") => EngineField::ObliqueDepth,
-        ("Game", "background") => EngineField::Background,
-        ("Game", "camera") => EngineField::Camera,
-        ("Game", "camera_3d") => EngineField::Camera3D,
-        ("Game", "ambient") => EngineField::Ambient,
-        ("Game", "ambient_2d") => EngineField::Ambient2D,
         _ => return None,
     })
 }

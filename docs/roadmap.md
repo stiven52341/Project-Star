@@ -1420,11 +1420,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         camera that follows nothing behaves as before. In six parts, one
         per go, each of CF1 to CF5 compiled and interpreted with its
         conformance test:
-    - [ ] CF1. Following in 2D: `follow` (the name of a node; the first
+    - [x] CF1. Following in 2D: `follow` (the name of a node; the first
           one of the tree named so), `smoothing` (0 is on the node, the
           same at any frame rate) and `follow_x`, `follow_y` (how far
           from the node). It wins over the place a camera takes from its
-          parent.
+          parent. Conformance program `camera_follow`, and `node_game`,
+          whose scene's camera follows a ship.
     - [ ] CF2. A dead zone in the middle of the view, where the node
           moves without dragging the camera, and limits of the level the
           view never goes past, whatever the window's shape.

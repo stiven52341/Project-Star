@@ -150,7 +150,7 @@ pub(crate) fn draw_scene(
         if let (Some(light), Some(global)) = (node.light_2d, place.flat) {
             draw_light_2d_reach(light, global, marks, frame);
         }
-        if let (Some(camera), Some(global)) = (node.camera, place.flat) {
+        if let (Some(camera), Some(global)) = (&node.camera, place.flat) {
             draw_camera_2d(camera, global, marks, screen, frame);
         }
         if let (Some(bone), Some(global)) = (node.bone, place.flat) {
@@ -235,7 +235,7 @@ pub(crate) fn preview_camera(
         .or_else(|| outline.main_camera())?;
     let node = nodes.get(index)?;
     let place = places(nodes).get(index).copied()?;
-    let camera = match (node.camera, place.flat, node.camera_3d, place.solid) {
+    let camera = match (&node.camera, place.flat, node.camera_3d, place.solid) {
         (Some(camera), Some(global), _, _) => Camera::centered_2d(
             GlobalTransform2D::from_affine(global).position(),
             camera.view_height,
@@ -370,7 +370,7 @@ fn draw_model(node: &NodeOutline, global: Mat4, gpu: &mut impl SceneGpu, frame: 
 /// The rectangle a 2D camera placed at `global` shows on `screen`:
 /// centered on it, neither turned nor scaled, as the game shows it.
 fn draw_camera_2d(
-    camera: Camera2dNode,
+    camera: &Camera2dNode,
     global: Affine2,
     marks: Marks,
     screen: GameScreen,
@@ -386,7 +386,7 @@ fn draw_camera_2d(
 }
 
 /// The width and height of the world a 2D camera shows on `screen`.
-fn view_size_2d(camera: Camera2dNode, screen: GameScreen) -> Vec2 {
+fn view_size_2d(camera: &Camera2dNode, screen: GameScreen) -> Vec2 {
     let height = camera.view_height * screen.view_scale();
     Vec2::new(height * screen.shown_aspect(), height)
 }
@@ -1092,8 +1092,8 @@ mod tests {
             ..WIDE
         };
 
-        assert_eq!(view_size_2d(camera, WIDE), Vec2::new(16.0, 9.0));
-        assert_eq!(view_size_2d(camera, upright), Vec2::new(81.0 / 16.0, 9.0));
+        assert_eq!(view_size_2d(&camera, WIDE), Vec2::new(16.0, 9.0));
+        assert_eq!(view_size_2d(&camera, upright), Vec2::new(81.0 / 16.0, 9.0));
     }
 
     #[test]
@@ -1107,7 +1107,7 @@ mod tests {
             fit: ScreenFit::new(FitMode::KeepWidth, (16, 9)),
         };
 
-        let size = view_size_2d(camera, screen);
+        let size = view_size_2d(&camera, screen);
 
         assert!((size.x - 16.0).abs() < 1e-4);
         assert!((size.y - 12.0).abs() < 1e-4);
@@ -1124,7 +1124,7 @@ mod tests {
             fit: ScreenFit::new(FitMode::Bars, (16, 9)),
         };
 
-        let size = view_size_2d(camera, screen);
+        let size = view_size_2d(&camera, screen);
 
         assert!((size.x - 16.0).abs() < 1e-4);
         assert!((size.y - 9.0).abs() < 1e-4);

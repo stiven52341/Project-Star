@@ -84,7 +84,7 @@ impl NodeOutline {
     /// Whether it is a camera, 2D or 3D, marked as the scene's main one.
     #[must_use]
     pub fn is_main_camera(&self) -> bool {
-        self.camera.is_some_and(|camera| camera.main)
+        self.camera.as_ref().is_some_and(|camera| camera.main)
             || self.camera_3d.is_some_and(|camera| camera.main)
     }
 }
@@ -487,7 +487,7 @@ fn write_node(node: &NodeOutline) -> NodeData {
         mesh: node.mesh.as_ref().map(MeshTable::from_outline),
         light: node.light.as_ref().map(LightData::from_light),
         body_3d: node.body_3d.as_ref().map(Body3dData::from_settings),
-        camera: node.camera.map(Camera2dData::from_camera),
+        camera: node.camera.as_ref().map(Camera2dData::from_camera),
         light_2d: node.light_2d.map(Light2dData::from_light),
         camera_3d: node.camera_3d.map(Camera3dData::from_camera),
         animator: node.animator.as_ref().map(AnimatorData::from_outline),
@@ -543,7 +543,8 @@ mod tests {
             outline.nodes()[1].camera,
             Some(Camera2dNode {
                 view_height: 8.0,
-                main: true
+                main: true,
+                ..Camera2dNode::default()
             })
         );
         assert_eq!(outline.nodes()[2].camera_3d, Some(Camera3dNode::default()));

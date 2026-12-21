@@ -331,6 +331,11 @@ pub(crate) enum EngineField {
     /// `view_height` and `main` of `Camera2D` (`main` of `Camera3D` too).
     ViewHeight,
     Main,
+    /// `follow`, `smoothing`, `follow_x` and `follow_y` of `Camera2D`.
+    Follow,
+    Smoothing,
+    FollowX,
+    FollowY,
     /// `z`, `pitch`, `yaw` and `scale_z` of `Node3D`.
     Z,
     Pitch,

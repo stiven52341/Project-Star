@@ -82,12 +82,18 @@ pub struct SceneBone {
 }
 
 /// The 2D camera a [`SceneNode`] is.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SceneCamera {
     /// World units shown from the bottom to the top of the window.
     pub view_height: f32,
     /// Whether the game is seen from it once it enters the game's tree.
     pub main: bool,
+    /// The name of the node it follows; none if empty.
+    pub follow: String,
+    /// The seconds it takes to go about two thirds of the way to it.
+    pub smoothing: f32,
+    /// How far to the right and above that node it stays.
+    pub follow_offset: [f32; 2],
 }
 
 /// The 3D camera a [`SceneNode`] is.

@@ -88,9 +88,12 @@ fn scene_node(node: NodeOutline) -> SceneNode {
         bone: node.bone.map(|bone| SceneBone {
             length: bone.length,
         }),
-        camera: node.camera.map(|view| SceneCamera {
+        camera: node.camera.as_ref().map(|view| SceneCamera {
             view_height: view.view_height,
             main: view.main,
+            follow: view.follow.target.clone(),
+            smoothing: view.follow.smoothing,
+            follow_offset: [view.follow.offset.x, view.follow.offset.y],
         }),
         camera_3d: node.camera_3d.map(|view| SceneCamera3D {
             projection: view.projection.name().to_owned(),

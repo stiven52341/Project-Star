@@ -114,6 +114,7 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
         star_script_runtime::tasks::frame_started(delta);
         star_script_runtime::game::run_frame::<H>(&self.game, delta, &mut self.nodes);
         star_script_runtime::tasks::resume();
+        star_script_runtime::cameras::follow::<H>(&root, delta, &mut self.nodes);
         if let Some(shown) = star_script_runtime::fps::take_request()
             && let Some(mut display) = world.resource_mut::<FpsDisplay>()
         {

@@ -785,13 +785,18 @@ fn add_sprite_class(classes: &mut ClassTable, node: ClassId, color: ClassId) -> 
 }
 
 /// `Camera2D`: a node the game is seen from, when it is the game's `camera`;
-/// a `current` one becomes it when it enters the game's tree.
+/// a `main` one becomes it when it enters the game's tree. It can follow a
+/// node.
 fn add_camera_class(classes: &mut ClassTable, node: ClassId) -> ClassId {
     let mut camera = ClassInfo::new(CAMERA_CLASS.to_owned(), ClassOrigin::Native);
     camera.base = Some(node);
     camera.fields = vec![
         native_field("view_height", Type::Float),
         native_field("main", Type::Bool),
+        native_field("follow", Type::String),
+        native_field("smoothing", Type::Float),
+        native_field("follow_x", Type::Float),
+        native_field("follow_y", Type::Float),
     ];
     camera.constructor = Some(native_constructor(&[("name", Type::String)]));
     classes.add(camera)

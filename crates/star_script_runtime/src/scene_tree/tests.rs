@@ -175,6 +175,9 @@ fn parts_must_fit_the_class() {
     lamp.camera = Some(SceneCamera {
         view_height: 4.0,
         main: true,
+        follow: "Hero".to_owned(),
+        smoothing: 0.5,
+        follow_offset: [1.0, 2.0],
     });
     let mut flat = node("Flat", Some("Enemy"), None);
     flat.transform_3d = Some(SceneTransform3D {
@@ -208,6 +211,9 @@ fn cameras_take_their_settings() {
     eye.camera = Some(SceneCamera {
         view_height: 4.0,
         main: true,
+        follow: "Hero".to_owned(),
+        smoothing: 0.5,
+        follow_offset: [1.0, 2.0],
     });
 
     let built = build::<TestHost>(&[eye]).expect("built");
@@ -215,6 +221,9 @@ fn cameras_take_their_settings() {
     let camera = built.camera.as_ref().expect("a camera");
     assert!(camera.main.get());
     assert!((camera.view_height.get() - 4.0).abs() < f32::EPSILON);
+    assert_eq!(camera.follow.get(), "Hero");
+    assert_eq!(camera.smoothing.get().to_bits(), 0.5_f32.to_bits());
+    assert_eq!([camera.follow_x.get(), camera.follow_y.get()], [1.0, 2.0]);
 }
 
 #[test]
