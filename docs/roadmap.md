@@ -1412,6 +1412,34 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         blueprint templates.
   - [ ] 16c Cameras that help: following a node with smoothing, limits and
         a dead zone, screen shake; a 3D orbit camera.
+        Plan approved by the owner on 2026-12-21 (decision 101): following
+        is part of `Camera2D` and `Camera3D`, not a script template, so
+        the inspector sets it, scenes keep it and it works the same in
+        StarScript, blueprints and both ways of playing; the engine moves
+        the camera after every `update`, so it is never a frame late. A
+        camera that follows nothing behaves as before. In six parts, one
+        per go, each of CF1 to CF5 compiled and interpreted with its
+        conformance test:
+    - [ ] CF1. Following in 2D: `follow` (the name of a node; the first
+          one of the tree named so), `smoothing` (0 is on the node, the
+          same at any frame rate) and `follow_x`, `follow_y` (how far
+          from the node). It wins over the place a camera takes from its
+          parent.
+    - [ ] CF2. A dead zone in the middle of the view, where the node
+          moves without dragging the camera, and limits of the level the
+          view never goes past, whatever the window's shape.
+    - [ ] CF3. Shake: `shake(strength, seconds)` in 2D and 3D, which
+          changes what is seen and never moves the node.
+    - [ ] CF4. A 3D orbit: `follow` of `Camera3D`, with `distance` and
+          smoothing, turned with the project's actions (the right stick or
+          keys), with stops up and down.
+    - [ ] CF5. The mouse: turning the orbit with it, which needs relative
+          mouse movement and a captured cursor in `star_platform`,
+          `star_input` and StarScript (also for 16b's first person).
+    - [ ] CF6. Editor: the fields in the inspector, and the dead zone and
+          the limits drawn over the 2D scene.
+    - Left for 16d: a 3D camera that comes closer when a wall is in
+          between, which needs its ray casts.
   - [ ] 16d Detection and queries: areas that report what enters and
         leaves (sensors as nodes), ray casts and shape casts as nodes,
         visible-on-screen notifiers.
