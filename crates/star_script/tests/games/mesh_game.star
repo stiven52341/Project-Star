@@ -47,6 +47,7 @@ class MeshGame extends Game {
         eye.look_at(0.0, 0.0, 0.0)
         camera_3d = eye
         add_child(eye)
+        eye.shake(0.2, 1.0)
     }
 
     override func update(delta: float) {

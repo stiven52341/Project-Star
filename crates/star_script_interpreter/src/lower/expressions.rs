@@ -5,9 +5,9 @@ use std::sync::Arc;
 use star_script::Span;
 use star_script::ast::{BinaryOperator, Expr, ExprKind, Literal, Name, UnaryOperator};
 use star_script::semantic::{
-    BuiltinMethod, COPY_METHOD, ClassId, ClassOrigin, EQUALS_METHOD, Execution, LocalId,
-    MethodInfo, Resolution, TO_STRING_METHOD, Type, VEC2_CLASS, VEC3_CLASS, copied_class,
-    is_debug_print, vector_constant,
+    BuiltinMethod, CAMERA_3D_CLASS, CAMERA_CLASS, COPY_METHOD, ClassId, ClassOrigin, EQUALS_METHOD,
+    Execution, LocalId, MethodInfo, Resolution, TO_STRING_METHOD, Type, VEC2_CLASS, VEC3_CLASS,
+    copied_class, is_debug_print, vector_constant,
 };
 
 use super::Member;
@@ -784,6 +784,7 @@ pub(super) fn object_method(class: &str, name: &str) -> Option<EngineMethod> {
         (NODE_CLASS | NODE_3D_CLASS, name) => EngineMethod::Node(NodeMethod::named(name)?),
         (SPRITE_CLASS, name) => EngineMethod::Node(NodeMethod::of_sprite(name)?),
         (ANIMATOR_CLASS, name) => EngineMethod::Node(NodeMethod::of_animator(name)?),
+        (CAMERA_CLASS | CAMERA_3D_CLASS, name) => EngineMethod::Node(NodeMethod::of_camera(name)?),
         (SOUND_PLAYER_CLASS, name) => EngineMethod::Node(NodeMethod::of_sound_player(name)?),
         (BODY_CLASS, "apply_impulse") => EngineMethod::Body(BodyMethod::ApplyImpulse),
         (BODY_CLASS, "apply_impulse_3d") => EngineMethod::Body(BodyMethod::ApplyImpulse3D),

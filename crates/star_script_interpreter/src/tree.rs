@@ -678,6 +678,8 @@ pub(crate) enum NodeMethod {
     PlayerPlay,
     PlayerStop,
     PlayerIsPlaying,
+    /// `shake` of `Camera2D` and `Camera3D`.
+    Shake,
 }
 
 impl NodeMethod {
@@ -724,7 +726,12 @@ impl NodeMethod {
         })
     }
 
-    /// The method of `Animator` called `name`, if the runtime runs it.
+    /// The method of `Camera2D` or `Camera3D` called `name`, if the runtime
+    /// runs it.
+    pub(crate) fn of_camera(name: &str) -> Option<Self> {
+        (name == "shake").then_some(Self::Shake)
+    }
+
     /// The method of `SoundPlayer` called `name`.
     pub(crate) fn of_sound_player(name: &str) -> Option<Self> {
         Some(match name {
@@ -735,6 +742,7 @@ impl NodeMethod {
         })
     }
 
+    /// The method of `Animator` called `name`, if the runtime runs it.
     pub(crate) fn of_animator(name: &str) -> Option<Self> {
         Some(match name {
             "play" => Self::AnimatorPlay,

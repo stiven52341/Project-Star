@@ -166,12 +166,17 @@ pub(crate) fn turns() -> u64 {
     FRAME.with(Cell::get)
 }
 
+/// The game's clock, as [`now`] but exact however long the game goes on.
+pub(crate) fn clock() -> f64 {
+    NOW.with(Cell::get)
+}
+
 /// `Time.now()`: the seconds of the game so far, the sum of the frames'
 /// `delta`s: the clock `Time.wait` counts with.
 #[must_use]
 #[allow(clippy::cast_possible_truncation)] // `float` is how StarScript keeps decimals.
 pub fn now() -> f32 {
-    NOW.with(Cell::get) as f32
+    clock() as f32
 }
 
 /// `Time.delta()`: the seconds of the frame going on, the same `delta`

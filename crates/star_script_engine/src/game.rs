@@ -13,6 +13,7 @@ use star_engine::sound_players::listener_of;
 use star_engine::star_audio::{Audio, Reach, VoiceId, hear};
 use star_engine::star_core::EngineResult;
 use star_engine::star_ecs::World;
+use star_engine::star_math::Vec2;
 use star_engine::star_render::{AmbientLight, Camera, Frame};
 use star_script_runtime::nodes::Host;
 
@@ -96,7 +97,7 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
             share_actions(&input, &self.actions);
             share_pointer(
                 &input,
-                &self.view(world),
+                &self.shaken_view(world),
                 world.window_size(),
                 world.screen_fit(),
             );
@@ -136,7 +137,7 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
         frame.set_ambient_light(AmbientLight::new(ambient, 1.0));
         let ambient_2d = fields.ambient_2d.read(engine_color::<H>);
         frame.set_ambient_light_2d(AmbientLight::new(ambient_2d, 1.0));
-        frame.set_camera(self.view(world));
+        frame.set_camera(self.shaken_view(world));
     }
 
     fn is_finished(&self) -> bool {
@@ -159,8 +160,25 @@ impl<H: Host, S> EngineGame<H, S> {
         });
     }
 
+    /// What the player sees: [`Self::view`], moved by the shake of the
+    /// camera it is seen from. Past the limits of a 2D camera too, or a
+    /// level as large as the screen could not shake.
+    fn shaken_view(&self, world: &World) -> Camera {
+        let fields = H::game(&self.game);
+        let [x, y] = if let Some(camera) = fields.camera_3d.get() {
+            H::camera_3d(&camera).shake.offset()
+        } else {
+            fields.camera.read(|camera| {
+                camera
+                    .as_ref()
+                    .map_or([0.0, 0.0], |camera| H::camera_2d(camera).shake.offset())
+            })
+        };
+        self.view(world).moved_across(Vec2::new(x, y))
+    }
+
     /// The engine's camera that shows the game from its `camera_3d`, or
-    /// else from its `camera`.
+    /// else from its `camera`, without its shake.
     fn view(&self, world: &World) -> Camera {
         let fields = H::game(&self.game);
         if let Some(camera) = fields.camera_3d.get() {

@@ -441,6 +441,17 @@ const SPRITE: NodeClass = NodeClass {
     ],
 };
 
+/// The methods of `Camera2D` and of `Camera3D`.
+const CAMERA_METHODS: [Method; 1] = [Method {
+    name: "shake",
+    parameters: "strength: f32, seconds: f32",
+    arguments: "strength, seconds",
+    returns: "",
+}];
+
+/// `func shake`: shakes what the camera shows.
+const SHAKE_BODY: &str = "HasFields::fields(&**this_).shake.start(strength, seconds);";
+
 const CAMERA_2D: NodeClass = NodeClass {
     name: "Camera2D",
     about: "how much of the world it shows, whether it becomes the game's camera when it enters the game's tree, the node it follows and the limits of its view",
@@ -448,8 +459,8 @@ const CAMERA_2D: NodeClass = NodeClass {
     fields: "::star_script_runtime::node_classes::Camera2dFields",
     new_fields: "Fields::new()",
     parameters: &[],
-    methods: &[],
-    bodies: &[],
+    methods: &CAMERA_METHODS,
+    bodies: &[SHAKE_BODY],
 };
 
 const BONE_2D: NodeClass = NodeClass {
@@ -579,8 +590,8 @@ const CAMERA_3D: NodeClass = NodeClass {
     fields: "::star_script_runtime::node_classes::Camera3dFields",
     new_fields: "Fields::new()",
     parameters: &[],
-    methods: &[],
-    bodies: &[],
+    methods: &CAMERA_METHODS,
+    bodies: &[SHAKE_BODY],
 };
 
 /// The modules of `Sprite`, `Camera2D`, `Light2D`, `Animator`, `Bone2D`, `Node3D`,
@@ -611,6 +622,7 @@ fn methods_of(class: &str) -> &'static [Method] {
         "Node3D" => &NODE_3D_METHODS,
         "Sprite" => &PLAYING_METHODS,
         "Animator" => &ANIMATOR_METHODS,
+        "Camera2D" | "Camera3D" => &CAMERA_METHODS,
         _ => &[],
     }
 }

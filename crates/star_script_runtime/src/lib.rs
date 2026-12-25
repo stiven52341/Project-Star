@@ -38,6 +38,7 @@ pub mod properties;
 pub mod scene_fields;
 pub mod scene_tree;
 pub mod scenes;
+pub mod shake;
 pub mod sound_players;
 pub mod tasks;
 #[cfg(test)]

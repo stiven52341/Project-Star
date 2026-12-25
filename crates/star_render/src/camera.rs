@@ -111,6 +111,26 @@ impl Camera {
         }
     }
 
+    /// This camera moved across its view by `offset`, to the right and up
+    /// as they are seen, looking the same way. One that looks nowhere, or
+    /// straight up or down, stays where it is, as it shows nothing.
+    #[must_use]
+    pub fn moved_across(self, offset: Vec2) -> Self {
+        let forward = self.target - self.position;
+        let Some(right) = forward.cross(Vec3::UP).normalized() else {
+            return self;
+        };
+        let Some(up) = right.cross(forward).normalized() else {
+            return self;
+        };
+        let moved = right * offset.x + up * offset.y;
+        Self {
+            position: self.position + moved,
+            target: self.target + moved,
+            ..self
+        }
+    }
+
     /// This camera as it shows on a screen `aspect` wide for its height,
     /// for a game made as `fit` says: a taller view if the screen is
     /// taller than the game's and the width is kept.
@@ -297,6 +317,20 @@ mod tests {
             solid.projection,
             Projection::Perspective { vertical_fov: 0.5 }
         );
+    }
+
+    #[test]
+    fn cameras_move_across_what_they_see() {
+        let offset = Vec2::new(2.0, 0.5);
+        let flat = Camera::centered_2d(Vec2::new(3.0, -1.0), 5.0).moved_across(offset);
+        // Seen from +X, the right is -Z.
+        let side = Camera::new_3d(Vec3::new(4.0, 0.0, 0.0), Vec3::ZERO).moved_across(offset);
+        let down = Camera::new_3d(Vec3::UP, Vec3::ZERO);
+
+        assert!((flat.target - Vec3::new(5.0, -0.5, 0.0)).length() < EPSILON);
+        assert!((side.position - Vec3::new(4.0, 0.5, -2.0)).length() < EPSILON);
+        assert!((side.target - Vec3::new(0.0, 0.5, -2.0)).length() < EPSILON);
+        assert_eq!(down.moved_across(offset), down);
     }
 
     const EPSILON: f32 = 1e-5;

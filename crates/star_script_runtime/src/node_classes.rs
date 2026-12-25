@@ -9,6 +9,7 @@ use crate::Field;
 use crate::image_settings::ImageStart;
 use crate::machines::MachineRun;
 use crate::nodes::Host;
+use crate::shake::Shake;
 
 /// A sprite's anchor until it is given another: its middle.
 const CENTER: f32 = 0.5;
@@ -169,6 +170,8 @@ pub struct Camera2dFields {
     pub limit_bottom: Field<Option<f32>>,
     /// `limit_top`: the greatest `y` its view shows.
     pub limit_top: Field<Option<f32>>,
+    /// Its shake: what `shake` starts.
+    pub shake: Shake,
     /// Where following left it in the world, once it has followed.
     pub(crate) followed_to: Cell<Option<[f32; 2]>>,
 }
@@ -190,6 +193,7 @@ impl Camera2dFields {
             limit_right: Field::new(self.limit_right.get()),
             limit_bottom: Field::new(self.limit_bottom.get()),
             limit_top: Field::new(self.limit_top.get()),
+            shake: Shake::new(),
             followed_to: Cell::new(None),
         }
     }
@@ -211,6 +215,7 @@ impl Camera2dFields {
             limit_right: Field::new(None),
             limit_bottom: Field::new(None),
             limit_top: Field::new(None),
+            shake: Shake::new(),
             followed_to: Cell::new(None),
         }
     }
@@ -405,6 +410,8 @@ pub struct Camera3dFields {
     pub oblique_depth: Field<f32>,
     /// `main`
     pub main: Field<bool>,
+    /// Its shake: what `shake` starts.
+    pub shake: Shake,
 }
 
 impl Camera3dFields {
@@ -418,6 +425,7 @@ impl Camera3dFields {
             oblique_angle: Field::new(self.oblique_angle.get()),
             oblique_depth: Field::new(self.oblique_depth.get()),
             main: Field::new(self.main.get()),
+            shake: Shake::new(),
         }
     }
 
@@ -433,6 +441,7 @@ impl Camera3dFields {
             oblique_angle: Field::new(FRAC_PI_4),
             oblique_depth: Field::new(OBLIQUE_DEPTH),
             main: Field::new(false),
+            shake: Shake::new(),
         }
     }
 }

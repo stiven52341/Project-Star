@@ -1434,8 +1434,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           The limits change what is seen and never move the node.
           Conformance program `camera_limits`, and the camera of
           `node_game`'s scene.
-    - [ ] CF3. Shake: `shake(strength, seconds)` in 2D and 3D, which
-          changes what is seen and never moves the node.
+    - [x] CF3. Shake: `shake(strength, seconds)` in 2D and 3D, which
+          changes what is seen and never moves the node. Conformance
+          program `camera_shake`, and the cameras of `node_game` and
+          `mesh_game`.
     - [ ] CF4. A 3D orbit: `follow` of `Camera3D`, with `distance` and
           smoothing, turned with the project's actions (the right stick or
           keys), with stops up and down.

@@ -18,6 +18,7 @@ use star_script_runtime::node_classes::{
     ModelFields, SpriteFields,
 };
 use star_script_runtime::nodes::{self, Host as _, Node3dFields};
+use star_script_runtime::shake::Shake;
 use star_script_runtime::sound_players::SoundPlayerFields;
 use star_script_runtime::tweens::{self, Goal, Tween, TweenOptionsFields};
 use star_script_runtime::vectors::{Vec2Fields, Vec3Fields};
@@ -788,6 +789,10 @@ fn node_method(
         (NodeMethod::PlayerPlay | NodeMethod::PlayerStop | NodeMethod::PlayerIsPlaying, []) => {
             player_method(method, node)?
         }
+        (NodeMethod::Shake, [strength, seconds]) => {
+            shake_of(node)?.start(float(strength)?, float(seconds)?);
+            Value::Null
+        }
         _ => return Err(RunError::Internal("method of `Node` with other arguments")),
     })
 }
@@ -851,6 +856,13 @@ fn placement_method(
         }
         _ => return Err(RunError::Internal("method of `Node` with other arguments")),
     })
+}
+
+/// The shake of `node`, a `Camera2D` or a `Camera3D`.
+fn shake_of(node: &NodeObject) -> Result<&Shake, RunError> {
+    let flat = node.engine.camera_2d().map(|camera| &camera.shake);
+    flat.or_else(|| node.engine.camera_3d().map(|camera| &camera.shake))
+        .ok_or(RunError::Internal("`shake` on a node that is no camera"))
 }
 
 /// A method of `SoundPlayer`: playing its sound.

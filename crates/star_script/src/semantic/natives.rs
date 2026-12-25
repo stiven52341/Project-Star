@@ -804,8 +804,20 @@ fn add_camera_class(classes: &mut ClassTable, node: ClassId) -> ClassId {
         native_field("limit_bottom", Type::Float.nullable()),
         native_field("limit_top", Type::Float.nullable()),
     ];
+    camera.methods.push(shake_method());
     camera.constructor = Some(native_constructor(&[("name", Type::String)]));
     classes.add(camera)
+}
+
+/// `shake` of `Camera2D` and `Camera3D`: moves what is seen for a while,
+/// never the camera's node.
+fn shake_method() -> MethodInfo {
+    native_method(
+        "shake",
+        &[("strength", Type::Float), ("seconds", Type::Float)],
+        Type::Void,
+        false,
+    )
 }
 
 /// `Bone2D`: a joint of a cut-out 2D character, whose sprites hang from it
@@ -1060,6 +1072,7 @@ fn add_camera_3d_class(classes: &mut ClassTable, node_3d: ClassId) -> ClassId {
         native_field("oblique_depth", Type::Float),
         native_field("main", Type::Bool),
     ];
+    camera.methods.push(shake_method());
     camera.constructor = Some(native_constructor(&[("name", Type::String)]));
     classes.add(camera)
 }
