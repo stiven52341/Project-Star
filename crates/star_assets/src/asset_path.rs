@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use star_core::{EngineError, EngineResult};
 
@@ -59,10 +60,10 @@ impl fmt::Display for AssetPath {
     }
 }
 
-impl TryFrom<&str> for AssetPath {
-    type Error = EngineError;
+impl FromStr for AssetPath {
+    type Err = EngineError;
 
-    fn try_from(path: &str) -> EngineResult<Self> {
+    fn from_str(path: &str) -> EngineResult<Self> {
         Self::new(path)
     }
 }
@@ -101,6 +102,10 @@ mod tests {
 
         assert_eq!(path.as_str(), "sprites/heroes/knight.png");
         assert_eq!(path.to_string(), "sprites/heroes/knight.png");
+        assert_eq!(
+            "sprites/heroes/knight.png".parse::<AssetPath>().ok(),
+            Some(path)
+        );
     }
 
     #[test]

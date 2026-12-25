@@ -50,7 +50,7 @@ impl ScreenArea {
     /// Its width over its height, or `None` if it is empty.
     #[must_use]
     pub fn aspect_ratio(self) -> Option<f32> {
-        (self.width > 0.0 && self.height > 0.0).then(|| self.width / self.height)
+        (self.width > 0.0 && self.height > 0.0).then_some(self.width / self.height)
     }
 }
 
@@ -77,7 +77,7 @@ impl ScreenFit {
     #[allow(clippy::cast_precision_loss)]
     fn designed_aspect(self) -> Option<f32> {
         let (width, height) = self.designed;
-        (width > 0 && height > 0).then(|| width as f32 / height as f32)
+        (width > 0 && height > 0).then_some(width as f32 / height as f32)
     }
 
     /// The part of a screen `width` by `height` the game is shown in: the
