@@ -443,7 +443,7 @@ const SPRITE: NodeClass = NodeClass {
 
 const CAMERA_2D: NodeClass = NodeClass {
     name: "Camera2D",
-    about: "how much of the world it shows, whether it becomes the game's camera when it enters the game's tree, and the node it follows",
+    about: "how much of the world it shows, whether it becomes the game's camera when it enters the game's tree, the node it follows and the limits of its view",
     ancestors: &["Node"],
     fields: "::star_script_runtime::node_classes::Camera2dFields",
     new_fields: "Fields::new()",

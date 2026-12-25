@@ -1426,9 +1426,14 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           from the node). It wins over the place a camera takes from its
           parent. Conformance program `camera_follow`, and `node_game`,
           whose scene's camera follows a ship.
-    - [ ] CF2. A dead zone in the middle of the view, where the node
+    - [x] CF2. A dead zone in the middle of the view, where the node
           moves without dragging the camera, and limits of the level the
-          view never goes past, whatever the window's shape.
+          view never goes past, whatever the window's shape:
+          `dead_zone_width`, `dead_zone_height`, and `limit_left`,
+          `limit_right`, `limit_bottom`, `limit_top` (`null` is free).
+          The limits change what is seen and never move the node.
+          Conformance program `camera_limits`, and the camera of
+          `node_game`'s scene.
     - [ ] CF3. Shake: `shake(strength, seconds)` in 2D and 3D, which
           changes what is seen and never moves the node.
     - [ ] CF4. A 3D orbit: `follow` of `Camera3D`, with `distance` and

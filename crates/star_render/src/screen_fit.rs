@@ -1,6 +1,8 @@
 //! How a game's view adapts to screens of another shape than the one it
 //! was made for (decision 97).
 
+use star_math::Vec2;
+
 /// What stays when the screen is wider or narrower than the game's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FitMode {
@@ -121,6 +123,16 @@ impl ScreenFit {
             FitMode::Expand => taller.max(1.0),
         }
     }
+
+    /// The width and height of the world that a flat camera shows on a
+    /// screen `width` by `height` for each unit of its view height, or
+    /// `None` on an empty screen, which shows nothing.
+    #[must_use]
+    pub fn shown_per_view_height(self, width: f32, height: f32) -> Option<Vec2> {
+        let aspect = self.shown_area(width, height).aspect_ratio()?;
+        let scale = self.view_scale(aspect);
+        Some(Vec2::new(scale * aspect, scale))
+    }
 }
 
 #[cfg(test)]
@@ -205,6 +217,26 @@ mod tests {
             whole
         );
         assert_eq!(ScreenArea::whole(0.0, 480.0).aspect_ratio(), None);
+    }
+
+    #[test]
+    fn the_world_shown_follows_the_part_of_the_screen_the_game_is_in() {
+        let shown =
+            |mode, width, height| ScreenFit::new(mode, (2, 1)).shown_per_view_height(width, height);
+
+        assert_eq!(
+            shown(FitMode::KeepHeight, 100.0, 100.0),
+            Some(Vec2::new(1.0, 1.0))
+        );
+        assert_eq!(
+            shown(FitMode::KeepWidth, 100.0, 100.0),
+            Some(Vec2::new(2.0, 2.0))
+        );
+        assert_eq!(
+            shown(FitMode::Bars, 100.0, 100.0),
+            Some(Vec2::new(2.0, 1.0))
+        );
+        assert_eq!(shown(FitMode::KeepHeight, 100.0, 0.0), None);
     }
 
     #[test]

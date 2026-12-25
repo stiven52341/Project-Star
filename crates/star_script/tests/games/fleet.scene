@@ -37,6 +37,8 @@ view_height = 6.0
 main = true
 follow = "Ship"
 follow_y = 1.0
+dead_zone_width = 1.0
+limit_left = -20
 
 [[node]]
 name = "Torch"

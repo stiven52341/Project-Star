@@ -4,8 +4,8 @@ use super::*;
 use crate::List;
 use crate::scene_fields::SceneValue;
 use crate::scenes::{
-    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneSprite, SceneTransform,
-    SceneTransform3D,
+    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneCameraLimits,
+    SceneSprite, SceneTransform, SceneTransform3D,
 };
 use crate::test_host::TestHost;
 
@@ -178,6 +178,11 @@ fn parts_must_fit_the_class() {
         follow: "Hero".to_owned(),
         smoothing: 0.5,
         follow_offset: [1.0, 2.0],
+        dead_zone: [3.0, 4.0],
+        limits: SceneCameraLimits {
+            left: Some(-5.0),
+            ..SceneCameraLimits::default()
+        },
     });
     let mut flat = node("Flat", Some("Enemy"), None);
     flat.transform_3d = Some(SceneTransform3D {
@@ -214,6 +219,11 @@ fn cameras_take_their_settings() {
         follow: "Hero".to_owned(),
         smoothing: 0.5,
         follow_offset: [1.0, 2.0],
+        dead_zone: [3.0, 4.0],
+        limits: SceneCameraLimits {
+            left: Some(-5.0),
+            ..SceneCameraLimits::default()
+        },
     });
 
     let built = build::<TestHost>(&[eye]).expect("built");
@@ -224,6 +234,12 @@ fn cameras_take_their_settings() {
     assert_eq!(camera.follow.get(), "Hero");
     assert_eq!(camera.smoothing.get().to_bits(), 0.5_f32.to_bits());
     assert_eq!([camera.follow_x.get(), camera.follow_y.get()], [1.0, 2.0]);
+    assert_eq!(
+        [camera.dead_zone_width.get(), camera.dead_zone_height.get()],
+        [3.0, 4.0]
+    );
+    assert_eq!(camera.limit_left.get(), Some(-5.0));
+    assert_eq!(camera.limit_right.get(), None);
 }
 
 #[test]

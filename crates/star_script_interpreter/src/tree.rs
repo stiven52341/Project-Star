@@ -336,6 +336,14 @@ pub(crate) enum EngineField {
     Smoothing,
     FollowX,
     FollowY,
+    /// `dead_zone_width`, `dead_zone_height` and the `limit_` fields of
+    /// `Camera2D`.
+    DeadZoneWidth,
+    DeadZoneHeight,
+    LimitLeft,
+    LimitRight,
+    LimitBottom,
+    LimitTop,
     /// `z`, `pitch`, `yaw` and `scale_z` of `Node3D`.
     Z,
     Pitch,

@@ -6,8 +6,8 @@ use star_engine::star_render::TextureFilter;
 use star_engine::star_scene::{FieldValue, NodeOutline, SceneOutline, SpriteOutline};
 use star_script_runtime::scene_fields::SceneValue;
 use star_script_runtime::scenes::{
-    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneLight, SceneMesh,
-    SceneNode, SceneSoundPlayer, SceneSprite, SceneTransform, SceneTransform3D,
+    SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneCameraLimits, SceneLight,
+    SceneMesh, SceneNode, SceneSoundPlayer, SceneSprite, SceneTransform, SceneTransform3D,
 };
 
 /// Reads the scene at `path` of the asset `folder`. Parts of a scene that
@@ -94,6 +94,13 @@ fn scene_node(node: NodeOutline) -> SceneNode {
             follow: view.follow.target.clone(),
             smoothing: view.follow.smoothing,
             follow_offset: [view.follow.offset.x, view.follow.offset.y],
+            dead_zone: [view.follow.dead_zone.x, view.follow.dead_zone.y],
+            limits: SceneCameraLimits {
+                left: view.limits.left,
+                right: view.limits.right,
+                bottom: view.limits.bottom,
+                top: view.limits.top,
+            },
         }),
         camera_3d: node.camera_3d.map(|view| SceneCamera3D {
             projection: view.projection.name().to_owned(),

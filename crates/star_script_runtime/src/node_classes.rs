@@ -140,8 +140,8 @@ impl<H: Host> SpriteFields<H> {
 }
 
 /// The fields of a `Camera2D`: how much of the world it shows, whether it
-/// becomes the game's camera when it enters the game's tree, and the node
-/// it follows (see [`crate::cameras`]).
+/// becomes the game's camera when it enters the game's tree, the node it
+/// follows and what its view never goes past (see [`crate::cameras`]).
 pub struct Camera2dFields {
     /// `view_height`, in world units.
     pub view_height: Field<f32>,
@@ -156,6 +156,19 @@ pub struct Camera2dFields {
     pub follow_x: Field<f32>,
     /// `follow_y`: how far above the node it stays.
     pub follow_y: Field<f32>,
+    /// `dead_zone_width`: how wide the zone in the middle of the view is
+    /// where the node moves without dragging the camera.
+    pub dead_zone_width: Field<f32>,
+    /// `dead_zone_height`: how tall that zone is.
+    pub dead_zone_height: Field<f32>,
+    /// `limit_left`: the least `x` its view shows; `None` for no limit.
+    pub limit_left: Field<Option<f32>>,
+    /// `limit_right`: the greatest `x` its view shows.
+    pub limit_right: Field<Option<f32>>,
+    /// `limit_bottom`: the least `y` its view shows.
+    pub limit_bottom: Field<Option<f32>>,
+    /// `limit_top`: the greatest `y` its view shows.
+    pub limit_top: Field<Option<f32>>,
     /// Where following left it in the world, once it has followed.
     pub(crate) followed_to: Cell<Option<[f32; 2]>>,
 }
@@ -171,11 +184,18 @@ impl Camera2dFields {
             smoothing: Field::new(self.smoothing.get()),
             follow_x: Field::new(self.follow_x.get()),
             follow_y: Field::new(self.follow_y.get()),
+            dead_zone_width: Field::new(self.dead_zone_width.get()),
+            dead_zone_height: Field::new(self.dead_zone_height.get()),
+            limit_left: Field::new(self.limit_left.get()),
+            limit_right: Field::new(self.limit_right.get()),
+            limit_bottom: Field::new(self.limit_bottom.get()),
+            limit_top: Field::new(self.limit_top.get()),
             followed_to: Cell::new(None),
         }
     }
 
-    /// Showing 2 units of height, not the main camera, following nothing.
+    /// Showing 2 units of height, not the main camera, following nothing and
+    /// without limits.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -185,6 +205,12 @@ impl Camera2dFields {
             smoothing: Field::new(0.0),
             follow_x: Field::new(0.0),
             follow_y: Field::new(0.0),
+            dead_zone_width: Field::new(0.0),
+            dead_zone_height: Field::new(0.0),
+            limit_left: Field::new(None),
+            limit_right: Field::new(None),
+            limit_bottom: Field::new(None),
+            limit_top: Field::new(None),
             followed_to: Cell::new(None),
         }
     }

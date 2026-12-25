@@ -29,6 +29,23 @@ pub struct CameraFollow {
     pub smoothing: f32,
     /// How far from the node it stays, in world units.
     pub offset: Vec2,
+    /// The width and height, in world units, of the zone in the middle of
+    /// its view where the node moves without dragging it; 0 or more.
+    pub dead_zone: Vec2,
+}
+
+/// The sides of the level, in world units, that the view of a camera never
+/// goes past in StarScript's games; it is free on the sides left out.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CameraLimits {
+    /// The least `x` it shows, less than `right`.
+    pub left: Option<f32>,
+    /// The greatest `x` it shows.
+    pub right: Option<f32>,
+    /// The least `y` it shows, less than `top`.
+    pub bottom: Option<f32>,
+    /// The greatest `y` it shows.
+    pub top: Option<f32>,
 }
 
 /// A 2D node the game can be seen from: the window is centered on it.
@@ -41,6 +58,8 @@ pub struct Camera2dNode {
     pub main: bool,
     /// The node it follows.
     pub follow: CameraFollow,
+    /// What its view never goes past.
+    pub limits: CameraLimits,
 }
 
 impl Default for Camera2dNode {
@@ -49,6 +68,7 @@ impl Default for Camera2dNode {
             view_height: DEFAULT_2D_VIEW_HEIGHT,
             main: false,
             follow: CameraFollow::default(),
+            limits: CameraLimits::default(),
         }
     }
 }
@@ -163,6 +183,18 @@ pub(crate) struct Camera2dData {
     follow_x: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     follow_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dead_zone_width: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dead_zone_height: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limit_left: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limit_right: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limit_bottom: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limit_top: Option<f32>,
 }
 
 /// A `[node.camera_3d]` table; what it leaves out takes its default.
@@ -203,6 +235,7 @@ impl Camera2dData {
             view_height,
             main: self.main,
             follow: self.to_follow()?,
+            limits: self.to_limits()?,
         })
     }
 
@@ -223,10 +256,33 @@ impl Camera2dData {
                 offset.x, offset.y
             )));
         }
+        let dead_zone = Vec2::new(
+            self.dead_zone_width.unwrap_or_default(),
+            self.dead_zone_height.unwrap_or_default(),
+        );
+        let is_size = |side: f32| side.is_finite() && side >= 0.0;
+        if !(is_size(dead_zone.x) && is_size(dead_zone.y)) {
+            return Err(EngineError::Scene(format!(
+                "a camera's dead zone must measure 0 or more, not {} by {}",
+                dead_zone.x, dead_zone.y
+            )));
+        }
         Ok(CameraFollow {
             target: self.follow.clone(),
             smoothing,
             offset,
+            dead_zone,
+        })
+    }
+
+    fn to_limits(&self) -> EngineResult<CameraLimits> {
+        check_limits(["left", "right"], [self.limit_left, self.limit_right])?;
+        check_limits(["bottom", "top"], [self.limit_bottom, self.limit_top])?;
+        Ok(CameraLimits {
+            left: self.limit_left,
+            right: self.limit_right,
+            bottom: self.limit_bottom,
+            top: self.limit_top,
         })
     }
 
@@ -240,7 +296,32 @@ impl Camera2dData {
             smoothing: unless_zero(camera.follow.smoothing),
             follow_x: unless_zero(camera.follow.offset.x),
             follow_y: unless_zero(camera.follow.offset.y),
+            dead_zone_width: unless_zero(camera.follow.dead_zone.x),
+            dead_zone_height: unless_zero(camera.follow.dead_zone.y),
+            limit_left: camera.limits.left,
+            limit_right: camera.limits.right,
+            limit_bottom: camera.limits.bottom,
+            limit_top: camera.limits.top,
         }
+    }
+}
+
+/// Checks two opposite limits of a camera, called `names`: finite, and the
+/// first less than the second.
+fn check_limits(names: [&str; 2], limits: [Option<f32>; 2]) -> EngineResult<()> {
+    for (name, limit) in names.into_iter().zip(limits) {
+        if let Some(limit) = limit.filter(|limit| !limit.is_finite()) {
+            return Err(EngineError::Scene(format!(
+                "a camera's {name} limit must be finite, not {limit}"
+            )));
+        }
+    }
+    match limits {
+        [Some(low), Some(high)] if low >= high => Err(EngineError::Scene(format!(
+            "a camera's {} limit must be less than its {} one, not {low} and {high}",
+            names[0], names[1]
+        ))),
+        _ => Ok(()),
     }
 }
 
@@ -339,6 +420,11 @@ mod tests {
             "smoothing = -1.0",
             "smoothing = nan",
             "follow_x = inf",
+            "dead_zone_width = -1.0",
+            "dead_zone_height = nan",
+            "limit_top = inf",
+            "limit_left = 2.0\nlimit_right = 2.0",
+            "limit_bottom = 3.0\nlimit_top = -3.0",
         ] {
             assert!(
                 matches!(camera_2d(text), Err(EngineError::Scene(_))),
@@ -389,12 +475,18 @@ mod tests {
     }
 
     #[test]
-    fn cameras_keep_what_they_follow() {
+    fn cameras_keep_what_they_follow_and_their_limits() {
         let trailing = Camera2dNode {
             follow: CameraFollow {
                 target: "Hero".to_owned(),
                 smoothing: 0.25,
                 offset: Vec2::new(0.0, 1.5),
+                dead_zone: Vec2::new(2.0, 0.0),
+            },
+            limits: CameraLimits {
+                left: Some(0.0),
+                top: Some(12.0),
+                ..CameraLimits::default()
             },
             ..Camera2dNode::default()
         };
@@ -403,7 +495,8 @@ mod tests {
 
         assert_eq!(
             text,
-            "follow = \"Hero\"\nsmoothing = 0.25\nfollow_y = 1.5\n"
+            "follow = \"Hero\"\nsmoothing = 0.25\nfollow_y = 1.5\n\
+             dead_zone_width = 2.0\nlimit_left = 0.0\nlimit_top = 12.0\n"
         );
         assert_eq!(camera_2d(&text).unwrap(), trailing);
     }

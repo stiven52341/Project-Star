@@ -53,6 +53,8 @@ enum Slot<'a> {
     MaybeBool(&'a Field<Option<bool>>),
     /// An `int?`: `None` is `null`.
     MaybeInt(&'a Field<Option<i32>>),
+    /// A decimal, or `null`: a side of a camera's limits.
+    MaybeFloat(&'a Field<Option<f32>>),
     Text(&'a Field<String>),
     Color(&'a Field<Rc<Object<ColorFields>>>),
     Tags(&'a Field<Tags>),
@@ -76,6 +78,7 @@ pub(super) fn read_field(object: &Value, field: FieldRef) -> Result<Value, RunEr
         Slot::Bool(flag) => Value::Bool(flag.get()),
         Slot::MaybeBool(flag) => flag.get().map_or(Value::Null, Value::Bool),
         Slot::MaybeInt(number) => number.get().map_or(Value::Null, Value::Int),
+        Slot::MaybeFloat(number) => number.get().map_or(Value::Null, Value::Float),
         Slot::Text(text) => Value::String(text.read(|text| Arc::from(text.as_str()))),
         Slot::Color(color) => Value::Color(color.get()),
         Slot::Tags(tags) => Value::List(tags.get().0),
@@ -102,6 +105,8 @@ pub(super) fn write_field(object: &Value, field: FieldRef, value: Value) -> Resu
         (Slot::MaybeBool(flag), Value::Null) => flag.set(None),
         (Slot::MaybeInt(number), Value::Int(value)) => number.set(Some(value)),
         (Slot::MaybeInt(number), Value::Null) => number.set(None),
+        (Slot::MaybeFloat(number), Value::Float(value)) => number.set(Some(value)),
+        (Slot::MaybeFloat(number), Value::Null) => number.set(None),
         (Slot::Text(text), Value::String(value)) => text.set(value.to_string()),
         (Slot::Color(color), Value::Color(value)) => color.set(value),
         (Slot::Tags(tags), Value::List(elements)) => tags.set(Tags(elements)),
@@ -292,6 +297,12 @@ fn camera_slot(camera: &Camera2dFields, field: EngineField) -> Option<Slot<'_>> 
         EngineField::Smoothing => Slot::Float(&camera.smoothing),
         EngineField::FollowX => Slot::Float(&camera.follow_x),
         EngineField::FollowY => Slot::Float(&camera.follow_y),
+        EngineField::DeadZoneWidth => Slot::Float(&camera.dead_zone_width),
+        EngineField::DeadZoneHeight => Slot::Float(&camera.dead_zone_height),
+        EngineField::LimitLeft => Slot::MaybeFloat(&camera.limit_left),
+        EngineField::LimitRight => Slot::MaybeFloat(&camera.limit_right),
+        EngineField::LimitBottom => Slot::MaybeFloat(&camera.limit_bottom),
+        EngineField::LimitTop => Slot::MaybeFloat(&camera.limit_top),
         EngineField::Main => Slot::Bool(&camera.main),
         _ => return None,
     })

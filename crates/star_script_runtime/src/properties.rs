@@ -57,6 +57,16 @@ pub fn set_property<H: Host>(node: &H::Node, name: &str, value: &SceneValue) -> 
                 "smoothing" => Some(set_float(&H::camera_2d(&camera).smoothing, name, value)),
                 "follow_x" => Some(set_float(&H::camera_2d(&camera).follow_x, name, value)),
                 "follow_y" => Some(set_float(&H::camera_2d(&camera).follow_y, name, value)),
+                "dead_zone_width" => Some(set_float(
+                    &H::camera_2d(&camera).dead_zone_width,
+                    name,
+                    value,
+                )),
+                "dead_zone_height" => Some(set_float(
+                    &H::camera_2d(&camera).dead_zone_height,
+                    name,
+                    value,
+                )),
                 _ => None,
             })
         })
@@ -126,6 +136,8 @@ pub fn property<H: Host>(node: &H::Node, name: &str) -> Result<SceneValue, Strin
                 "smoothing" => Some(float(&H::camera_2d(&camera).smoothing)),
                 "follow_x" => Some(float(&H::camera_2d(&camera).follow_x)),
                 "follow_y" => Some(float(&H::camera_2d(&camera).follow_y)),
+                "dead_zone_width" => Some(float(&H::camera_2d(&camera).dead_zone_width)),
+                "dead_zone_height" => Some(float(&H::camera_2d(&camera).dead_zone_height)),
                 _ => None,
             })
         })

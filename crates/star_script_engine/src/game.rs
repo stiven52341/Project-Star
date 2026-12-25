@@ -114,7 +114,12 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
         star_script_runtime::tasks::frame_started(delta);
         star_script_runtime::game::run_frame::<H>(&self.game, delta, &mut self.nodes);
         star_script_runtime::tasks::resume();
-        star_script_runtime::cameras::follow::<H>(&root, delta, &mut self.nodes);
+        star_script_runtime::cameras::follow::<H>(
+            &root,
+            delta,
+            shown_per_view_height(world),
+            &mut self.nodes,
+        );
         if let Some(shown) = star_script_runtime::fps::take_request()
             && let Some(mut display) = world.resource_mut::<FpsDisplay>()
         {
@@ -164,8 +169,38 @@ impl<H: Host, S> EngineGame<H, S> {
             });
         }
         fields.camera.read(|camera| match camera {
-            Some(camera) => self.mirror.camera(world, &script_camera::<H>(camera)),
+            Some(camera) => {
+                let placed = self.mirror.camera(world, &script_camera::<H>(camera));
+                within_limits::<H>(world, camera, placed)
+            }
             None => Camera::default(),
         })
     }
+}
+
+/// `placed`, the engine's view from the script's `camera`, moved to stay
+/// within the camera's limits.
+fn within_limits<H: Host>(world: &World, camera: &H::Camera2D, mut placed: Camera) -> Camera {
+    let [x, y] = star_script_runtime::cameras::view_center(
+        H::camera_2d(camera),
+        [placed.position.x, placed.position.y],
+        shown_per_view_height(world),
+    );
+    placed.position.x = x;
+    placed.position.y = y;
+    placed.target.x = x;
+    placed.target.y = y;
+    placed
+}
+
+/// The width and height of the world the game's window shows for each unit
+/// of a 2D camera's view height; `None` while it is empty (minimized).
+// Pixel dimensions are far below 2^24, so converting them to `f32` is exact.
+#[allow(clippy::cast_precision_loss)]
+fn shown_per_view_height(world: &World) -> Option<[f32; 2]> {
+    let window = world.window_size();
+    world
+        .screen_fit()
+        .shown_per_view_height(window.width as f32, window.height as f32)
+        .map(|shown| [shown.x, shown.y])
 }

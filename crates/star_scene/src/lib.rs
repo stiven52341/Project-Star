@@ -57,7 +57,7 @@ pub use animator_node::AnimatorOutline;
 pub use body_node::{Body2D, Body3D, NodeBody};
 pub use bone_node::{Bone2dNode, DEFAULT_BONE_LENGTH};
 pub use camera_node::{
-    Camera2dNode, Camera3dNode, CameraFollow, CameraProjection, DEFAULT_3D_VIEW_SIZE,
+    Camera2dNode, Camera3dNode, CameraFollow, CameraLimits, CameraProjection, DEFAULT_3D_VIEW_SIZE,
     DEFAULT_OBLIQUE_ANGLE, DEFAULT_OBLIQUE_DEPTH,
 };
 pub use collision_mesh::CollisionMesh;

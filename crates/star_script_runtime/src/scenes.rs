@@ -94,6 +94,25 @@ pub struct SceneCamera {
     pub smoothing: f32,
     /// How far to the right and above that node it stays.
     pub follow_offset: [f32; 2],
+    /// The width and height of the zone where that node moves without
+    /// dragging the camera.
+    pub dead_zone: [f32; 2],
+    /// What its view never goes past.
+    pub limits: SceneCameraLimits,
+}
+
+/// The sides of the level a [`SceneCamera`] never shows past; `None` where
+/// it is free.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SceneCameraLimits {
+    /// The least `x`.
+    pub left: Option<f32>,
+    /// The greatest `x`.
+    pub right: Option<f32>,
+    /// The least `y`.
+    pub bottom: Option<f32>,
+    /// The greatest `y`.
+    pub top: Option<f32>,
 }
 
 /// The 3D camera a [`SceneNode`] is.
