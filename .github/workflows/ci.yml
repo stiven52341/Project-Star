@@ -43,8 +43,9 @@ jobs:
         with:
           components: clippy
           targets: aarch64-linux-android, x86_64-linux-android
-      # The runner has the Android SDK and NDK; C code (audio) is compiled
-      # and the libraries linked with the NDK's clang.
+      # The runner has the Android SDK and NDK; C and C++ code (audio,
+      # texture compression) is compiled and the libraries linked with the
+      # NDK's clang.
       - name: Use the NDK's compilers
         run: |
           tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -53,6 +54,7 @@ jobs:
             upper="${env_name^^}"
             {
               echo "CC_${env_name}=$tools/${target}26-clang"
+              echo "CXX_${env_name}=$tools/${target}26-clang++"
               echo "AR_${env_name}=$tools/llvm-ar"
               echo "CARGO_TARGET_${upper}_LINKER=$tools/${target}26-clang"
             } >> "$GITHUB_ENV"
