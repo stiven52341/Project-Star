@@ -22,7 +22,7 @@ mod step_clock;
 mod surface;
 mod triangle_mesh;
 
-pub use body::{BodyKind, BodySettings, DEFAULT_DENSITY, DEFAULT_FRICTION};
+pub use body::{BodyKind, BodySettings, DEFAULT_DENSITY, DEFAULT_FRICTION, DEFAULT_STEP_HEIGHT};
 pub use contact::{Contact, ContactPhase};
 pub use physics_2d::{BodyId, DEFAULT_GRAVITY, Physics2d};
 pub use physics_3d::{BodyId3d, DEFAULT_GRAVITY_3D, Physics3d};

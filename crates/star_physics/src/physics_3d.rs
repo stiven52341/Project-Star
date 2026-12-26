@@ -149,7 +149,7 @@ impl Physics3d {
         let id = BodyId3d(body);
         self.contacts.add_owner(collider, id);
         if settings.kind == BodyKind::Character {
-            self.characters.add(body);
+            self.characters.add(body, settings);
         }
         id
     }

@@ -1410,9 +1410,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           follows its velocity and gravity, slides along what it meets,
           knows its floors, walls and ceilings, stands on slopes and does
           not climb steep ones; `apply_impulse` moves it by its mass.
-    - [ ] CC2. Its steepest slope and the height of the steps it climbs,
-          staying on the floor when it goes down, moving platforms that
-          carry it, and pushing dynamic bodies by its mass.
+    - [x] CC2. Its steepest slope (`max_slope`) and the height of the
+          steps it climbs (`step_height`), staying on the floor when it
+          goes down, moving platforms that carry it, and pushing dynamic
+          bodies by its mass.
     - [ ] CC3. StarScript, compiled and interpreted, with a conformance
           program, and the new fields in scene files.
     - [ ] CC4. The editor: the kind and its fields in the inspector and

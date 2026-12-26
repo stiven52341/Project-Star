@@ -22,7 +22,7 @@ impl Surfaces {
     /// Adds a surface that pushes the body along a direction whose
     /// cosine with "up" is `upness` (1 straight up, -1 straight down).
     pub(crate) fn add(&mut self, upness: f32) {
-        match Surface::facing(upness) {
+        match Surface::facing(upness, MAX_FLOOR_SLOPE.cos()) {
             Surface::Floor => self.floor = true,
             Surface::Wall => self.wall = true,
             Surface::Ceiling => self.ceiling = true,
@@ -40,12 +40,12 @@ pub(crate) enum Surface {
 
 impl Surface {
     /// The kind of a surface that pushes along a direction whose cosine
-    /// with "up" is `upness`.
-    pub(crate) fn facing(upness: f32) -> Self {
-        let limit = MAX_FLOOR_SLOPE.cos();
-        if upness >= limit {
+    /// with "up" is `upness`, for a body whose steepest floor has the
+    /// cosine `floor_cosine`.
+    pub(crate) fn facing(upness: f32, floor_cosine: f32) -> Self {
+        if upness >= floor_cosine {
             Self::Floor
-        } else if upness <= -limit {
+        } else if upness <= -MAX_FLOOR_SLOPE.cos() {
             Self::Ceiling
         } else {
             Self::Wall

@@ -92,7 +92,7 @@ impl Physics2d {
         let id = BodyId(body);
         self.contacts.add_owner(collider, id);
         if settings.kind == BodyKind::Character {
-            self.characters.add(body);
+            self.characters.add(body, settings);
         }
         Ok(id)
     }
