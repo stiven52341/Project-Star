@@ -324,6 +324,15 @@ pub enum InputEvent {
     },
     /// The cursor left the window.
     CursorLeft,
+    /// The mouse itself moved, even if its cursor could not: captured, or
+    /// at an edge of the screen. About a pixel for each unit, without the
+    /// system's acceleration on most systems.
+    MouseMotion {
+        /// How far it moved to the right.
+        x: f32,
+        /// How far it moved down.
+        y: f32,
+    },
     /// The mouse wheel (or a touchpad) scrolled, in lines.
     MouseWheel {
         /// Horizontal lines; positive to the right.

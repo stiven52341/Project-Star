@@ -357,11 +357,12 @@ pub(crate) enum EngineField {
     Size,
     ObliqueAngle,
     ObliqueDepth,
-    /// `follow_z`, `distance`, `turn_speed`, `min_pitch`, `max_pitch` and
-    /// the `_action` fields of `Camera3D`.
+    /// `follow_z`, `distance`, `turn_speed`, `mouse_sensitivity`, `min_pitch`,
+    /// `max_pitch` and the `_action` fields of `Camera3D`.
     FollowZ,
     Distance,
     TurnSpeed,
+    MouseSensitivity,
     MinPitch,
     MaxPitch,
     LeftAction,
@@ -467,6 +468,12 @@ pub(crate) enum EngineMethod {
     PointerY,
     /// `Input.has_pointer()`.
     HasPointer,
+    /// `Input.mouse_motion()`.
+    MouseMotion,
+    /// `Input.capture_mouse(captured)`.
+    CaptureMouse,
+    /// `Input.is_mouse_captured()`.
+    IsMouseCaptured,
     /// `game.quit()`, with the game as its argument.
     Quit,
     /// `game.add_child(node)`, with the game and the node as arguments.

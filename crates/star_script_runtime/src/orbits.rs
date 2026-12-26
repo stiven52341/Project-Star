@@ -9,7 +9,7 @@ use crate::nodes::{self, Host};
 /// looking straight along the vertical, no side of the view is its top.
 const STEEPEST_PITCH: f32 = 1.55;
 
-/// Turns `camera` as its actions say and places it `distance` away from
+/// Turns `camera` as its actions and the captured mouse say and places it `distance` away from
 /// what it follows, which it looks at. The first time it goes there at once.
 ///
 /// Its own `pitch` and `yaw` are how it is turned, so scripts read and set
@@ -46,19 +46,33 @@ pub(crate) fn follow<H: Host>(root: &H::Node, camera: &H::Camera3D, delta: f32) 
 }
 
 /// Turns the camera `node` for `delta` seconds with the actions of `look`,
-/// and keeps its pitch between its stops.
+/// and as far as the captured mouse moved in the frame, and keeps its pitch between its stops.
 fn turn<H: Host>(node: &H::Node, look: &Camera3dFields, delta: f32) {
     let Some(node_3d) = H::as_node_3d(node) else {
         return;
     };
     let turned = H::node_3d(&node_3d);
-    let [right, up] = leaning(look).map(|lean| lean * look.turn_speed.get() * delta);
+    let held = leaning(look);
+    let moved = captured_motion();
+    let [right, up] = [0, 1].map(|axis| {
+        held[axis] * look.turn_speed.get() * delta + moved[axis] * look.mouse_sensitivity.get()
+    });
     turned.yaw.set(turned.yaw.get() - right);
     let pitch = (turned.pitch.get() + up)
         .max(look.min_pitch.get())
         .min(look.max_pitch.get())
         .clamp(-STEEPEST_PITCH, STEEPEST_PITCH);
     turned.pitch.set(pitch);
+}
+
+/// How far the mouse moved in the frame, to the right and up, if the game
+/// has it captured: a free one is for pointing.
+fn captured_motion() -> [f32; 2] {
+    if input::is_mouse_captured() {
+        input::mouse_motion()
+    } else {
+        [0.0, 0.0]
+    }
 }
 
 /// How much the actions of `look` turn it to the right and up, from -1 to 1.
@@ -101,6 +115,8 @@ mod tests {
 
     impl Stage {
         fn new() -> Self {
+            input::capture_mouse(false);
+            input::set_mouse_motion([0.0, 0.0]);
             input::declare_actions(&["look_left", "look_right", "look_up", "look_down"]);
             let root = Rc::new(TestNode::new("Game"));
             let hero = Rc::new(TestNode::new_3d("Hero"));
@@ -197,6 +213,27 @@ mod tests {
             stage.eye.node_3d.pitch.get().to_bits(),
             (-1.0_f32).to_bits()
         );
+    }
+
+    #[test]
+    fn the_mouse_turns_it_the_same_at_any_frame_rate_once_captured() {
+        let stage = Stage::new();
+        stage.look().mouse_sensitivity.set(0.01);
+        input::set_mouse_motion([20.0, 10.0]);
+        let turned = || {
+            let angles = &stage.eye.node_3d;
+            [angles.yaw.get(), angles.pitch.get()]
+        };
+
+        stage.step(0.1);
+        assert_eq!(turned(), [0.0, 0.0]);
+
+        input::capture_mouse(true);
+        stage.step(0.1);
+        stage.step(0.5);
+
+        let [yaw, pitch] = turned();
+        assert!((yaw + 0.4).abs() < 1e-5 && (pitch - 0.2).abs() < 1e-5);
     }
 
     #[test]

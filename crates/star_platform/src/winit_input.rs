@@ -1,6 +1,6 @@
 //! Translation of `winit` input events into [`InputEvent`]s.
 
-use winit::event::{ElementState, KeyEvent, MouseScrollDelta, Touch, WindowEvent};
+use winit::event::{DeviceEvent, ElementState, KeyEvent, MouseScrollDelta, Touch, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
 use crate::input_event::{ButtonState, InputEvent, Key, MouseButton, TouchPhase};
@@ -32,6 +32,18 @@ pub(crate) fn translate_window_event(event: &WindowEvent) -> Option<InputEvent> 
         WindowEvent::MouseWheel { delta, .. } => Some(translate_scroll(*delta)),
         WindowEvent::Touch(touch) => Some(translate_touch(touch)),
         WindowEvent::Focused(false) => Some(InputEvent::FocusLost),
+        _ => None,
+    }
+}
+
+/// The input event behind the event of a device, which arrives without a
+/// window: only how the mouse moved, the rest comes through the window.
+pub(crate) fn translate_device_event(event: &DeviceEvent) -> Option<InputEvent> {
+    match event {
+        DeviceEvent::MouseMotion { delta: (x, y) } => Some(InputEvent::MouseMotion {
+            x: pixels_to_f32(*x),
+            y: pixels_to_f32(*y),
+        }),
         _ => None,
     }
 }

@@ -65,6 +65,11 @@ impl Input {
         &self.mouse
     }
 
+    /// The mouse, to capture its cursor or let it go.
+    pub const fn mouse_mut(&mut self) -> &mut Mouse {
+        &mut self.mouse
+    }
+
     /// Fingers on the touch screen.
     #[must_use]
     pub const fn touches(&self) -> &Touches {
@@ -81,7 +86,7 @@ impl Input {
     /// corner (Y grows downwards): a finger on the screen (the first one
     /// listed in [`Touches`]), or one that left it during this frame, wins
     /// over the mouse cursor. `None` with no finger and the cursor outside
-    /// the window.
+    /// the window or captured.
     #[must_use]
     pub fn pointer(&self) -> Option<Vec2> {
         self.touches
@@ -107,6 +112,7 @@ impl Input {
             }
             InputEvent::CursorMoved { x, y } => self.mouse.move_cursor(Vec2::new(x, y)),
             InputEvent::CursorLeft => self.mouse.leave_window(),
+            InputEvent::MouseMotion { x, y } => self.mouse.move_by(Vec2::new(x, y)),
             InputEvent::MouseWheel { x, y } => self.mouse.scroll(Vec2::new(x, y)),
             InputEvent::Touch { id, phase, x, y } => self.touch(id, phase, Vec2::new(x, y)),
             InputEvent::GamepadConnected { gamepad } => self.gamepads.connect(gamepad),
@@ -247,10 +253,12 @@ mod tests {
         });
         input.apply(InputEvent::CursorMoved { x: 3.0, y: 4.0 });
         input.apply(InputEvent::MouseWheel { x: 0.0, y: -1.0 });
+        input.apply(InputEvent::MouseMotion { x: 2.0, y: 1.0 });
 
         assert!(input.mouse().is_down(MouseButton::Left));
         assert_eq!(input.mouse().position(), Some(Vec2::new(3.0, 4.0)));
         assert_eq!(input.mouse().wheel(), Vec2::new(0.0, -1.0));
+        assert_eq!(input.mouse().motion(), Vec2::new(2.0, 1.0));
 
         input.apply(InputEvent::CursorLeft);
 

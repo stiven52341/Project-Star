@@ -323,6 +323,7 @@ fn camera_3d_slot(camera: &Camera3dFields, field: EngineField) -> Option<Slot<'_
         EngineField::FollowZ => Slot::Float(&camera.follow_z),
         EngineField::Distance => Slot::Float(&camera.distance),
         EngineField::TurnSpeed => Slot::Float(&camera.turn_speed),
+        EngineField::MouseSensitivity => Slot::Float(&camera.mouse_sensitivity),
         EngineField::MinPitch => Slot::Float(&camera.min_pitch),
         EngineField::MaxPitch => Slot::Float(&camera.max_pitch),
         EngineField::LeftAction => Slot::Text(&camera.left_action),
@@ -588,6 +589,15 @@ pub(super) fn call(method: EngineMethod, arguments: &[Value]) -> Result<Value, R
         (EngineMethod::PointerX, []) => Value::Float(pointer().x),
         (EngineMethod::PointerY, []) => Value::Float(pointer().y),
         (EngineMethod::HasPointer, []) => Value::Bool(pointer().is_present),
+        (EngineMethod::MouseMotion, []) => {
+            let [x, y] = input::mouse_motion();
+            vectors::vec2(Vec2Fields::new(x, y))
+        }
+        (EngineMethod::CaptureMouse, [Value::Bool(captured)]) => {
+            input::capture_mouse(*captured);
+            Value::Null
+        }
+        (EngineMethod::IsMouseCaptured, []) => Value::Bool(input::is_mouse_captured()),
         (EngineMethod::Quit, [Value::Game(game)]) => {
             game.engine.quit();
             Value::Null

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
 };
+use winit::window::CursorGrabMode;
 
 const DEFAULT_TITLE: &str = "ProjectStar";
 const DEFAULT_WIDTH: u32 = 1280;
@@ -97,6 +98,27 @@ impl Window {
     pub fn size(&self) -> WindowSize {
         let size = self.native.inner_size();
         WindowSize::new(size.width, size.height)
+    }
+
+    /// Hides the cursor and keeps it in the window, or shows it and lets it
+    /// go. Some systems only hold it still, others only within the window:
+    /// the mouse's motion is reported either way.
+    pub(crate) fn capture_cursor(&self, captured: bool) {
+        let result = if captured {
+            self.native
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| self.native.set_cursor_grab(CursorGrabMode::Confined))
+        } else {
+            self.native.set_cursor_grab(CursorGrabMode::None)
+        };
+        match result {
+            Ok(()) => self.native.set_cursor_visible(!captured),
+            // Left visible: the player would lose it otherwise.
+            Err(error) => {
+                self.native.set_cursor_visible(true);
+                log::warn!("The cursor cannot be captured or freed: {error}");
+            }
+        }
     }
 
     pub(crate) fn request_redraw(&self) {

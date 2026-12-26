@@ -221,6 +221,12 @@ impl<G: Game> WindowEventHandler for Runtime<G> {
         }
     }
 
+    fn captures_cursor(&self) -> bool {
+        self.world
+            .input()
+            .is_some_and(|input| input.mouse().is_captured())
+    }
+
     fn should_exit(&self) -> bool {
         self.game.is_finished()
     }
@@ -344,6 +350,18 @@ mod tests {
 
         let input = runtime.world.input().unwrap();
         assert!(input.keyboard().is_down(Key::Space));
+    }
+
+    #[test]
+    fn the_cursor_is_captured_when_the_game_asks_its_input() {
+        let runtime = runtime(EmptyGame, Input::new(), Schedule::new());
+        assert!(!runtime.captures_cursor());
+
+        let mut input = runtime.world.resource_mut::<Input>().unwrap();
+        input.mouse_mut().set_captured(true);
+        drop(input);
+
+        assert!(runtime.captures_cursor());
     }
 
     #[test]

@@ -23,6 +23,9 @@ pub const DEFAULT_ORBIT_DISTANCE: f32 = 5.0;
 /// Radians a 3D camera turns in a second around the node it follows unless
 /// told otherwise.
 pub const DEFAULT_ORBIT_TURN_SPEED: f32 = 2.5;
+/// Radians a 3D camera turns around the node it follows for each unit the
+/// captured mouse moves unless told otherwise.
+pub const DEFAULT_ORBIT_MOUSE_SENSITIVITY: f32 = 0.003;
 /// The least pitch a 3D camera follows with unless told otherwise: seeing
 /// the node almost from above.
 pub const DEFAULT_ORBIT_MIN_PITCH: f32 = -1.4;
@@ -141,6 +144,9 @@ pub struct CameraOrbit {
     pub offset: Vec3,
     /// The radians its actions turn it in a second; 0 or more.
     pub turn_speed: f32,
+    /// The radians the mouse turns it for each unit it moves while the game
+    /// has it captured; 0 or more.
+    pub mouse_sensitivity: f32,
     /// The least pitch it follows with, in radians: the most from above.
     pub min_pitch: f32,
     /// The greatest pitch it follows with, no less than `min_pitch`.
@@ -165,6 +171,7 @@ impl Default for CameraOrbit {
             smoothing: 0.0,
             offset: Vec3::ZERO,
             turn_speed: DEFAULT_ORBIT_TURN_SPEED,
+            mouse_sensitivity: DEFAULT_ORBIT_MOUSE_SENSITIVITY,
             min_pitch: DEFAULT_ORBIT_MIN_PITCH,
             max_pitch: DEFAULT_ORBIT_MAX_PITCH,
             left_action,
@@ -294,6 +301,8 @@ pub(crate) struct Camera3dData {
     follow_z: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     turn_speed: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mouse_sensitivity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     min_pitch: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -496,6 +505,10 @@ impl Camera3dData {
                 self.turn_speed.unwrap_or(default.turn_speed),
                 "turn 0 or more radians a second",
             )?,
+            mouse_sensitivity: not_negative(
+                self.mouse_sensitivity.unwrap_or(default.mouse_sensitivity),
+                "turn 0 or more radians as the mouse moves",
+            )?,
             min_pitch,
             max_pitch,
             left_action: action(&self.left_action, default.left_action),
@@ -527,6 +540,7 @@ impl Camera3dData {
             follow_y: unless(orbit.offset.y, 0.0),
             follow_z: unless(orbit.offset.z, 0.0),
             turn_speed: unless(orbit.turn_speed, DEFAULT_ORBIT_TURN_SPEED),
+            mouse_sensitivity: unless(orbit.mouse_sensitivity, DEFAULT_ORBIT_MOUSE_SENSITIVITY),
             min_pitch: unless(orbit.min_pitch, DEFAULT_ORBIT_MIN_PITCH),
             max_pitch: unless(orbit.max_pitch, DEFAULT_ORBIT_MAX_PITCH),
             left_action: action(&orbit.left_action, left),
@@ -603,6 +617,7 @@ mod tests {
             "distance = -1.0",
             "smoothing = nan",
             "turn_speed = -2.0",
+            "mouse_sensitivity = nan",
             "follow_z = inf",
             "min_pitch = 0.6",
             "max_pitch = nan",
@@ -676,6 +691,7 @@ mod tests {
                 target: "Hero".to_owned(),
                 distance: 8.0,
                 offset: Vec3::new(0.0, 1.5, 0.0),
+                mouse_sensitivity: 0.01,
                 max_pitch: 0.0,
                 up_action: "tilt_up".to_owned(),
                 ..CameraOrbit::default()
@@ -687,7 +703,7 @@ mod tests {
 
         assert_eq!(
             text,
-            "follow = \"Hero\"\ndistance = 8.0\nfollow_y = 1.5\nmax_pitch = 0.0\n\
+            "follow = \"Hero\"\ndistance = 8.0\nfollow_y = 1.5\nmouse_sensitivity = 0.01\nmax_pitch = 0.0\n\
              up_action = \"tilt_up\"\n"
         );
         assert_eq!(camera_3d(&text).unwrap(), orbiting);

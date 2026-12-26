@@ -404,6 +404,7 @@ fn orbit(look: &Camera3dFields, orbit: &SceneOrbit) {
     look.follow_y.set(follow_y);
     look.follow_z.set(follow_z);
     look.turn_speed.set(orbit.turn_speed);
+    look.mouse_sensitivity.set(orbit.mouse_sensitivity);
     let [min_pitch, max_pitch] = orbit.pitches;
     look.min_pitch.set(min_pitch);
     look.max_pitch.set(max_pitch);

@@ -244,6 +244,12 @@ pub(super) const INPUT_POINTER_METHODS: [(&str, Type); 3] = [
     ("has_pointer", Type::Bool),
 ];
 
+/// The methods of `Input` about the mouse itself: how far it moved, as a
+/// `Vec2`, and whether the game keeps its cursor.
+const INPUT_MOTION_METHOD: &str = "mouse_motion";
+const INPUT_CAPTURE_METHOD: &str = "capture_mouse";
+const INPUT_CAPTURED_METHOD: &str = "is_mouse_captured";
+
 /// The class whose `print` writes to the output.
 pub const DEBUG_CLASS: &str = "Debug";
 /// `Debug.print`, which takes a `string` or a number.
@@ -283,29 +289,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     ));
     classes.add(debug);
 
-    // The game's input actions, declared in the project settings, and where
-    // the player points.
-    let mut input = ClassInfo::new(INPUT_CLASS.to_owned(), ClassOrigin::Native);
-    for (name, return_type) in INPUT_ACTION_METHODS {
-        input.methods.push(native_method(
-            name,
-            &[("action", Type::String)],
-            return_type,
-            true,
-        ));
-    }
-    input.methods.push(native_method(
-        INPUT_AXIS_METHOD,
-        &[("negative", Type::String), ("positive", Type::String)],
-        Type::Float,
-        true,
-    ));
-    for (name, return_type) in INPUT_POINTER_METHODS {
-        input
-            .methods
-            .push(native_method(name, &[], return_type, true));
-    }
-    classes.add(input);
+    add_input_class(classes);
 
     let color = add_color_class(classes);
     let body = add_body_class(classes);
@@ -332,7 +316,7 @@ pub(super) fn add_native_classes(classes: &mut ClassTable) {
     add_vector_classes(classes);
     add_vector_properties(classes);
     add_global_position_methods(classes);
-    add_input_vector_method(classes);
+    add_input_vector_methods(classes);
 
     // What coroutines wait for (seconds of the game, or the next frame),
     // and the game's clock.
@@ -471,15 +455,51 @@ fn add_global_position_methods(classes: &mut ClassTable) {
     }
 }
 
+/// `Input`: the game's input actions, declared in the project settings, where
+/// the player points and whether the mouse is captured.
+fn add_input_class(classes: &mut ClassTable) {
+    let mut input = ClassInfo::new(INPUT_CLASS.to_owned(), ClassOrigin::Native);
+    for (name, return_type) in INPUT_ACTION_METHODS {
+        input.methods.push(native_method(
+            name,
+            &[("action", Type::String)],
+            return_type,
+            true,
+        ));
+    }
+    input.methods.push(native_method(
+        INPUT_AXIS_METHOD,
+        &[("negative", Type::String), ("positive", Type::String)],
+        Type::Float,
+        true,
+    ));
+    for (name, return_type) in INPUT_POINTER_METHODS {
+        input
+            .methods
+            .push(native_method(name, &[], return_type, true));
+    }
+    input.methods.push(native_method(
+        INPUT_CAPTURE_METHOD,
+        &[("captured", Type::Bool)],
+        Type::Void,
+        true,
+    ));
+    input
+        .methods
+        .push(native_method(INPUT_CAPTURED_METHOD, &[], Type::Bool, true));
+    classes.add(input);
+}
+
 /// `Input.vector(left, right, up, down) -> Vec2`: the movement four
-/// actions ask for, never longer than 1.
-fn add_input_vector_method(classes: &mut ClassTable) {
+/// actions ask for, never longer than 1. `Input.mouse_motion() -> Vec2`.
+fn add_input_vector_methods(classes: &mut ClassTable) {
     let (Some(input), Some(vector)) = (classes.find(INPUT_CLASS), classes.find(VEC2_CLASS)) else {
         return;
     };
     let actions = ["left", "right", "up", "down"].map(|action| (action, Type::String));
     let method = native_method(INPUT_VECTOR_METHOD, &actions, Type::Class(vector), true);
-    classes.class_mut(input).methods.push(method);
+    let motion = native_method(INPUT_MOTION_METHOD, &[], Type::Class(vector), true);
+    classes.class_mut(input).methods.extend([method, motion]);
 }
 
 /// `Vec2` and `Vec3`, with the methods only one of them has.
@@ -1061,7 +1081,8 @@ fn add_light_2d_class(classes: &mut ClassTable, node: ClassId, color: ClassId) -
 /// `Camera3D`: a 3D node the game is seen from, when it is the game's
 /// `camera_3d`, in perspective or in a parallel `projection`; a `main` one
 /// becomes it when it enters the game's tree. It can follow a node, turning
-/// around it with the project's actions.
+/// around it with the project's actions
+/// and the captured mouse.
 fn add_camera_3d_class(classes: &mut ClassTable, node_3d: ClassId) -> ClassId {
     let mut camera = ClassInfo::new(CAMERA_3D_CLASS.to_owned(), ClassOrigin::Native);
     camera.base = Some(node_3d);
@@ -1079,6 +1100,7 @@ fn add_camera_3d_class(classes: &mut ClassTable, node_3d: ClassId) -> ClassId {
         native_field("follow_y", Type::Float),
         native_field("follow_z", Type::Float),
         native_field("turn_speed", Type::Float),
+        native_field("mouse_sensitivity", Type::Float),
         native_field("min_pitch", Type::Float),
         native_field("max_pitch", Type::Float),
         native_field("left_action", Type::String),

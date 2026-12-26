@@ -152,6 +152,8 @@ pub struct SceneOrbit {
     pub offset: [f32; 3],
     /// The radians its actions turn it in a second.
     pub turn_speed: f32,
+    /// The radians the captured mouse turns it for each unit it moves.
+    pub mouse_sensitivity: f32,
     /// The least and the greatest pitch it follows with.
     pub pitches: [f32; 2],
     /// The actions that make it look left, right, up and down.

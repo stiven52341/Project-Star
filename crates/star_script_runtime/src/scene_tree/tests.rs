@@ -258,6 +258,7 @@ fn cameras_3d_take_their_projection_and_what_they_follow() {
             smoothing: 0.5,
             offset: [1.0, 2.0, 3.0],
             turn_speed: 4.0,
+            mouse_sensitivity: 0.125,
             pitches: [-1.0, 0.25],
             actions: ["a", "b", "c", "d"].map(str::to_owned),
         },
@@ -278,12 +279,13 @@ fn cameras_3d_take_their_projection_and_what_they_follow() {
         &camera.follow_y,
         &camera.follow_z,
         &camera.turn_speed,
+        &camera.mouse_sensitivity,
         &camera.min_pitch,
         &camera.max_pitch,
     ];
     assert_eq!(
         numbers.map(crate::Field::get),
-        [8.0, 0.5, 1.0, 2.0, 3.0, 4.0, -1.0, 0.25]
+        [8.0, 0.5, 1.0, 2.0, 3.0, 4.0, 0.125, -1.0, 0.25]
     );
     let actions = [
         &camera.left_action,

@@ -395,6 +395,9 @@ const OBLIQUE_DEPTH: f32 = 0.5;
 const ORBIT_DISTANCE: f32 = 5.0;
 /// Radians a new `Camera3D` turns in a second around what it follows.
 const ORBIT_TURN_SPEED: f32 = 2.5;
+/// Radians a new `Camera3D` turns around what it follows for each unit the
+/// captured mouse moves: half a turn in about a thousand pixels.
+const ORBIT_MOUSE_SENSITIVITY: f32 = 0.003;
 /// The pitches a new `Camera3D` turns between around what it follows: from
 /// seeing it almost from above (80 degrees) to seeing it from below (30).
 const ORBIT_PITCHES: [f32; 2] = [-1.4, 0.5];
@@ -434,6 +437,9 @@ pub struct Camera3dFields {
     pub follow_z: Field<f32>,
     /// `turn_speed`: the radians its actions turn it in a second.
     pub turn_speed: Field<f32>,
+    /// `mouse_sensitivity`: the radians it turns for each unit the mouse
+    /// moves, while the game has it captured.
+    pub mouse_sensitivity: Field<f32>,
     /// `min_pitch`: the least pitch it follows with, the most from above.
     pub min_pitch: Field<f32>,
     /// `max_pitch`: the greatest pitch it follows with, the most from below.
@@ -471,6 +477,7 @@ impl Camera3dFields {
             follow_y: Field::new(self.follow_y.get()),
             follow_z: Field::new(self.follow_z.get()),
             turn_speed: Field::new(self.turn_speed.get()),
+            mouse_sensitivity: Field::new(self.mouse_sensitivity.get()),
             min_pitch: Field::new(self.min_pitch.get()),
             max_pitch: Field::new(self.max_pitch.get()),
             left_action: Field::new(self.left_action.get()),
@@ -502,6 +509,7 @@ impl Camera3dFields {
             follow_y: Field::new(0.0),
             follow_z: Field::new(0.0),
             turn_speed: Field::new(ORBIT_TURN_SPEED),
+            mouse_sensitivity: Field::new(ORBIT_MOUSE_SENSITIVITY),
             min_pitch: Field::new(min_pitch),
             max_pitch: Field::new(max_pitch),
             left_action: Field::new("look_left".to_owned()),

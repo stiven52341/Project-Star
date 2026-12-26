@@ -163,6 +163,7 @@ fn camera_3d_number<'a>(look: &'a Camera3dFields, name: &str) -> Option<&'a Fiel
         "follow_y" => &look.follow_y,
         "follow_z" => &look.follow_z,
         "turn_speed" => &look.turn_speed,
+        "mouse_sensitivity" => &look.mouse_sensitivity,
         "min_pitch" => &look.min_pitch,
         "max_pitch" => &look.max_pitch,
         _ => return None,

@@ -8,6 +8,7 @@
 
 #[cfg(target_os = "android")]
 pub mod android;
+mod cursor_capture;
 mod entry;
 mod event_loop;
 mod file_explorer;

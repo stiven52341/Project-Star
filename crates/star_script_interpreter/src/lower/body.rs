@@ -532,6 +532,7 @@ fn camera_field(class: &str, field: &str) -> Option<EngineField> {
         ("Camera3D", "follow_z") => EngineField::FollowZ,
         ("Camera3D", "distance") => EngineField::Distance,
         ("Camera3D", "turn_speed") => EngineField::TurnSpeed,
+        ("Camera3D", "mouse_sensitivity") => EngineField::MouseSensitivity,
         ("Camera3D", "min_pitch") => EngineField::MinPitch,
         ("Camera3D", "max_pitch") => EngineField::MaxPitch,
         ("Camera3D", "left_action") => EngineField::LeftAction,

@@ -133,6 +133,7 @@ fn scene_orbit(orbit: CameraOrbit) -> SceneOrbit {
         smoothing: orbit.smoothing,
         offset: [orbit.offset.x, orbit.offset.y, orbit.offset.z],
         turn_speed: orbit.turn_speed,
+        mouse_sensitivity: orbit.mouse_sensitivity,
         pitches: [orbit.min_pitch, orbit.max_pitch],
         actions: [
             orbit.left_action,

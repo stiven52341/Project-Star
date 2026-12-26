@@ -5,12 +5,14 @@ use star_platform::{ButtonState, MouseButton};
 
 use crate::button_states::ButtonStates;
 
-/// Mouse buttons, cursor position and wheel movement of the current frame.
+/// Mouse buttons, cursor position, motion and wheel movement of the current frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mouse {
     buttons: ButtonStates<{ MouseButton::COUNT }>,
     position: Option<Vec2>,
     wheel: Vec2,
+    motion: Vec2,
+    is_captured: bool,
 }
 
 impl Mouse {
@@ -21,6 +23,8 @@ impl Mouse {
             buttons: ButtonStates::new(),
             position: None,
             wheel: Vec2::ZERO,
+            motion: Vec2::ZERO,
+            is_captured: false,
         }
     }
 
@@ -43,10 +47,36 @@ impl Mouse {
     }
 
     /// Cursor position in physical pixels from the window's top-left corner
-    /// (Y grows downwards), or `None` while the cursor is outside the window.
+    /// (Y grows downwards), or `None` while the cursor is outside the window
+    /// or captured: hidden, it points nowhere.
     #[must_use]
     pub const fn position(&self) -> Option<Vec2> {
-        self.position
+        if self.is_captured {
+            None
+        } else {
+            self.position
+        }
+    }
+
+    /// How far the mouse moved during the current frame, in about pixels:
+    /// positive X to the right, positive Y down. It does not stop when the
+    /// cursor does: captured, or at an edge of the screen.
+    #[must_use]
+    pub const fn motion(&self) -> Vec2 {
+        self.motion
+    }
+
+    /// Whether the game keeps the cursor hidden in its window.
+    #[must_use]
+    pub const fn is_captured(&self) -> bool {
+        self.is_captured
+    }
+
+    /// Hides the cursor and keeps it in the game's window from the end of
+    /// the frame, to play with the mouse's [`motion`](Self::motion), or
+    /// lets it go. It is also free while another window has the focus.
+    pub const fn set_captured(&mut self, captured: bool) {
+        self.is_captured = captured;
     }
 
     /// Lines scrolled during the current frame: positive X to the right,
@@ -77,6 +107,11 @@ impl Mouse {
         self.wheel = self.wheel + lines;
     }
 
+    /// Several motions can arrive in one frame; they add up.
+    pub(crate) fn move_by(&mut self, distance: Vec2) {
+        self.motion = self.motion + distance;
+    }
+
     pub(crate) fn release_all(&mut self) {
         self.buttons.release_all();
     }
@@ -84,6 +119,7 @@ impl Mouse {
     pub(crate) fn end_frame(&mut self) {
         self.buttons.end_frame();
         self.wheel = Vec2::ZERO;
+        self.motion = Vec2::ZERO;
     }
 }
 
@@ -133,6 +169,30 @@ mod tests {
         mouse.end_frame();
 
         assert_eq!(mouse.wheel(), Vec2::ZERO);
+    }
+
+    #[test]
+    fn motion_adds_up_within_a_frame_and_only_lasts_it() {
+        let mut mouse = Mouse::new();
+
+        mouse.move_by(Vec2::new(3.0, -1.0));
+        mouse.move_by(Vec2::new(2.0, 0.5));
+        assert_eq!(mouse.motion(), Vec2::new(5.0, -0.5));
+
+        mouse.end_frame();
+        assert_eq!(mouse.motion(), Vec2::ZERO);
+    }
+
+    #[test]
+    fn a_captured_cursor_points_nowhere_until_it_is_let_go() {
+        let mut mouse = Mouse::new();
+        mouse.move_cursor(Vec2::new(10.0, 20.0));
+
+        mouse.set_captured(true);
+        assert_eq!(mouse.position(), None);
+
+        mouse.set_captured(false);
+        assert_eq!(mouse.position(), Some(Vec2::new(10.0, 20.0)));
     }
 
     #[test]

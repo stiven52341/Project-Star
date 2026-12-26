@@ -1445,9 +1445,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           on at first), with stops up and down (`min_pitch`,
           `max_pitch`). Conformance program `camera_orbit`, and the
           scene of `physics_3d_game`.
-    - [ ] CF5. The mouse: turning the orbit with it, which needs relative
-          mouse movement and a captured cursor in `star_platform`,
-          `star_input` and StarScript (also for 16b's first person).
+    - [x] CF5. The mouse: turning the orbit with it
+          (`mouse_sensitivity`) while the game has it captured, with
+          `Input.mouse_motion()`, `Input.capture_mouse(captured)` and
+          `Input.is_mouse_captured()` (also for 16b's first person).
+          Conformance program `mouse_capture`, and `counting_game`.
     - [ ] CF6. Editor: the fields in the inspector, the dead zone and
           the limits drawn over the 2D scene, and the `look_` actions
           added to a project whose 3D camera follows a node.

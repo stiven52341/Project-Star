@@ -3,14 +3,15 @@
 use star_core::{EngineError, EngineResult};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
+use crate::cursor_capture::CursorCapture;
 use crate::gilrs_input::GamepadEvents;
 use crate::input_event::InputEvent;
 use crate::window::{Window, WindowConfig, WindowSize};
-use crate::winit_input::translate_window_event;
+use crate::winit_input::{translate_device_event, translate_window_event};
 
 /// Receives the window events the engine cares about.
 pub trait WindowEventHandler {
@@ -49,6 +50,13 @@ pub trait WindowEventHandler {
     /// Called for each input event, between frames. By default it is ignored.
     fn on_input(&mut self, _event: InputEvent) {}
 
+    /// Whether the application wants the mouse's cursor hidden and kept in
+    /// the window, checked after each frame. It is let go while another
+    /// window has the focus. By default it is always free.
+    fn captures_cursor(&self) -> bool {
+        false
+    }
+
     /// Whether the application wants to close, checked after each frame.
     /// By default it only closes when the user closes the window.
     fn should_exit(&self) -> bool {
@@ -76,6 +84,7 @@ pub fn run_event_loop(
         window: None,
         suspended: false,
         gamepads: GamepadEvents::new(),
+        cursor: CursorCapture::default(),
         error: None,
     };
     event_loop
@@ -115,6 +124,7 @@ struct WinitAdapter<'handler, H> {
     /// asked for until it gives it back.
     suspended: bool,
     gamepads: Option<GamepadEvents>,
+    cursor: CursorCapture,
     error: Option<EngineError>,
 }
 
@@ -145,6 +155,14 @@ impl<H: WindowEventHandler> WinitAdapter<'_, H> {
     fn poll_gamepads(&mut self) {
         if let Some(gamepads) = &mut self.gamepads {
             gamepads.poll(|event| self.handler.on_input(event));
+        }
+    }
+
+    fn update_cursor(&mut self) {
+        if let Some(window) = &self.window
+            && let Some(captured) = self.cursor.change(self.handler.captures_cursor())
+        {
+            window.capture_cursor(captured);
         }
     }
 
@@ -180,6 +198,10 @@ impl<H: WindowEventHandler> ApplicationHandler for WinitAdapter<'_, H> {
         if !self.window.as_ref().is_some_and(|window| window.is(id)) {
             return;
         }
+        if let WindowEvent::Focused(is_focused) = event {
+            self.cursor.focus_changed(is_focused);
+            self.update_cursor();
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -199,12 +221,22 @@ impl<H: WindowEventHandler> ApplicationHandler for WinitAdapter<'_, H> {
         }
     }
 
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
+        // Some systems also report the mouse while it is another window's.
+        if self.cursor.is_focused()
+            && let Some(input) = translate_device_event(&event)
+        {
+            self.handler.on_input(input);
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.handler.should_exit() {
             event_loop.exit();
             return;
         }
         self.poll_gamepads();
+        self.update_cursor();
         if let Some(window) = self.window.as_ref().filter(|_| !self.suspended) {
             window.request_redraw();
         }

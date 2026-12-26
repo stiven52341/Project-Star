@@ -1,5 +1,5 @@
 //! The state of the game's input, as StarScript's `Input` class sees it: its
-//! actions and where the player points.
+//! actions, where the player points and how the mouse moves.
 //!
 //! `Input.is_down("jump")` is a static call: it has no object to read the
 //! engine's input from. So the generated game copies the state of every
@@ -46,6 +46,8 @@ thread_local! {
     static POINTER: Cell<PointerState> = const {
         Cell::new(PointerState { x: 0.0, y: 0.0, is_present: false })
     };
+    static MOUSE_MOTION: Cell<[f32; 2]> = const { Cell::new([0.0, 0.0]) };
+    static MOUSE_CAPTURED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Sets the actions of the game, all released. Called once, when it starts.
@@ -138,6 +140,31 @@ pub fn pointer() -> PointerState {
     POINTER.with(Cell::get)
 }
 
+/// Sets how far the mouse moved this frame, to the right and up.
+pub fn set_mouse_motion(motion: [f32; 2]) {
+    MOUSE_MOTION.with(|mouse| mouse.set(motion));
+}
+
+/// `Input.mouse_motion()`: how far the mouse moved this frame, to the right
+/// and up, in about pixels.
+#[must_use]
+pub fn mouse_motion() -> [f32; 2] {
+    MOUSE_MOTION.with(Cell::get)
+}
+
+/// `Input.capture_mouse(captured)`: asks for the cursor to be hidden and
+/// kept in the game's window, or let go. The game's loop passes it on at
+/// the end of the frame; console programs have no window to keep it in.
+pub fn capture_mouse(captured: bool) {
+    MOUSE_CAPTURED.with(|mouse| mouse.set(captured));
+}
+
+/// `Input.is_mouse_captured()`: what the game last asked for.
+#[must_use]
+pub fn is_mouse_captured() -> bool {
+    MOUSE_CAPTURED.with(Cell::get)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +247,18 @@ mod tests {
         set_action_state(1, HELD);
 
         assert!((axis("left", "right") - 0.75).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn the_mouse_is_read_back() {
+        assert_eq!(mouse_motion(), [0.0, 0.0]);
+        assert!(!is_mouse_captured());
+
+        set_mouse_motion([3.0, -1.0]);
+        capture_mouse(true);
+
+        assert_eq!(mouse_motion(), [3.0, -1.0]);
+        assert!(is_mouse_captured());
     }
 
     #[test]

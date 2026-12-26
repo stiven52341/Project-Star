@@ -13,11 +13,12 @@ use star_engine::sound_players::listener_of;
 use star_engine::star_audio::{Audio, Reach, VoiceId, hear};
 use star_engine::star_core::EngineResult;
 use star_engine::star_ecs::World;
+use star_engine::star_input::Input;
 use star_engine::star_math::Vec2;
 use star_engine::star_render::{AmbientLight, Camera, Frame};
 use star_script_runtime::nodes::Host;
 
-use crate::input::{share_actions, share_pointer};
+use crate::input::{apply_mouse_capture, share_actions, share_mouse_motion, share_pointer};
 use crate::mirror::{
     engine_color, mirror_nodes, script_camera, sync_bodies, with_script_camera_3d,
 };
@@ -95,6 +96,7 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
     fn update(&mut self, world: &mut World) {
         if let Some(input) = world.input() {
             share_actions(&input, &self.actions);
+            share_mouse_motion(&input);
             share_pointer(
                 &input,
                 &self.shaken_view(world),
@@ -121,6 +123,9 @@ impl<H: Host, S: FnMut(f32) + 'static> Game for EngineGame<H, S> {
             shown_per_view_height(world),
             &mut self.nodes,
         );
+        if let Some(mut input) = world.resource_mut::<Input>() {
+            apply_mouse_capture(&mut input);
+        }
         if let Some(shown) = star_script_runtime::fps::take_request()
             && let Some(mut display) = world.resource_mut::<FpsDisplay>()
         {

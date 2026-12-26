@@ -558,7 +558,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Model` (extends `Node3D`) | `init(name: string, file: string)`; field `file: string`: the `.glb` or `.gltf` of the assets it shows, every mesh and material of it, placed and turned as the node (decision 83). A file that cannot be read is a warning, once, and the node shows nothing. A scene's model is a `[node.model]` (`file = "chars/knight.glb"`) |
 | `SoundPlayer` (extends `Node`) | `init(name: string, sound: string)`; fields `sound: string`: the sound file it plays, `volume: float` (1.0), `looping: bool` (`false`), `play_on_start: bool` (`true`), `group: string` (`""`), `spatial: bool` (`false`): whether it is heard from where it is, quieter with its distance to the camera (as loud as it plays within `near: float` (1.0), silent beyond `far: float` (20.0), fading between them) and panned to the side it is on; `play()`: plays its sound from the beginning (stopping the one it played), `stop()`, `is_playing() -> bool`. A player that plays on start plays the frame it starts, before its `start()`; removing it from the tree stops its sound (decision 87) |
 | `Light` (extends `Node3D`) | `init(name: string, kind: string)`; fields `kind: string`, `color: Color` (white), `intensity` (1.0), `range` (10.0), `angle` (about 0.524 radians: 30°), `blend: float` (0.2), `shadows: bool?` and `shadow_resolution: int?` (`null`: the project's) |
-| `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `projection: string` (`"perspective"`; or `"orthographic"`, `"oblique"`), `fov: float` (about 1.047 radians: 60°), `size: float` (`10.0`), `oblique_angle: float` (about 0.785 radians: 45°), `oblique_depth: float` (`0.5`), `main: bool` (`false`), `follow: string` (`""`: nothing), `distance: float` (`5.0`), `smoothing`, `follow_x`, `follow_y`, `follow_z: float` (`0.0`), `turn_speed: float` (`2.5` radians a second), `min_pitch: float` (`-1.4`), `max_pitch: float` (`0.5`), `left_action`, `right_action`, `up_action`, `down_action: string` (`"look_left"`, `"look_right"`, `"look_up"`, `"look_down"`); `shake(strength: float, seconds: float)` |
+| `Camera3D` (extends `Node3D`) | `init(name: string)`; fields `projection: string` (`"perspective"`; or `"orthographic"`, `"oblique"`), `fov: float` (about 1.047 radians: 60°), `size: float` (`10.0`), `oblique_angle: float` (about 0.785 radians: 45°), `oblique_depth: float` (`0.5`), `main: bool` (`false`), `follow: string` (`""`: nothing), `distance: float` (`5.0`), `smoothing`, `follow_x`, `follow_y`, `follow_z: float` (`0.0`), `turn_speed: float` (`2.5` radians a second), `mouse_sensitivity: float` (`0.003` radians for each unit the mouse moves), `min_pitch: float` (`-1.4`), `max_pitch: float` (`0.5`), `left_action`, `right_action`, `up_action`, `down_action: string` (`"look_left"`, `"look_right"`, `"look_up"`, `"look_down"`); `shake(strength: float, seconds: float)` |
 | `Color` | `init(r: float, g: float, b: float, a: float)`; fields `r`, `g`, `b`, `a: float` |
 | `Vec2` | `init(x: float, y: float)`; fields `x`, `y: float`; `copy() -> Vec2`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec2`, `dot(other: Vec2) -> float`, `distance_to(other: Vec2) -> float`, `lerp(to: Vec2, weight: float) -> Vec2`, `angle() -> float`, `rotated(angle: float) -> Vec2`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT` |
 | `Vec3` | `init(x: float, y: float, z: float)`; fields `x`, `y`, `z: float`; `copy() -> Vec3`, `to_string() -> string`, `length() -> float`, `length_squared() -> float`, `normalized() -> Vec3`, `dot(other: Vec3) -> float`, `distance_to(other: Vec3) -> float`, `lerp(to: Vec3, weight: float) -> Vec3`, `cross(other: Vec3) -> Vec3`; constants `ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `FORWARD`, `BACK` |
@@ -569,7 +569,7 @@ The engine provides them; their names cannot be used for other classes.
 | `Time` | `static async wait(seconds: float)`, `static async next_frame()`: what coroutines wait for (section 7); `static now() -> float`: the seconds of the game so far (the sum of the frames' `delta`s, the clock `wait` counts with); `static delta() -> float`: the seconds of the frame going on, the same `delta` that `update` gets, for code away from `update` (0 before the first frame) |
 | `Decorator` | `before(method: string) -> bool` (`true`), `after(method: string)`: what the program's decorators redefine (see “Decorators”) |
 | `Body` | no `init`: `static circle(kind: string, radius: float) -> Body`, `static rectangle(kind: string, width: float, height: float) -> Body`, `static capsule(kind: string, height: float, radius: float) -> Body`, `static sphere(kind: string, radius: float) -> Body`, `static box(kind: string, width: float, height: float, depth: float) -> Body`, `static mesh(kind: string) -> Body`; fields `kind`, `shape: string`, `radius` (0.5), `width`, `height`, `depth` (1.0), `offset_x`, `offset_y`, `offset_z` (0.0), `gravity_scale` (1.0), `friction` (0.5), `bounciness` (0.0), `density` (1.0), `velocity_x`, `velocity_y`, `velocity_z: float` (0.0), `velocity: Vec2` and `velocity_3d: Vec3` (those velocities as vectors), `fixed_rotation`, `sensor: bool` (`false`); `apply_impulse(x: float, y: float)`, `apply_impulse_3d(x: float, y: float, z: float)`, `touching() -> [Node]`, `just_touched() -> [Node]`, `just_separated() -> [Node]`, `on_floor() -> bool`, `on_wall() -> bool`, `on_ceiling() -> bool` |
-| `Input` | `static is_down(action: string) -> bool`, `static just_pressed(action: string) -> bool`, `static just_released(action: string) -> bool`, `static strength(action: string) -> float`, `static axis(negative: string, positive: string) -> float`, `static vector(left: string, right: string, up: string, down: string) -> Vec2`: `axis(left, right)` and `axis(down, up)` (`+y` is up) as a new vector, shortened to length 1 if longer, so moving diagonally is not faster; `static pointer_x() -> float`, `static pointer_y() -> float`, `static has_pointer() -> bool` |
+| `Input` | `static is_down(action: string) -> bool`, `static just_pressed(action: string) -> bool`, `static just_released(action: string) -> bool`, `static strength(action: string) -> float`, `static axis(negative: string, positive: string) -> float`, `static vector(left: string, right: string, up: string, down: string) -> Vec2`: `axis(left, right)` and `axis(down, up)` (`+y` is up) as a new vector, shortened to length 1 if longer, so moving diagonally is not faster; `static pointer_x() -> float`, `static pointer_y() -> float`, `static has_pointer() -> bool`; `static mouse_motion() -> Vec2`: how far the mouse moved in this frame; `static capture_mouse(captured: bool)`, `static is_mouse_captured() -> bool` |
 
 **A game is a class that extends `Game`**:
 
@@ -858,7 +858,7 @@ add_child(eye)
   `layer`, `pixelated`, `color`, `columns`, `rows`, `frame`; a mesh's or a
   light's numbers and `color`; a camera's `view_height`, `smoothing`, `follow_x`, `follow_y`,
   `dead_zone_width`, `dead_zone_height`, `projection`, `fov`, `size`, `oblique_angle`,
-  `oblique_depth`, `distance`, `follow_z`, `turn_speed`, `min_pitch` or `max_pitch`) or else
+  `oblique_depth`, `distance`, `follow_z`, `turn_speed`, `mouse_sensitivity`, `min_pitch` or `max_pitch`) or else
   an `export` field of its class. Keys take the values scenes give fields:
   `true`/`false`, whole numbers, decimals, texts, colors (`[r, g, b,
   a]`) and vectors (`[x, y]`, `[x, y, z]`); all the keys of a track are of
@@ -1304,7 +1304,9 @@ class World3D extends Game {
   `up_action` and `down_action` turn it to look that way, `turn_speed`
   radians a second, less with a stick that leans a little; swap two of
   them to turn the other way round, and an action the project does not
-  have never turns it. They change the camera's own `yaw` and `pitch`,
+  have never turns it. The mouse turns it too, `mouse_sensitivity`
+  radians for each unit it moves (`0.0` for never), only while the game
+  has it captured (`Input.capture_mouse(true)`). They change the camera's own `yaw` and `pitch`,
   which scripts can set too, and which are relative to its parent: a
   camera under a car turns with it. The pitch stays between `min_pitch`
   (negative: from above) and `max_pitch`, never straight up or down.
@@ -1417,6 +1419,30 @@ x += Input.axis("left", "right") * speed * delta
 override func update(delta: float) {
     if Input.just_pressed("shoot") && Input.has_pointer() {
         shoot_at(Input.pointer_x(), Input.pointer_y())
+    }
+}
+```
+- **The mouse itself**, to look around with it: `Input.mouse_motion()` is
+  how far it moved in this frame, to the right (`x`) and up (`y`), in
+  about pixels. It is already a distance, so it is not multiplied by
+  `delta`. `Input.capture_mouse(true)` hides the cursor and keeps it in
+  the window from the end of the frame, so the mouse can move without
+  end, and `Input.capture_mouse(false)` lets it go;
+  `Input.is_mouse_captured()` is what the game last asked for. A captured
+  cursor points nowhere (`has_pointer()` is false without a finger). The
+  cursor is also free while another window has the focus, and captured
+  again when the game's has it back. Nothing lets it go by itself: give
+  the player an action for it. Phones and tablets have no cursor to
+  capture; their fingers still work.
+
+```
+override func start() {
+    Input.capture_mouse(true)
+}
+
+override func update(delta: float) {
+    if Input.just_pressed("pause") {
+        Input.capture_mouse(!Input.is_mouse_captured())
     }
 }
 ```

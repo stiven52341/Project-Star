@@ -266,11 +266,26 @@ impl Body<'_> {
     /// state; the same for `just_pressed` and `just_released`. Action names
     /// written as text are passed as they are: the game loop never allocates
     /// memory to ask for an action. `axis` and `vector` are functions of
-    /// the runtime, and the pointer's methods read a field of the pointer's
-    /// state.
+    /// the runtime, as those of the mouse, and the pointer's methods read a
+    /// field of the pointer's state.
     fn input_call(&self, callee: &Expr, method: &str, arguments: &[Expr]) -> Result<String> {
         if let Some(field) = pointer_field(method) {
             return Ok(format!("{RUNTIME}::input::pointer().{field}"));
+        }
+        match (method, arguments) {
+            ("mouse_motion", []) => {
+                return Ok(format!(
+                    "{{ let [x_, y_] = {RUNTIME}::input::mouse_motion(); crate::classes::Vec2::new(x_, y_) }}"
+                ));
+            }
+            ("is_mouse_captured", []) => {
+                return Ok(format!("{RUNTIME}::input::is_mouse_captured()"));
+            }
+            ("capture_mouse", [captured]) => {
+                let captured = self.value_as(captured, &Type::Bool)?;
+                return Ok(format!("{RUNTIME}::input::capture_mouse({captured})"));
+            }
+            _ => {}
         }
         match arguments {
             [left, right, up, down] => {

@@ -19,6 +19,11 @@ class CountingGame extends Game {
         if Input.has_pointer() && Input.pointer_x() + Input.pointer_y() > 1000000.0 {
             Debug.print("far away")
         }
+        // The window captures the cursor for a frame, if it has the focus.
+        Input.capture_mouse(frames == 1)
+        if Input.is_mouse_captured() {
+            Debug.print("mouse captured")
+        }
         beep?.play()
         Audio.set_volume(Audio.volume())
         if frames == 3 {
