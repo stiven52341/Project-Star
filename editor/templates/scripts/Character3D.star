@@ -3,8 +3,8 @@
 // with jump only while it stands on a floor. Gravity pulls it down.
 // What it looks like goes in 3D nodes under it, which turn to face where it
 // walks. The character itself never turns, so its camera can be under it too.
-// Without a body of its own it makes a capsule two units tall that does not
-// tip over and does not stick to walls.
+// Without a body of its own it makes a "character" one: a capsule two units
+// tall that slides along walls and climbs slopes and steps.
 class Character3D extends Node3D {
     // How fast it walks, in units a second.
     export var speed = 5.0
@@ -17,10 +17,7 @@ class Character3D extends Node3D {
 
     override func start() {
         if body == null {
-            const capsule = Body.capsule("dynamic", 2.0, 0.5)
-            capsule.fixed_rotation = true
-            capsule.friction = 0.0
-            body = capsule
+            body = Body.capsule("character", 2.0, 0.5)
         }
     }
 

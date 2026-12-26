@@ -41,6 +41,9 @@ use crate::project::{ProjectDimension, read_sound_groups};
 use crate::style::PROPERTY_SPACING;
 use crate::texts;
 
+/// The slopes a character may stand on, in degrees: a wall is none.
+const STEEPEST_SLOPES: std::ops::RangeInclusive<f32> = 0.0..=89.0;
+
 /// What the inspector edits a node with: the project's kind and the
 /// images of the assets folder, to choose from.
 pub(super) struct NodeContext<'context> {
@@ -1083,15 +1086,33 @@ fn replace_if_valid<Value: PartialEq>(value: &mut Value, new: Option<Value>) -> 
 /// What 2D and 3D bodies share: everything but their shape.
 fn edit_body_settings<Shape>(ui: &mut egui::Ui, body: &mut BodySettings<Shape>) -> bool {
     let texts = texts::current();
-    let choices = [BodyKind::Dynamic, BodyKind::Static, BodyKind::Kinematic]
-        .map(|kind| (kind, texts.body_kind_name(kind)));
-    choice_row(ui, texts.body_kind, &mut body.kind, &choices)
+    let choices = [
+        BodyKind::Dynamic,
+        BodyKind::Static,
+        BodyKind::Kinematic,
+        BodyKind::Character,
+    ]
+    .map(|kind| (kind, texts.body_kind_name(kind)));
+    let changed = choice_row(ui, texts.body_kind, &mut body.kind, &choices)
         | number_row(ui, texts.gravity_scale, &mut body.gravity_scale)
         | number_from_row(ui, texts.friction, &mut body.friction, 0.0)
         | number_from_row(ui, texts.bounciness, &mut body.bounciness, 0.0)
         | number_from_row(ui, texts.density, &mut body.density, MIN_SIZE)
-        | checkbox_row(ui, texts.sensor, &mut body.is_sensor)
-        | checkbox_row(ui, texts.fixed_rotation, &mut body.fixed_rotation)
+        | checkbox_row(ui, texts.sensor, &mut body.is_sensor);
+    // Nothing turns a character, and only characters walk.
+    changed
+        | if body.kind == BodyKind::Character {
+            edit_walk(ui, body)
+        } else {
+            checkbox_row(ui, texts.fixed_rotation, &mut body.fixed_rotation)
+        }
+}
+
+/// The slopes and steps a character climbs.
+fn edit_walk<Shape>(ui: &mut egui::Ui, body: &mut BodySettings<Shape>) -> bool {
+    let texts = texts::current();
+    angle_slider_row(ui, texts.max_slope(), &mut body.max_slope, STEEPEST_SLOPES)
+        | number_from_row(ui, texts.step_height(), &mut body.step_height, 0.0)
 }
 
 #[cfg(test)]

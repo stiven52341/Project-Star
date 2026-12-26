@@ -1401,7 +1401,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
       2026-11-25; mostly after Godot's nodes and templates). Each is an
       engine node or a class the editor offers, usable from StarScript and
       blueprints, and editable like any other:
-  - [ ] 16a Character controllers: a body that moves and slides along
+  - [x] 16a Character controllers: a body that moves and slides along
         walls and floors (Godot's `CharacterBody2D`/`3D` and
         `move_and_slide`), knowing if it is on the floor, a wall or the
         ceiling, with slopes and steps. Plan agreed with the owner on
@@ -1418,9 +1418,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           `"character"`, `max_slope` and `step_height` of `Body`
           (conformance program `bodies`, and `character_game`, played
           both ways in a window), and the same fields in scene files.
-    - [ ] CC4. The editor: the kind and its fields in the inspector and
+    - [x] CC4. The editor: the kind and its fields in the inspector and
           the "Physics" menu, and the movement script templates with
-          characters.
+          characters (scripts already copied into a project stay as they
+          are).
   - [ ] 16b Ready players: `Player2D` (top-down and platformer, with
         jump, gravity and the project's actions) and `Player3D` (first and
         third person, with a mouse/stick camera), each with physics or

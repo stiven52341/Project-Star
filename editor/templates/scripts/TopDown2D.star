@@ -1,7 +1,8 @@
 // A character seen from above: it walks in eight directions with the actions
 // left, right, up and down, no faster diagonally, and stops when they are
 // released. Nothing pulls it down. Its image goes in a Sprite under it.
-// Without a body of its own it makes a capsule that does not turn.
+// Without a body of its own it makes a "character" one: a capsule that slides
+// along walls.
 class TopDown2D extends Node {
     // How fast it walks, in units a second.
     export var speed = 4.0
@@ -12,9 +13,7 @@ class TopDown2D extends Node {
 
     override func start() {
         if body == null {
-            const capsule = Body.capsule("dynamic", 1.0, 0.25)
-            capsule.fixed_rotation = true
-            body = capsule
+            body = Body.capsule("character", 1.0, 0.25)
         }
         const solid = body
         if solid != null {

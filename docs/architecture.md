@@ -309,7 +309,8 @@ Tools:   star_script ── StarScript → Rust compiler (no dependencies; the
   (`scene_editor/body_fit.rs`) sizes a 3D box, sphere or capsule around
   the bounds of the node's mesh shape or model (read from its file), and
   centers it on them; its “Physics” menu creates static, rigid and kinematic
-  bodies and areas (static sensors, which detect every kind of body).
+  bodies, characters (in a capsule, as the movement scripts make them; the
+  inspector edits their steepest slope and step height) and areas (static sensors, which detect every kind of body).
   Nodes may have `tags = ["enemy", …]` (the `Tags` component in worlds).
   Unknown fields are errors, so typos are not silently ignored. Scenes keep
   names, classes, transforms, sprites, bodies, meshes and lights; other
@@ -860,9 +861,8 @@ of the StarScript compiler and of the project check stay in English:
    `right` and jumps with `jump` (Space, the gamepad's lower button) only
    while `on_floor()` (decision 99); `TopDown2D` walks in eight directions
    with `Input.vector`, without gravity. Each makes its own body in
-   `start` if its node has none (a dynamic capsule that does not turn; the
-   platformer's without friction, so it does not stick to walls), and its
-   image goes in a `Sprite` under it (an empty `Sprite` would warn of its
+   `start` if its node has none (a capsule of the kind `"character"`,
+   decision 102), and its image goes in a `Sprite` under it (an empty `Sprite` would warn of its
    missing image). `Character3D`, for 3D projects, walks as the game's
    `camera_3d` sees the directions (its own turn without one), jumps as
    the platformer does, and turns the 3D nodes under it, cameras aside,

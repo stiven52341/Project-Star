@@ -202,23 +202,38 @@ pub(super) enum NodeTemplate {
     Body(BodyTemplate),
 }
 
-/// The bodies “Create” offers under “Physics”: each one a node with a body
-/// of one unit, in the project's space.
+/// How tall a new character is in 2D, in world units, as those the movement
+/// scripts make.
+const CHARACTER_HEIGHT: f32 = 1.0;
+/// How tall a new character is in 3D.
+const CHARACTER_HEIGHT_3D: f32 = 2.0;
+
+/// The bodies “Create” offers under “Physics”: each one a node with a body,
+/// in the project's space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BodyTemplate {
     /// Never moves: floors, walls.
     Static,
     /// Moved by the simulation: falls, bounces, is pushed.
     Rigid,
-    /// Moved only by the game: platforms, doors, characters.
+    /// Moved only by the game: platforms, doors.
     Kinematic,
+    /// Walks as a script tells it, sliding along what it meets: players,
+    /// enemies.
+    Character,
     /// Detects what enters it, without stopping anything: a sensor.
     Area,
 }
 
 impl BodyTemplate {
     /// Every one, in the menu's order.
-    pub(super) const ALL: [Self; 4] = [Self::Static, Self::Rigid, Self::Kinematic, Self::Area];
+    pub(super) const ALL: [Self; 5] = [
+        Self::Static,
+        Self::Rigid,
+        Self::Kinematic,
+        Self::Character,
+        Self::Area,
+    ];
 
     fn label(self) -> &'static str {
         let texts = texts::current();
@@ -226,6 +241,7 @@ impl BodyTemplate {
             Self::Static => texts.static_body,
             Self::Rigid => texts.rigid_body,
             Self::Kinematic => texts.kinematic_body,
+            Self::Character => texts.character_body,
             Self::Area => texts.area,
         }
     }
@@ -238,10 +254,30 @@ impl BodyTemplate {
             Self::Static | Self::Area => BodyKind::Static,
             Self::Rigid => BodyKind::Dynamic,
             Self::Kinematic => BodyKind::Kinematic,
+            Self::Character => BodyKind::Character,
         };
         let mut settings = BodySettings::new(kind, shape);
         settings.is_sensor = self == Self::Area;
         settings
+    }
+
+    /// Its body in a 2D project: characters stand in a capsule, as the
+    /// movement scripts make them, and the others are a square.
+    fn body(self) -> Option<BodySettings> {
+        let shape = match self {
+            Self::Character => Shape2d::capsule(CHARACTER_HEIGHT, CHARACTER_HEIGHT / 4.0),
+            _ => Shape2d::rectangle(Vec2::ONE),
+        };
+        shape.ok().map(|shape| self.settings(shape))
+    }
+
+    /// Its body in a 3D project: a capsule or a box.
+    fn body_3d(self) -> Option<BodySettings<Shape3d>> {
+        let shape = match self {
+            Self::Character => Shape3d::capsule(CHARACTER_HEIGHT_3D, CHARACTER_HEIGHT_3D / 4.0),
+            _ => Shape3d::cuboid(Vec3::ONE),
+        };
+        shape.ok().map(|shape| self.settings(shape))
     }
 }
 
@@ -357,16 +393,8 @@ impl NodeTemplate {
             }
             Self::Bone2D => node.bone = Some(Bone2dNode::default()),
             Self::Body(body) => match dimension {
-                ProjectDimension::TwoD => {
-                    node.body = Shape2d::rectangle(Vec2::ONE)
-                        .ok()
-                        .map(|shape| body.settings(shape));
-                }
-                ProjectDimension::ThreeD => {
-                    node.body_3d = Shape3d::cuboid(Vec3::ONE)
-                        .ok()
-                        .map(|shape| body.settings(shape));
-                }
+                ProjectDimension::TwoD => node.body = body.body(),
+                ProjectDimension::ThreeD => node.body_3d = body.body_3d(),
             },
             _ => {}
         }
@@ -548,6 +576,20 @@ mod tests {
             Some(BodyKind::Kinematic)
         );
         assert!(!door.body_3d.is_some_and(|body| body.is_sensor));
+    }
+
+    #[test]
+    fn new_characters_stand_in_a_capsule() {
+        let hero = NodeTemplate::Body(BodyTemplate::Character);
+
+        let flat = hero.build("Hero".to_owned(), ProjectDimension::TwoD, &[]);
+        let deep = hero.build("Hero".to_owned(), ProjectDimension::ThreeD, &[]);
+
+        let (flat, deep) = (flat.body.unwrap(), deep.body_3d.unwrap());
+        assert_eq!(flat.kind, BodyKind::Character);
+        assert_eq!(flat.shape, Shape2d::capsule(1.0, 0.25).unwrap());
+        assert_eq!(deep.kind, BodyKind::Character);
+        assert_eq!(deep.shape, Shape3d::capsule(2.0, 0.5).unwrap());
     }
 
     #[test]

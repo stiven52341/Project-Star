@@ -106,6 +106,16 @@ impl Texts {
         self.pick("From the sprite", "La del sprite")
     }
 
+    /// The steepest slope a character stands on.
+    pub(crate) const fn max_slope(&self) -> &'static str {
+        self.pick("Steepest slope", "Pendiente máxima")
+    }
+
+    /// The highest step a character climbs.
+    pub(crate) const fn step_height(&self) -> &'static str {
+        self.pick("Step height", "Altura de escalón")
+    }
+
     pub(crate) const fn body_kind_name(&self, kind: BodyKind) -> &'static str {
         match kind {
             BodyKind::Dynamic => self.pick("Dynamic", "Dinámico"),
