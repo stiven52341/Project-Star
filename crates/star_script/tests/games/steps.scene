@@ -1,0 +1,46 @@
+format = 1
+
+[[node]]
+name = "Level"
+
+[[node]]
+name = "Ground"
+parent = 0
+position = [0.0, -0.5]
+
+[node.body]
+kind = "static"
+shape = "rectangle"
+size = [40.0, 1.0]
+
+[[node]]
+name = "Step"
+parent = 0
+position = [3.0, 0.2]
+
+[node.body]
+kind = "static"
+shape = "rectangle"
+size = [2.0, 0.4]
+
+[[node]]
+name = "Wall"
+parent = 0
+position = [4.5, 2.0]
+
+[node.body]
+kind = "static"
+shape = "rectangle"
+size = [1.0, 4.0]
+
+[[node]]
+name = "Hero"
+parent = 0
+position = [0.0, 1.1]
+
+[node.body]
+kind = "character"
+shape = "capsule"
+height = 2.0
+radius = 0.5
+step_height = 0.5

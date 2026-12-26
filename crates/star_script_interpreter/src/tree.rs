@@ -426,6 +426,8 @@ pub(crate) enum EngineField {
     Friction,
     Bounciness,
     Density,
+    MaxSlope,
+    StepHeight,
     VelocityX,
     VelocityY,
     VelocityZ,

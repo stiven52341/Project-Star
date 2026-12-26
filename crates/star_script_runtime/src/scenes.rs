@@ -312,7 +312,7 @@ pub struct SceneSoundPlayer {
 /// use.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneBody {
-    /// `"dynamic"`, `"static"` or `"kinematic"`.
+    /// `"dynamic"`, `"static"`, `"kinematic"` or `"character"`.
     pub kind: String,
     /// `"circle"`, `"rectangle"` or `"capsule"` in 2D; `"sphere"`, `"box"`,
     /// `"capsule"` or `"mesh"` in 3D.
@@ -337,6 +337,10 @@ pub struct SceneBody {
     pub bounciness: f32,
     /// Mass per square world unit.
     pub density: f32,
+    /// The steepest slope a character stands on, in radians.
+    pub max_slope: f32,
+    /// The highest step a character climbs.
+    pub step_height: f32,
     /// Whether it only detects what overlaps it.
     pub sensor: bool,
 }

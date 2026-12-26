@@ -1414,8 +1414,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           steps it climbs (`step_height`), staying on the floor when it
           goes down, moving platforms that carry it, and pushing dynamic
           bodies by its mass.
-    - [ ] CC3. StarScript, compiled and interpreted, with a conformance
-          program, and the new fields in scene files.
+    - [x] CC3. StarScript, compiled and interpreted: the kind
+          `"character"`, `max_slope` and `step_height` of `Body`
+          (conformance program `bodies`, and `character_game`, played
+          both ways in a window), and the same fields in scene files.
     - [ ] CC4. The editor: the kind and its fields in the inspector and
           the "Physics" menu, and the movement script templates with
           characters.

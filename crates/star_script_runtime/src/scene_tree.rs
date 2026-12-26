@@ -130,6 +130,8 @@ fn build_node<H: Host>(node: &SceneNode) -> Result<H::Node, String> {
         body.friction.set(solid.friction);
         body.bounciness.set(solid.bounciness);
         body.density.set(solid.density);
+        body.max_slope.set(solid.max_slope);
+        body.step_height.set(solid.step_height);
         body.sensor.set(solid.sensor);
         fields.body.set(Some(H::new_body(body)));
     }

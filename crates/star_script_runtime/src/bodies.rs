@@ -10,13 +10,17 @@ use crate::{Field, List};
 
 /// The friction of a new body's surface.
 const FRICTION: f32 = 0.5;
+/// The steepest slope a new character stands on, in radians: 45 degrees.
+pub const MAX_SLOPE: f32 = std::f32::consts::FRAC_PI_4;
+/// The highest step a new character climbs, in world units.
+pub const STEP_HEIGHT: f32 = 0.3;
 /// The half size of the shapes that do not use it, so they are 1 across.
 const UNUSED_RADIUS: f32 = 0.5;
 
 /// The fields of a body: the public ones, the impulses given during the
 /// frame, and what it touched in the last one.
 pub struct BodyFields<H: Host> {
-    /// `kind`: `"dynamic"`, `"static"` or `"kinematic"`.
+    /// `kind`: `"dynamic"`, `"static"`, `"kinematic"` or `"character"`.
     pub kind: Field<String>,
     /// `shape`: `"circle"`, `"rectangle"` or `"capsule"` in 2D, `"sphere"`,
     /// `"box"`, `"capsule"` or `"mesh"` in 3D.
@@ -43,6 +47,10 @@ pub struct BodyFields<H: Host> {
     pub bounciness: Field<f32>,
     /// `density`
     pub density: Field<f32>,
+    /// `max_slope`: the steepest slope a character stands on, in radians.
+    pub max_slope: Field<f32>,
+    /// `step_height`: the highest step a character climbs.
+    pub step_height: Field<f32>,
     /// `velocity_x`
     pub velocity_x: Field<f32>,
     /// `velocity_y`
@@ -66,7 +74,8 @@ type Contacts<H> = RefCell<Vec<<H as Host>::WeakNode>>;
 /// The kinds of surface a body touches after the last frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Surfaces {
-    /// `on_floor()`: it stands on something no steeper than 45 degrees.
+    /// `on_floor()`: it stands on something no steeper than 45 degrees,
+    /// or than a character's `max_slope`.
     pub floor: bool,
     /// `on_wall()`: something pushes it sideways.
     pub wall: bool,
@@ -102,6 +111,8 @@ impl<H: Host> BodyFields<H> {
         copy.friction.set(self.friction.get());
         copy.bounciness.set(self.bounciness.get());
         copy.density.set(self.density.get());
+        copy.max_slope.set(self.max_slope.get());
+        copy.step_height.set(self.step_height.get());
         copy.velocity_x.set(self.velocity_x.get());
         copy.velocity_y.set(self.velocity_y.get());
         copy.velocity_z.set(self.velocity_z.get());
@@ -177,6 +188,8 @@ impl<H: Host> BodyFields<H> {
             friction: Field::new(FRICTION),
             bounciness: Field::new(0.0),
             density: Field::new(1.0),
+            max_slope: Field::new(MAX_SLOPE),
+            step_height: Field::new(STEP_HEIGHT),
             velocity_x: Field::new(0.0),
             velocity_y: Field::new(0.0),
             velocity_z: Field::new(0.0),
@@ -286,6 +299,18 @@ mod tests {
         assert_eq!(cuboid.shape.get(), "box");
         assert!((cuboid.depth.get() - 3.0).abs() < f32::EPSILON);
         assert!((cuboid.friction.get() - FRICTION).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn copies_keep_how_characters_walk() {
+        let body = BodyFields::<TestHost>::capsule("character".to_owned(), 2.0, 0.5);
+        body.max_slope.set(0.5);
+        body.step_height.set(0.75);
+
+        let copy = body.copy();
+
+        assert!((copy.max_slope.get() - 0.5).abs() < f32::EPSILON);
+        assert!((copy.step_height.get() - 0.75).abs() < f32::EPSILON);
     }
 
     #[test]

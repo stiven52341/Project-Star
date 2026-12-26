@@ -186,6 +186,8 @@ pub fn scene_body(body: &ScriptBody<'_>) -> SceneBody {
         friction: body.friction,
         bounciness: body.bounciness,
         density: body.density,
+        max_slope: body.max_slope,
+        step_height: body.step_height,
         sensor: body.sensor,
     }
 }

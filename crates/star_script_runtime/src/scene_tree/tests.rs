@@ -329,6 +329,8 @@ fn bodies_take_the_scene_s_surface() {
         friction: 0.1,
         bounciness: 0.9,
         density: 2.0,
+        max_slope: 0.5,
+        step_height: 0.75,
         sensor: false,
     });
 
@@ -338,6 +340,8 @@ fn bodies_take_the_scene_s_surface() {
     assert_eq!(body.shape.get(), "circle");
     assert!((body.bounciness.get() - 0.9).abs() < f32::EPSILON);
     assert!(body.fixed_rotation.get());
+    assert!((body.max_slope.get() - 0.5).abs() < f32::EPSILON);
+    assert!((body.step_height.get() - 0.75).abs() < f32::EPSILON);
 }
 
 #[test]

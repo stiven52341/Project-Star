@@ -603,7 +603,8 @@ OS ──winit──▶ star_platform (InputEvent) ──▶ star_input::Input (
   another shape is an error), its `offset` (where the shape's center is
   from the node, `[x, y]`; `with_offset` on shapes, stretched with the
   node's scale, decision 84) and, only when they are not the defaults,
-  `gravity_scale`, `fixed_rotation`, `friction`, `bounciness`, `density`
+  `gravity_scale`, `fixed_rotation`, `friction`, `bounciness`, `density`,
+  `max_slope` and `step_height` (of characters)
   and `sensor`.
 - **Sprite shapes** (decision 86): `star_scene::shaped_by_sprite` gives
   a 2D body the shape of the image the engine brings that its node's

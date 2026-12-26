@@ -42,7 +42,7 @@ pub const DEFAULT_SIZE: f32 = 1.0;
 /// do during its frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScriptBody<'a> {
-    /// [`DYNAMIC`], [`STATIC`] or [`KINEMATIC`].
+    /// [`DYNAMIC`], [`STATIC`], [`KINEMATIC`] or [`CHARACTER`].
     pub kind: &'a str,
     /// [`CIRCLE`], [`RECTANGLE`] or [`CAPSULE`] in 2D; [`SPHERE`], [`BOX`],
     /// [`CAPSULE`] or [`MESH`] in 3D.
@@ -67,6 +67,10 @@ pub struct ScriptBody<'a> {
     pub bounciness: f32,
     /// Mass per square (2D) or cubic (3D) world unit.
     pub density: f32,
+    /// The steepest slope a character stands on, in radians.
+    pub max_slope: f32,
+    /// The highest step a character climbs.
+    pub step_height: f32,
     /// Whether it only detects what overlaps it.
     pub sensor: bool,
     /// The velocity the script's `Body` has, in world units per second
@@ -168,6 +172,8 @@ impl ScriptBody<'static> {
             friction: settings.friction,
             bounciness: settings.bounciness,
             density: settings.density,
+            max_slope: settings.max_slope,
+            step_height: settings.step_height,
             sensor: settings.is_sensor,
             velocity: Vec3::ZERO,
             impulse: Vec3::ZERO,
@@ -248,6 +254,8 @@ impl ScriptBody<'_> {
             friction: self.friction,
             bounciness: self.bounciness,
             density: self.density,
+            max_slope: self.max_slope,
+            step_height: self.step_height,
             is_sensor: self.sensor,
             ..BodySettings::new(kind, shape)
         };
@@ -280,6 +288,8 @@ mod tests {
         for (kind, shape) in kinds.into_iter().zip(shapes) {
             let mut settings = BodySettings::new(kind, shape);
             settings.bounciness = 0.7;
+            settings.max_slope = 0.5;
+            settings.step_height = 0.1;
             settings.is_sensor = true;
 
             let body = ScriptBody::from_settings(&settings);
@@ -354,6 +364,14 @@ mod tests {
             },
             ScriptBody {
                 density: -1.0,
+                ..body
+            },
+            ScriptBody {
+                max_slope: 2.0,
+                ..body
+            },
+            ScriptBody {
+                step_height: -1.0,
                 ..body
             },
         ];

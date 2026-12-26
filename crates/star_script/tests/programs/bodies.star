@@ -34,6 +34,15 @@ class Main {
         standing.offset_y = 1.0
         Debug.print(standing.offset_x.to_string() + " " + standing.offset_y.to_string() + " " + standing.offset_z.to_string())
 
+        // A character has the slopes and steps it climbs; copies keep them.
+        const walker = Body.capsule("character", 2.0, 0.5)
+        Debug.print(walker.kind + " " + (walker.max_slope > 0.785 && walker.max_slope < 0.786).to_string() + " " + walker.step_height.to_string())
+        walker.max_slope = 0.5
+        walker.step_height = 0.25
+        const twin = walker.copy()
+        twin.step_height += 0.5
+        Debug.print(twin.max_slope.to_string() + " " + twin.step_height.to_string() + " " + walker.step_height.to_string())
+
         // Outside a game nothing is simulated: no floor, wall or ceiling.
         Debug.print(standing.on_floor().to_string() + " " + standing.on_wall().to_string() + " " + standing.on_ceiling().to_string())
 

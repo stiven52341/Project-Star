@@ -6,5 +6,7 @@ dynamic circle 0.25
 2.0 capsule
 static mesh
 0.0 1.0 0.0
+character true 0.3
+0.5 0.75 0.25
 false false false
 true

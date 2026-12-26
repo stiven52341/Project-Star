@@ -179,6 +179,8 @@ fn with_body<H: Host>(fields: &NodeFields<H>, then: impl FnOnce(Option<ScriptBod
                 friction: body.friction.get(),
                 bounciness: body.bounciness.get(),
                 density: body.density.get(),
+                max_slope: body.max_slope.get(),
+                step_height: body.step_height.get(),
                 sensor: body.sensor.get(),
                 velocity: Vec3::new(velocity_x, velocity_y, velocity_z),
                 impulse: Vec3::new(impulse_x, impulse_y, impulse_z),

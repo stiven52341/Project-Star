@@ -407,6 +407,8 @@ fn body_slot(body: &BodyFields<Interpreted>, field: EngineField) -> Option<Slot<
         EngineField::Friction => Slot::Float(&body.friction),
         EngineField::Bounciness => Slot::Float(&body.bounciness),
         EngineField::Density => Slot::Float(&body.density),
+        EngineField::MaxSlope => Slot::Float(&body.max_slope),
+        EngineField::StepHeight => Slot::Float(&body.step_height),
         EngineField::VelocityX => Slot::Float(&body.velocity_x),
         EngineField::VelocityY => Slot::Float(&body.velocity_y),
         EngineField::VelocityZ => Slot::Float(&body.velocity_z),

@@ -718,6 +718,8 @@ fn add_body_class(classes: &mut ClassTable) -> ClassId {
         "friction",
         "bounciness",
         "density",
+        "max_slope",
+        "step_height",
         "velocity_x",
         "velocity_y",
         "velocity_z",

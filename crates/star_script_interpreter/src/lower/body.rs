@@ -480,6 +480,8 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
         ("Body", "friction") => EngineField::Friction,
         ("Body", "bounciness") => EngineField::Bounciness,
         ("Body", "density") => EngineField::Density,
+        ("Body", "max_slope") => EngineField::MaxSlope,
+        ("Body", "step_height") => EngineField::StepHeight,
         ("Body", "velocity_x") => EngineField::VelocityX,
         ("Body", "velocity_y") => EngineField::VelocityY,
         ("Body", "velocity_z") => EngineField::VelocityZ,

@@ -61,7 +61,7 @@ struct Game {
 
 const COUNTING_GAME: &str = game_file!("counting_game.star");
 
-const GAMES: [Game; 16] = [
+const GAMES: [Game; 17] = [
     Game {
         name: "counting_game",
         source: COUNTING_GAME,
@@ -111,6 +111,15 @@ const GAMES: [Game; 16] = [
         bindings: &BINDINGS,
         main_scene: None,
         ending: Ending::Prints(game_file!("physics_3d_game.out")),
+        warns: None,
+    },
+    Game {
+        name: "character_game",
+        source: game_file!("character_game.star"),
+        scenes: &[("steps.scene", game_file!("steps.scene").as_bytes())],
+        bindings: &BINDINGS,
+        main_scene: None,
+        ending: Ending::Prints(game_file!("character_game.out")),
         warns: None,
     },
     Game {

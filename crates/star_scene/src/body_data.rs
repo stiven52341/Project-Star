@@ -46,6 +46,10 @@ pub(crate) struct BodyTable<Shape: TableShape> {
     pub(crate) bounciness: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) density: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) max_slope: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) step_height: Option<f32>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub(crate) sensor: bool,
 }
@@ -278,6 +282,8 @@ impl<Shape: TableShape> BodyTable<Shape> {
             friction: self.friction.unwrap_or(defaults.friction),
             bounciness: self.bounciness.unwrap_or(defaults.bounciness),
             density: self.density.unwrap_or(defaults.density),
+            max_slope: self.max_slope.unwrap_or(defaults.max_slope),
+            step_height: self.step_height.unwrap_or(defaults.step_height),
             is_sensor: self.sensor,
             ..defaults
         })
@@ -304,6 +310,8 @@ impl<Shape: TableShape> BodyTable<Shape> {
             friction: differs(settings.friction, defaults.friction),
             bounciness: differs(settings.bounciness, defaults.bounciness),
             density: differs(settings.density, defaults.density),
+            max_slope: differs(settings.max_slope, defaults.max_slope),
+            step_height: differs(settings.step_height, defaults.step_height),
             sensor: settings.is_sensor,
         }
     }
@@ -379,11 +387,16 @@ mod tests {
     #[test]
     fn characters_are_written_and_read_back() {
         let shape = Shape2d::capsule(2.0, 0.5).unwrap();
-        let settings = BodySettings::new(BodyKind::Character, shape);
+        let mut settings = BodySettings::new(BodyKind::Character, shape);
 
         let text = toml::to_string(&BodyData::from_settings(&settings)).unwrap();
-
         assert!(text.contains("kind = \"character\""), "{text}");
+        assert!(!text.contains("slope") && !text.contains("step"), "{text}");
+        assert_eq!(parse(&text).unwrap(), settings);
+
+        settings.max_slope = 0.5;
+        settings.step_height = 0.0;
+        let text = toml::to_string(&BodyData::from_settings(&settings)).unwrap();
         assert_eq!(parse(&text).unwrap(), settings);
     }
 
