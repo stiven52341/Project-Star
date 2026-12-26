@@ -57,8 +57,10 @@ pub use animator_node::AnimatorOutline;
 pub use body_node::{Body2D, Body3D, NodeBody};
 pub use bone_node::{Bone2dNode, DEFAULT_BONE_LENGTH};
 pub use camera_node::{
-    Camera2dNode, Camera3dNode, CameraFollow, CameraLimits, CameraProjection, DEFAULT_3D_VIEW_SIZE,
-    DEFAULT_OBLIQUE_ANGLE, DEFAULT_OBLIQUE_DEPTH,
+    Camera2dNode, Camera3dNode, CameraFollow, CameraLimits, CameraOrbit, CameraProjection,
+    DEFAULT_3D_VIEW_SIZE, DEFAULT_OBLIQUE_ANGLE, DEFAULT_OBLIQUE_DEPTH, DEFAULT_ORBIT_ACTIONS,
+    DEFAULT_ORBIT_DISTANCE, DEFAULT_ORBIT_MAX_PITCH, DEFAULT_ORBIT_MIN_PITCH,
+    DEFAULT_ORBIT_TURN_SPEED,
 };
 pub use collision_mesh::CollisionMesh;
 pub use field_value::FieldValue;

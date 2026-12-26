@@ -513,10 +513,10 @@ pub(super) fn engine_field(class: &str, field: &str) -> Option<EngineField> {
 fn camera_field(class: &str, field: &str) -> Option<EngineField> {
     Some(match (class, field) {
         ("Camera2D", "view_height") => EngineField::ViewHeight,
-        ("Camera2D", "follow") => EngineField::Follow,
-        ("Camera2D", "smoothing") => EngineField::Smoothing,
-        ("Camera2D", "follow_x") => EngineField::FollowX,
-        ("Camera2D", "follow_y") => EngineField::FollowY,
+        ("Camera2D" | "Camera3D", "follow") => EngineField::Follow,
+        ("Camera2D" | "Camera3D", "smoothing") => EngineField::Smoothing,
+        ("Camera2D" | "Camera3D", "follow_x") => EngineField::FollowX,
+        ("Camera2D" | "Camera3D", "follow_y") => EngineField::FollowY,
         ("Camera2D", "dead_zone_width") => EngineField::DeadZoneWidth,
         ("Camera2D", "dead_zone_height") => EngineField::DeadZoneHeight,
         ("Camera2D", "limit_left") => EngineField::LimitLeft,
@@ -529,6 +529,15 @@ fn camera_field(class: &str, field: &str) -> Option<EngineField> {
         ("Camera3D", "size") => EngineField::Size,
         ("Camera3D", "oblique_angle") => EngineField::ObliqueAngle,
         ("Camera3D", "oblique_depth") => EngineField::ObliqueDepth,
+        ("Camera3D", "follow_z") => EngineField::FollowZ,
+        ("Camera3D", "distance") => EngineField::Distance,
+        ("Camera3D", "turn_speed") => EngineField::TurnSpeed,
+        ("Camera3D", "min_pitch") => EngineField::MinPitch,
+        ("Camera3D", "max_pitch") => EngineField::MaxPitch,
+        ("Camera3D", "left_action") => EngineField::LeftAction,
+        ("Camera3D", "right_action") => EngineField::RightAction,
+        ("Camera3D", "up_action") => EngineField::UpAction,
+        ("Camera3D", "down_action") => EngineField::DownAction,
         _ => return None,
     })
 }

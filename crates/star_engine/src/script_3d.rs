@@ -406,7 +406,7 @@ impl ScriptCamera3D<'_> {
             },
             oblique_angle: finite_or_zero(self.oblique_angle),
             oblique_depth: finite_or_zero(self.oblique_depth).max(0.0),
-            main: false,
+            ..Camera3dNode::default()
         }
         .render_projection()
     }

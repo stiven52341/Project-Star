@@ -2,8 +2,9 @@
 //! names, with what the scene writes on top of what their `init()` leaves.
 
 use crate::bodies::BodyFields;
+use crate::node_classes::Camera3dFields;
 use crate::nodes::{self, Host};
-use crate::scenes::{self, SceneNode};
+use crate::scenes::{self, SceneNode, SceneOrbit};
 
 /// The class of a node a scene asks for, with what its `init` needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -388,8 +389,29 @@ fn view<H: Host>(object: &H::Node, node: &SceneNode, class: &str) -> Result<(), 
         look.oblique_angle.set(seen.oblique_angle);
         look.oblique_depth.set(seen.oblique_depth);
         look.main.set(seen.main);
+        orbit(look, &seen.orbit);
     }
     Ok(())
+}
+
+/// Gives the 3D camera `look` how the scene says it follows its node.
+fn orbit(look: &Camera3dFields, orbit: &SceneOrbit) {
+    look.follow.set(orbit.follow.clone());
+    look.distance.set(orbit.distance);
+    look.smoothing.set(orbit.smoothing);
+    let [follow_x, follow_y, follow_z] = orbit.offset;
+    look.follow_x.set(follow_x);
+    look.follow_y.set(follow_y);
+    look.follow_z.set(follow_z);
+    look.turn_speed.set(orbit.turn_speed);
+    let [min_pitch, max_pitch] = orbit.pitches;
+    look.min_pitch.set(min_pitch);
+    look.max_pitch.set(max_pitch);
+    let [left, right, up, down] = &orbit.actions;
+    look.left_action.set(left.clone());
+    look.right_action.set(right.clone());
+    look.up_action.set(up.clone());
+    look.down_action.set(down.clone());
 }
 
 #[cfg(test)]

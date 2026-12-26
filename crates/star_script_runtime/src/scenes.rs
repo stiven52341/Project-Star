@@ -135,6 +135,27 @@ pub struct SceneCamera3D {
     pub oblique_depth: f32,
     /// Whether the game is seen from it once it enters the game's tree.
     pub main: bool,
+    /// What it follows and turns around.
+    pub orbit: SceneOrbit,
+}
+
+/// How a [`SceneCamera3D`] turns around the node it follows.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SceneOrbit {
+    /// The name of that node; it follows nothing while empty.
+    pub follow: String,
+    /// How far from it the camera stays.
+    pub distance: f32,
+    /// The seconds it takes to go about two thirds of the way to it.
+    pub smoothing: f32,
+    /// How far from the node the point it looks at is.
+    pub offset: [f32; 3],
+    /// The radians its actions turn it in a second.
+    pub turn_speed: f32,
+    /// The least and the greatest pitch it follows with.
+    pub pitches: [f32; 2],
+    /// The actions that make it look left, right, up and down.
+    pub actions: [String; 4],
 }
 
 /// Where a [`SceneNode`] is in 3D, relative to its parent.

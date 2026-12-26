@@ -3,11 +3,12 @@
 use star_engine::script_nodes::{ScriptBody, ScriptLight, ScriptMesh};
 use star_engine::star_assets::{AssetFolder, AssetPath};
 use star_engine::star_render::TextureFilter;
-use star_engine::star_scene::{FieldValue, NodeOutline, SceneOutline, SpriteOutline};
+use star_engine::star_scene::{CameraOrbit, FieldValue, NodeOutline, SceneOutline, SpriteOutline};
 use star_script_runtime::scene_fields::SceneValue;
 use star_script_runtime::scenes::{
     SceneAnimator, SceneBody, SceneBone, SceneCamera, SceneCamera3D, SceneCameraLimits, SceneLight,
-    SceneMesh, SceneNode, SceneSoundPlayer, SceneSprite, SceneTransform, SceneTransform3D,
+    SceneMesh, SceneNode, SceneOrbit, SceneSoundPlayer, SceneSprite, SceneTransform,
+    SceneTransform3D,
 };
 
 /// Reads the scene at `path` of the asset `folder`. Parts of a scene that
@@ -103,6 +104,7 @@ fn scene_node(node: NodeOutline) -> SceneNode {
             },
         }),
         camera_3d: node.camera_3d.map(|view| SceneCamera3D {
+            orbit: scene_orbit(view.orbit),
             projection: view.projection.name().to_owned(),
             fov: view.fov,
             size: view.size,
@@ -120,6 +122,24 @@ fn scene_node(node: NodeOutline) -> SceneNode {
         class: node.class,
         tags: node.tags,
         parent: node.parent,
+    }
+}
+
+/// How a 3D camera of a scene follows its node, for the runtime.
+fn scene_orbit(orbit: CameraOrbit) -> SceneOrbit {
+    SceneOrbit {
+        follow: orbit.target,
+        distance: orbit.distance,
+        smoothing: orbit.smoothing,
+        offset: [orbit.offset.x, orbit.offset.y, orbit.offset.z],
+        turn_speed: orbit.turn_speed,
+        pitches: [orbit.min_pitch, orbit.max_pitch],
+        actions: [
+            orbit.left_action,
+            orbit.right_action,
+            orbit.up_action,
+            orbit.down_action,
+        ],
     }
 }
 

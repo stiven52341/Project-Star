@@ -1,0 +1,7 @@
+[] 5.0 0.0 (0.0, 0.0, 0.0)
+  2.5 from -1.4 to 0.5: look_left look_right look_up look_down
+[Hero] 8.0 0.25 (0.5, 1.5, -1.0)
+  5.0 from -1.0 to 0.0: look_left look_right tilt_up look_down
+[] 8.0 0.25 (0.5, 1.5, -1.0)
+  5.0 from -1.0 to 0.0: look_right look_right tilt_up tilt_down
+(0.0, 0.0, 0.0) 0.0

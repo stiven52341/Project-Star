@@ -156,7 +156,7 @@ pub(crate) fn draw_scene(
         if let (Some(bone), Some(global)) = (node.bone, place.flat) {
             draw_bone(bone, global, marks, frame);
         }
-        if let (Some(camera), Some(global)) = (node.camera_3d, place.solid) {
+        if let (Some(camera), Some(global)) = (&node.camera_3d, place.solid) {
             draw_camera_3d(camera, global, marks, screen, frame);
         }
         if let (Some(LightNode::Spot { range, angle, .. }), Some(global)) =
@@ -235,7 +235,7 @@ pub(crate) fn preview_camera(
         .or_else(|| outline.main_camera())?;
     let node = nodes.get(index)?;
     let place = places(nodes).get(index).copied()?;
-    let camera = match (&node.camera, place.flat, node.camera_3d, place.solid) {
+    let camera = match (&node.camera, place.flat, &node.camera_3d, place.solid) {
         (Some(camera), Some(global), _, _) => Camera::centered_2d(
             GlobalTransform2D::from_affine(global).position(),
             camera.view_height,
@@ -394,7 +394,7 @@ fn view_size_2d(camera: &Camera2dNode, screen: GameScreen) -> Vec2 {
 /// What a 3D camera placed at `global` sees on `screen`, drawn with the
 /// mark [`camera_3d_mark`] chooses.
 fn draw_camera_3d(
-    camera: Camera3dNode,
+    camera: &Camera3dNode,
     global: Mat4,
     marks: Marks,
     screen: GameScreen,
@@ -410,7 +410,7 @@ fn draw_camera_3d(
 /// front, the rectangle it frames around itself. Turned as it is, but not
 /// scaled, as the game sees it.
 fn camera_3d_mark(
-    camera: Camera3dNode,
+    camera: &Camera3dNode,
     global: Mat4,
     marks: Marks,
     screen: GameScreen,
@@ -1138,8 +1138,8 @@ mod tests {
             ..Camera3dNode::default()
         };
 
-        let (frame, place) = camera_3d_mark(flat, Mat4::IDENTITY, MARKS, WIDE);
-        let (eye, _) = camera_3d_mark(Camera3dNode::default(), Mat4::IDENTITY, MARKS, WIDE);
+        let (frame, place) = camera_3d_mark(&flat, Mat4::IDENTITY, MARKS, WIDE);
+        let (eye, _) = camera_3d_mark(&Camera3dNode::default(), Mat4::IDENTITY, MARKS, WIDE);
 
         assert_eq!(frame, MARKS.view);
         let corner = place.transform_point(Vec3::new(0.5, 0.5, 0.0));

@@ -1,14 +1,15 @@
-//! Cameras that follow a node of the game and stay within its level
-//! (decision 101).
+//! Cameras that follow a node of the game, and 2D ones that stay within
+//! its level (decision 101).
 
 use crate::node_classes::Camera2dFields;
 use crate::nodes::{self, Host};
+use crate::orbits;
 
-/// Moves every `Camera2D` of the tree of `root` that follows a node, once
+/// Moves every `Camera2D` and `Camera3D` of the tree of `root` that follows a node, once
 /// everything else has moved in the frame, so none is a frame late.
 ///
 /// `shown` is the width and height of the world the window shows for each
-/// unit of a camera's `view_height`, or `None` while it shows nothing.
+/// unit of a 2D camera's `view_height`, or `None` while it shows nothing.
 /// `pending` is a reused list, left empty.
 pub fn follow<H: Host>(
     root: &H::Node,
@@ -20,6 +21,8 @@ pub fn follow<H: Host>(
     while let Some(node) = pending.pop() {
         if let Some(camera) = H::as_camera_2d(&node) {
             follow_2d::<H>(root, &camera, delta, shown);
+        } else if let Some(camera) = H::as_camera_3d(&node) {
+            orbits::follow::<H>(root, &camera, delta);
         }
         pending.extend(H::node(&node).children().iter().cloned());
     }
@@ -110,7 +113,7 @@ fn half_dead_zone(look: &Camera2dFields, shown: Option<[f32; 2]>) -> [f32; 2] {
 /// The node called `name` that `camera` follows: the first of the tree of
 /// `root`. A camera cannot follow itself nor what it carries: it would run
 /// away from itself.
-fn target<H: Host>(root: &H::Node, camera: &H::Node, name: &str) -> Option<H::Node> {
+pub(crate) fn target<H: Host>(root: &H::Node, camera: &H::Node, name: &str) -> Option<H::Node> {
     if name.is_empty() {
         return None;
     }
@@ -126,7 +129,7 @@ fn place<H: Host>(node: &H::Node) -> [f32; 2] {
 
 /// The part of the way still left after `delta` seconds, from 1 (all) to 0
 /// (none): it shrinks the same in a second whatever the frame rate.
-fn distance_left(smoothing: f32, delta: f32) -> f32 {
+pub(crate) fn distance_left(smoothing: f32, delta: f32) -> f32 {
     if smoothing > 0.0 {
         (-delta / smoothing).exp()
     } else {

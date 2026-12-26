@@ -243,7 +243,7 @@ fn cameras_take_their_settings() {
 }
 
 #[test]
-fn cameras_3d_take_their_projection() {
+fn cameras_3d_take_their_projection_and_what_they_follow() {
     let mut eye = node("Eye", None, None);
     eye.camera_3d = Some(SceneCamera3D {
         projection: "oblique".to_owned(),
@@ -252,6 +252,15 @@ fn cameras_3d_take_their_projection() {
         oblique_angle: 0.5,
         oblique_depth: 1.0,
         main: false,
+        orbit: SceneOrbit {
+            follow: "Hero".to_owned(),
+            distance: 8.0,
+            smoothing: 0.5,
+            offset: [1.0, 2.0, 3.0],
+            turn_speed: 4.0,
+            pitches: [-1.0, 0.25],
+            actions: ["a", "b", "c", "d"].map(str::to_owned),
+        },
     });
 
     let built = build::<TestHost>(&[eye]).expect("built");
@@ -261,6 +270,28 @@ fn cameras_3d_take_their_projection() {
     assert!((camera.size.get() - 6.0).abs() < f32::EPSILON);
     assert!((camera.oblique_angle.get() - 0.5).abs() < f32::EPSILON);
     assert!((camera.oblique_depth.get() - 1.0).abs() < f32::EPSILON);
+    assert_eq!(camera.follow.get(), "Hero");
+    let numbers = [
+        &camera.distance,
+        &camera.smoothing,
+        &camera.follow_x,
+        &camera.follow_y,
+        &camera.follow_z,
+        &camera.turn_speed,
+        &camera.min_pitch,
+        &camera.max_pitch,
+    ];
+    assert_eq!(
+        numbers.map(crate::Field::get),
+        [8.0, 0.5, 1.0, 2.0, 3.0, 4.0, -1.0, 0.25]
+    );
+    let actions = [
+        &camera.left_action,
+        &camera.right_action,
+        &camera.up_action,
+        &camera.down_action,
+    ];
+    assert_eq!(actions.map(crate::Field::get), ["a", "b", "c", "d"]);
 }
 
 #[test]

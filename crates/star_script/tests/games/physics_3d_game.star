@@ -53,6 +53,10 @@ class Physics3dGame extends Game {
             if landed && solid.on_floor() {
                 const sides = solid.on_wall().to_string() + " " + solid.on_ceiling().to_string()
                 Debug.print("on floor, wall, ceiling: true " + sides)
+                const lookout = Scene.find_by_name("Lookout")
+                if lookout is Camera3D {
+                    Debug.print("follows " + lookout.follow + " from " + lookout.position_3d.to_string())
+                }
                 quit()
             }
         }

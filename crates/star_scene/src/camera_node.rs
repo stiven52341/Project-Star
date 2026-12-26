@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_4, PI};
 
 use serde::{Deserialize, Serialize};
 use star_core::{EngineError, EngineResult};
-use star_math::Vec2;
+use star_math::{Vec2, Vec3};
 use star_render::{DEFAULT_2D_VIEW_HEIGHT, DEFAULT_VERTICAL_FOV, Projection};
 
 /// World units a 3D camera in a parallel view shows from the bottom to the
@@ -18,7 +18,22 @@ pub const DEFAULT_OBLIQUE_ANGLE: f32 = FRAC_PI_4;
 /// otherwise: half their depth, the cabinet view, which looks natural.
 pub const DEFAULT_OBLIQUE_DEPTH: f32 = 0.5;
 
-/// The node a camera goes after in StarScript's games: a game written in
+/// How far from the node it follows a 3D camera stays unless told otherwise.
+pub const DEFAULT_ORBIT_DISTANCE: f32 = 5.0;
+/// Radians a 3D camera turns in a second around the node it follows unless
+/// told otherwise.
+pub const DEFAULT_ORBIT_TURN_SPEED: f32 = 2.5;
+/// The least pitch a 3D camera follows with unless told otherwise: seeing
+/// the node almost from above.
+pub const DEFAULT_ORBIT_MIN_PITCH: f32 = -1.4;
+/// The greatest pitch a 3D camera follows with unless told otherwise:
+/// seeing the node a little from below.
+pub const DEFAULT_ORBIT_MAX_PITCH: f32 = 0.5;
+/// The input actions that make a 3D camera look left, right, up and down
+/// around the node it follows unless told otherwise.
+pub const DEFAULT_ORBIT_ACTIONS: [&str; 4] = ["look_left", "look_right", "look_up", "look_down"];
+
+/// The node a 2D camera goes after in StarScript's games: a game written in
 /// Rust moves its cameras itself.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CameraFollow {
@@ -111,8 +126,57 @@ impl CameraProjection {
     }
 }
 
+/// The node a 3D camera looks at and turns around in StarScript's games: a
+/// game written in Rust moves its cameras itself.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CameraOrbit {
+    /// The name of the node; it follows nothing while empty.
+    pub target: String,
+    /// How far from the node it stays, in world units; 0 or more.
+    pub distance: f32,
+    /// The seconds it takes to go about two thirds of the way to the node,
+    /// 0 or more: it stays with it at 0.
+    pub smoothing: f32,
+    /// How far from the node the point it looks at is, in world units.
+    pub offset: Vec3,
+    /// The radians its actions turn it in a second; 0 or more.
+    pub turn_speed: f32,
+    /// The least pitch it follows with, in radians: the most from above.
+    pub min_pitch: f32,
+    /// The greatest pitch it follows with, no less than `min_pitch`.
+    pub max_pitch: f32,
+    /// The input action that makes it look to the left.
+    pub left_action: String,
+    /// The input action that makes it look to the right.
+    pub right_action: String,
+    /// The input action that makes it look up.
+    pub up_action: String,
+    /// The input action that makes it look down.
+    pub down_action: String,
+}
+
+impl Default for CameraOrbit {
+    fn default() -> Self {
+        let [left_action, right_action, up_action, down_action] =
+            DEFAULT_ORBIT_ACTIONS.map(str::to_owned);
+        Self {
+            target: String::new(),
+            distance: DEFAULT_ORBIT_DISTANCE,
+            smoothing: 0.0,
+            offset: Vec3::ZERO,
+            turn_speed: DEFAULT_ORBIT_TURN_SPEED,
+            min_pitch: DEFAULT_ORBIT_MIN_PITCH,
+            max_pitch: DEFAULT_ORBIT_MAX_PITCH,
+            left_action,
+            right_action,
+            up_action,
+            down_action,
+        }
+    }
+}
+
 /// A 3D node the game can be seen from, looking along its -z axis.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Camera3dNode {
     /// How it flattens the world: which of the other fields it uses.
     pub projection: CameraProjection,
@@ -130,6 +194,8 @@ pub struct Camera3dNode {
     pub oblique_depth: f32,
     /// Whether the game is seen from it as soon as it enters the game.
     pub main: bool,
+    /// The node it follows and turns around.
+    pub orbit: CameraOrbit,
 }
 
 impl Camera3dNode {
@@ -163,6 +229,7 @@ impl Default for Camera3dNode {
             oblique_angle: DEFAULT_OBLIQUE_ANGLE,
             oblique_depth: DEFAULT_OBLIQUE_DEPTH,
             main: false,
+            orbit: CameraOrbit::default(),
         }
     }
 }
@@ -213,6 +280,32 @@ pub(crate) struct Camera3dData {
     oblique_depth: Option<f32>,
     #[serde(default, skip_serializing_if = "is_false")]
     main: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    follow: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    distance: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    smoothing: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_z: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    turn_speed: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    min_pitch: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_pitch: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    left_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    right_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    up_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    down_action: Option<String>,
 }
 
 #[expect(
@@ -356,13 +449,69 @@ impl Camera3dData {
             oblique_angle,
             oblique_depth,
             main: self.main,
+            orbit: self.to_orbit()?,
         })
     }
 
-    pub(crate) fn from_camera(camera: Camera3dNode) -> Self {
+    fn to_orbit(&self) -> EngineResult<CameraOrbit> {
+        let default = CameraOrbit::default();
+        let not_negative = |value: f32, rule: &str| {
+            if value.is_finite() && value >= 0.0 {
+                Ok(value)
+            } else {
+                Err(camera_error(&format!("{rule}, not {value}")))
+            }
+        };
+        let offset = Vec3::new(
+            self.follow_x.unwrap_or_default(),
+            self.follow_y.unwrap_or_default(),
+            self.follow_z.unwrap_or_default(),
+        );
+        if !(offset.x.is_finite() && offset.y.is_finite() && offset.z.is_finite()) {
+            return Err(camera_error(&format!(
+                "look at a finite distance of what it follows, not ({}, {}, {})",
+                offset.x, offset.y, offset.z
+            )));
+        }
+        let min_pitch = self.min_pitch.unwrap_or(default.min_pitch);
+        let max_pitch = self.max_pitch.unwrap_or(default.max_pitch);
+        if !(min_pitch.is_finite() && max_pitch.is_finite() && min_pitch <= max_pitch) {
+            return Err(camera_error(&format!(
+                "follow with a least pitch up to its greatest one, not {min_pitch} and {max_pitch}"
+            )));
+        }
+        let action = |own: &Option<String>, default| own.clone().unwrap_or(default);
+        Ok(CameraOrbit {
+            target: self.follow.clone(),
+            distance: not_negative(
+                self.distance.unwrap_or(default.distance),
+                "follow at a distance of 0 or more",
+            )?,
+            smoothing: not_negative(
+                self.smoothing.unwrap_or(default.smoothing),
+                "follow with a smoothing of 0 or more seconds",
+            )?,
+            offset,
+            turn_speed: not_negative(
+                self.turn_speed.unwrap_or(default.turn_speed),
+                "turn 0 or more radians a second",
+            )?,
+            min_pitch,
+            max_pitch,
+            left_action: action(&self.left_action, default.left_action),
+            right_action: action(&self.right_action, default.right_action),
+            up_action: action(&self.up_action, default.up_action),
+            down_action: action(&self.down_action, default.down_action),
+        })
+    }
+
+    pub(crate) fn from_camera(camera: &Camera3dNode) -> Self {
         // Exactly the default is left out; any other value is written.
         let unless =
             |value: f32, default: f32| (value.to_bits() != default.to_bits()).then_some(value);
+        let orbit = &camera.orbit;
+        let [left, right, up, down] = DEFAULT_ORBIT_ACTIONS;
+        let action = |own: &String, default: &str| (own != default).then(|| own.clone());
         Self {
             projection: (camera.projection != CameraProjection::default())
                 .then_some(camera.projection),
@@ -371,6 +520,19 @@ impl Camera3dData {
             oblique_angle: unless(camera.oblique_angle, DEFAULT_OBLIQUE_ANGLE),
             oblique_depth: unless(camera.oblique_depth, DEFAULT_OBLIQUE_DEPTH),
             main: camera.main,
+            follow: orbit.target.clone(),
+            distance: unless(orbit.distance, DEFAULT_ORBIT_DISTANCE),
+            smoothing: unless(orbit.smoothing, 0.0),
+            follow_x: unless(orbit.offset.x, 0.0),
+            follow_y: unless(orbit.offset.y, 0.0),
+            follow_z: unless(orbit.offset.z, 0.0),
+            turn_speed: unless(orbit.turn_speed, DEFAULT_ORBIT_TURN_SPEED),
+            min_pitch: unless(orbit.min_pitch, DEFAULT_ORBIT_MIN_PITCH),
+            max_pitch: unless(orbit.max_pitch, DEFAULT_ORBIT_MAX_PITCH),
+            left_action: action(&orbit.left_action, left),
+            right_action: action(&orbit.right_action, right),
+            up_action: action(&orbit.up_action, up),
+            down_action: action(&orbit.down_action, down),
         }
     }
 }
@@ -438,6 +600,12 @@ mod tests {
             "size = 0.0",
             "oblique_angle = nan",
             "oblique_depth = -1.0",
+            "distance = -1.0",
+            "smoothing = nan",
+            "turn_speed = -2.0",
+            "follow_z = inf",
+            "min_pitch = 0.6",
+            "max_pitch = nan",
         ] {
             assert!(
                 matches!(camera_3d(text), Err(EngineError::Scene(_))),
@@ -462,11 +630,11 @@ mod tests {
         };
 
         let default_text = toml::to_string(&Camera2dData::from_camera(&Camera2dNode::default()));
-        let wide_text = toml::to_string(&Camera3dData::from_camera(wide)).unwrap();
+        let wide_text = toml::to_string(&Camera3dData::from_camera(&wide)).unwrap();
 
         assert_eq!(default_text.unwrap(), "");
         assert_eq!(camera_3d(&wide_text).unwrap(), wide);
-        let cavalier_text = toml::to_string(&Camera3dData::from_camera(cavalier)).unwrap();
+        let cavalier_text = toml::to_string(&Camera3dData::from_camera(&cavalier)).unwrap();
         assert!(
             cavalier_text.contains("projection = \"oblique\""),
             "{cavalier_text}"
@@ -499,6 +667,30 @@ mod tests {
              dead_zone_width = 2.0\nlimit_left = 0.0\nlimit_top = 12.0\n"
         );
         assert_eq!(camera_2d(&text).unwrap(), trailing);
+    }
+
+    #[test]
+    fn cameras_3d_keep_what_they_turn_around() {
+        let orbiting = Camera3dNode {
+            orbit: CameraOrbit {
+                target: "Hero".to_owned(),
+                distance: 8.0,
+                offset: Vec3::new(0.0, 1.5, 0.0),
+                max_pitch: 0.0,
+                up_action: "tilt_up".to_owned(),
+                ..CameraOrbit::default()
+            },
+            ..Camera3dNode::default()
+        };
+
+        let text = toml::to_string(&Camera3dData::from_camera(&orbiting)).unwrap();
+
+        assert_eq!(
+            text,
+            "follow = \"Hero\"\ndistance = 8.0\nfollow_y = 1.5\nmax_pitch = 0.0\n\
+             up_action = \"tilt_up\"\n"
+        );
+        assert_eq!(camera_3d(&text).unwrap(), orbiting);
     }
 
     #[test]

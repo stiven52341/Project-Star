@@ -331,7 +331,8 @@ pub(crate) enum EngineField {
     /// `view_height` and `main` of `Camera2D` (`main` of `Camera3D` too).
     ViewHeight,
     Main,
-    /// `follow`, `smoothing`, `follow_x` and `follow_y` of `Camera2D`.
+    /// `follow`, `smoothing`, `follow_x` and `follow_y` of `Camera2D` and
+    /// `Camera3D`.
     Follow,
     Smoothing,
     FollowX,
@@ -356,6 +357,17 @@ pub(crate) enum EngineField {
     Size,
     ObliqueAngle,
     ObliqueDepth,
+    /// `follow_z`, `distance`, `turn_speed`, `min_pitch`, `max_pitch` and
+    /// the `_action` fields of `Camera3D`.
+    FollowZ,
+    Distance,
+    TurnSpeed,
+    MinPitch,
+    MaxPitch,
+    LeftAction,
+    RightAction,
+    UpAction,
+    DownAction,
     /// `metallic` and `roughness` of `Mesh` (its other fields are those of
     /// `Sprite` and `Body`).
     Metallic,

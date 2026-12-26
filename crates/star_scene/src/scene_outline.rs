@@ -85,7 +85,7 @@ impl NodeOutline {
     #[must_use]
     pub fn is_main_camera(&self) -> bool {
         self.camera.as_ref().is_some_and(|camera| camera.main)
-            || self.camera_3d.is_some_and(|camera| camera.main)
+            || self.camera_3d.as_ref().is_some_and(|camera| camera.main)
     }
 }
 
@@ -489,7 +489,7 @@ fn write_node(node: &NodeOutline) -> NodeData {
         body_3d: node.body_3d.as_ref().map(Body3dData::from_settings),
         camera: node.camera.as_ref().map(Camera2dData::from_camera),
         light_2d: node.light_2d.map(Light2dData::from_light),
-        camera_3d: node.camera_3d.map(Camera3dData::from_camera),
+        camera_3d: node.camera_3d.as_ref().map(Camera3dData::from_camera),
         animator: node.animator.as_ref().map(AnimatorData::from_outline),
         bone: node.bone.map(BoneData::from_bone),
         model: node.model.as_ref().map(ModelData::from_model),

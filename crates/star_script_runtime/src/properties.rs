@@ -3,7 +3,7 @@
 //! else the `export` fields of the node's script class.
 
 use crate::Field;
-use crate::node_classes::{LightFields, MeshFields, SpriteFields};
+use crate::node_classes::{Camera3dFields, LightFields, MeshFields, SpriteFields};
 use crate::nodes::{Host, Node3dFields, NodeFields};
 use crate::scene_fields::{self, SceneValue};
 
@@ -71,17 +71,13 @@ pub fn set_property<H: Host>(node: &H::Node, name: &str, value: &SceneValue) -> 
             })
         })
         .or_else(|| {
-            H::as_camera_3d(node).and_then(|camera| match name {
-                "projection" => Some(set_text(&H::camera_3d(&camera).projection, name, value)),
-                "fov" => Some(set_float(&H::camera_3d(&camera).fov, name, value)),
-                "size" => Some(set_float(&H::camera_3d(&camera).size, name, value)),
-                "oblique_angle" => {
-                    Some(set_float(&H::camera_3d(&camera).oblique_angle, name, value))
+            H::as_camera_3d(node).and_then(|camera| {
+                let look = H::camera_3d(&camera);
+                match name {
+                    "projection" => Some(set_text(&look.projection, name, value)),
+                    "follow" => Some(set_text(&look.follow, name, value)),
+                    _ => camera_3d_number(look, name).map(|field| set_float(field, name, value)),
                 }
-                "oblique_depth" => {
-                    Some(set_float(&H::camera_3d(&camera).oblique_depth, name, value))
-                }
-                _ => None,
             })
         });
     engine.unwrap_or_else(|| H::set_exported_field(node, name, value))
@@ -142,16 +138,35 @@ pub fn property<H: Host>(node: &H::Node, name: &str) -> Result<SceneValue, Strin
             })
         })
         .or_else(|| {
-            H::as_camera_3d(node).and_then(|camera| match name {
-                "projection" => Some(SceneValue::Text(H::camera_3d(&camera).projection.get())),
-                "fov" => Some(float(&H::camera_3d(&camera).fov)),
-                "size" => Some(float(&H::camera_3d(&camera).size)),
-                "oblique_angle" => Some(float(&H::camera_3d(&camera).oblique_angle)),
-                "oblique_depth" => Some(float(&H::camera_3d(&camera).oblique_depth)),
-                _ => None,
+            H::as_camera_3d(node).and_then(|camera| {
+                let look = H::camera_3d(&camera);
+                match name {
+                    "projection" => Some(SceneValue::Text(look.projection.get())),
+                    "follow" => Some(SceneValue::Text(look.follow.get())),
+                    _ => camera_3d_number(look, name).map(float),
+                }
             })
         });
     engine.map_or_else(|| H::exported_field(node, name), Ok)
+}
+
+/// The decimal field `name` of the 3D camera `look`.
+fn camera_3d_number<'a>(look: &'a Camera3dFields, name: &str) -> Option<&'a Field<f32>> {
+    Some(match name {
+        "fov" => &look.fov,
+        "size" => &look.size,
+        "oblique_angle" => &look.oblique_angle,
+        "oblique_depth" => &look.oblique_depth,
+        "distance" => &look.distance,
+        "smoothing" => &look.smoothing,
+        "follow_x" => &look.follow_x,
+        "follow_y" => &look.follow_y,
+        "follow_z" => &look.follow_z,
+        "turn_speed" => &look.turn_speed,
+        "min_pitch" => &look.min_pitch,
+        "max_pitch" => &look.max_pitch,
+        _ => return None,
+    })
 }
 
 fn float(field: &Field<f32>) -> SceneValue {

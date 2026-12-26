@@ -432,6 +432,14 @@ pub fn global_position<H: Host>(node: &H::Node) -> [f32; 3] {
     [x, y, 0.0]
 }
 
+/// The direction in the world of the +z axis of the `Node3D` `node`, one
+/// unit long: opposite to where cameras look. `None` if it is not a
+/// `Node3D` or is scaled to nothing.
+pub(crate) fn global_backward<H: Host>(node: &H::Node) -> Option<[f32; 3]> {
+    let place = place_3d::<H>(node)?;
+    parent_place_3d::<H>(node).then(place).backward()
+}
+
 /// Where `node` sounds from: as [`global_position`] says, but a node that
 /// is not a `Node3D` under `Node3D`s is placed in their 3D space, at their
 /// depth.

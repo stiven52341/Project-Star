@@ -391,9 +391,17 @@ const PARALLEL_VIEW_SIZE: f32 = 10.0;
 /// projection: half their depth, the cabinet view.
 const OBLIQUE_DEPTH: f32 = 0.5;
 
+/// How far from the node it follows a new `Camera3D` stays.
+const ORBIT_DISTANCE: f32 = 5.0;
+/// Radians a new `Camera3D` turns in a second around what it follows.
+const ORBIT_TURN_SPEED: f32 = 2.5;
+/// The pitches a new `Camera3D` turns between around what it follows: from
+/// seeing it almost from above (80 degrees) to seeing it from below (30).
+const ORBIT_PITCHES: [f32; 2] = [-1.4, 0.5];
+
 /// The fields of a `Camera3D`: how it flattens the world, how much it
-/// sees, and whether it becomes the game's 3D camera when it enters the
-/// game's tree.
+/// sees, whether it becomes the game's 3D camera when it enters the game's
+/// tree, and the node it follows and turns around (see [`crate::cameras`]).
 pub struct Camera3dFields {
     /// `projection`: `"perspective"`, `"orthographic"` or `"oblique"`.
     pub projection: Field<String>,
@@ -410,8 +418,39 @@ pub struct Camera3dFields {
     pub oblique_depth: Field<f32>,
     /// `main`
     pub main: Field<bool>,
+    /// `follow`: the name of the node it looks at and turns around; none
+    /// while empty.
+    pub follow: Field<String>,
+    /// `distance`: how far from that node it stays.
+    pub distance: Field<f32>,
+    /// `smoothing`: the seconds it takes to go about two thirds of the way
+    /// to that node; it stays with it at 0.
+    pub smoothing: Field<f32>,
+    /// `follow_x`: how far along x of the node the point it looks at is.
+    pub follow_x: Field<f32>,
+    /// `follow_y`: how far above the node that point is.
+    pub follow_y: Field<f32>,
+    /// `follow_z`: how far along z of the node that point is.
+    pub follow_z: Field<f32>,
+    /// `turn_speed`: the radians its actions turn it in a second.
+    pub turn_speed: Field<f32>,
+    /// `min_pitch`: the least pitch it follows with, the most from above.
+    pub min_pitch: Field<f32>,
+    /// `max_pitch`: the greatest pitch it follows with, the most from below.
+    pub max_pitch: Field<f32>,
+    /// `left_action`: the action that makes it look to the left.
+    pub left_action: Field<String>,
+    /// `right_action`: the action that makes it look to the right.
+    pub right_action: Field<String>,
+    /// `up_action`: the action that makes it look up.
+    pub up_action: Field<String>,
+    /// `down_action`: the action that makes it look down.
+    pub down_action: Field<String>,
     /// Its shake: what `shake` starts.
     pub shake: Shake,
+    /// The point of the world following left it looking at, once it has
+    /// followed.
+    pub(crate) looked_at: Cell<Option<[f32; 3]>>,
 }
 
 impl Camera3dFields {
@@ -425,15 +464,30 @@ impl Camera3dFields {
             oblique_angle: Field::new(self.oblique_angle.get()),
             oblique_depth: Field::new(self.oblique_depth.get()),
             main: Field::new(self.main.get()),
+            follow: Field::new(self.follow.get()),
+            distance: Field::new(self.distance.get()),
+            smoothing: Field::new(self.smoothing.get()),
+            follow_x: Field::new(self.follow_x.get()),
+            follow_y: Field::new(self.follow_y.get()),
+            follow_z: Field::new(self.follow_z.get()),
+            turn_speed: Field::new(self.turn_speed.get()),
+            min_pitch: Field::new(self.min_pitch.get()),
+            max_pitch: Field::new(self.max_pitch.get()),
+            left_action: Field::new(self.left_action.get()),
+            right_action: Field::new(self.right_action.get()),
+            up_action: Field::new(self.up_action.get()),
+            down_action: Field::new(self.down_action.get()),
             shake: Shake::new(),
+            looked_at: Cell::new(None),
         }
     }
 
     /// Seeing 60 degrees in perspective (and, in the parallel projections,
     /// 10 units high, with depth drawn at 45 degrees half as long), not
-    /// the main camera.
+    /// the main camera and following nothing.
     #[must_use]
     pub fn new() -> Self {
+        let [min_pitch, max_pitch] = ORBIT_PITCHES;
         Self {
             projection: Field::new(PERSPECTIVE.to_owned()),
             fov: Field::new(FRAC_PI_3),
@@ -441,7 +495,21 @@ impl Camera3dFields {
             oblique_angle: Field::new(FRAC_PI_4),
             oblique_depth: Field::new(OBLIQUE_DEPTH),
             main: Field::new(false),
+            follow: Field::new(String::new()),
+            distance: Field::new(ORBIT_DISTANCE),
+            smoothing: Field::new(0.0),
+            follow_x: Field::new(0.0),
+            follow_y: Field::new(0.0),
+            follow_z: Field::new(0.0),
+            turn_speed: Field::new(ORBIT_TURN_SPEED),
+            min_pitch: Field::new(min_pitch),
+            max_pitch: Field::new(max_pitch),
+            left_action: Field::new("look_left".to_owned()),
+            right_action: Field::new("look_right".to_owned()),
+            up_action: Field::new("look_up".to_owned()),
+            down_action: Field::new("look_down".to_owned()),
             shake: Shake::new(),
+            looked_at: Cell::new(None),
         }
     }
 }

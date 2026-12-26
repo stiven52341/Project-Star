@@ -131,6 +131,15 @@ impl Place3d {
         [0, 1, 2].map(|axis| moved[axis] + self.translation[axis])
     }
 
+    /// The direction of this place's +z axis, one unit long; `None` if it
+    /// is scaled to nothing.
+    #[must_use]
+    pub fn backward(self) -> Option<[f32; 3]> {
+        let [_, _, axis @ [x, y, z]] = self.linear;
+        let length = (x * x + y * y + z * z).sqrt();
+        (length > 0.0 && length.is_finite()).then(|| axis.map(|value| value / length))
+    }
+
     /// The point placed at `point` in the world, in this place's own
     /// space; `None` if this place is scaled to nothing.
     #[must_use]
@@ -232,6 +241,15 @@ mod tests {
         let ahead = place.point([0.0, 0.0, -1.0]);
 
         assert!(close(ahead, [0.0, 2.0, 3.0]), "{ahead:?}");
+    }
+
+    #[test]
+    fn backward_is_one_unit_long_whatever_the_scale() {
+        let place = Place3d::of_node([1.0, 2.0, 3.0], [0.0, FRAC_PI_2, 0.0], [2.0, 2.0, 5.0]);
+        let flat = Place3d::of_node([0.0; 3], [0.0; 3], [1.0, 1.0, 0.0]);
+
+        assert!(close(place.backward().unwrap(), [1.0, 0.0, 0.0]));
+        assert_eq!(flat.backward(), None);
     }
 
     #[test]

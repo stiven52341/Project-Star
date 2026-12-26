@@ -1438,14 +1438,19 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           changes what is seen and never moves the node. Conformance
           program `camera_shake`, and the cameras of `node_game` and
           `mesh_game`.
-    - [ ] CF4. A 3D orbit: `follow` of `Camera3D`, with `distance` and
-          smoothing, turned with the project's actions (the right stick or
-          keys), with stops up and down.
+    - [x] CF4. A 3D orbit: `follow` of `Camera3D`, with `distance`,
+          `smoothing` and `follow_x`, `follow_y`, `follow_z`, turned at
+          `turn_speed` with the project's actions (`left_action`,
+          `right_action`, `up_action`, `down_action`: `look_left` and so
+          on at first), with stops up and down (`min_pitch`,
+          `max_pitch`). Conformance program `camera_orbit`, and the
+          scene of `physics_3d_game`.
     - [ ] CF5. The mouse: turning the orbit with it, which needs relative
           mouse movement and a captured cursor in `star_platform`,
           `star_input` and StarScript (also for 16b's first person).
-    - [ ] CF6. Editor: the fields in the inspector, and the dead zone and
-          the limits drawn over the 2D scene.
+    - [ ] CF6. Editor: the fields in the inspector, the dead zone and
+          the limits drawn over the 2D scene, and the `look_` actions
+          added to a project whose 3D camera follows a node.
     - Left for 16d: a 3D camera that comes closer when a wall is in
           between, which needs its ray casts.
   - [ ] 16d Detection and queries: areas that report what enters and
