@@ -26,7 +26,8 @@ use crate::project::ProjectDimension;
 use crate::scene_editor::{
     AssetDrop, BodyMarks, ClassDrop, Drag, GameScreen, HandleShape, Lens, Marks, Ray,
     SceneDocument, Space, Tool, bone_lines, cone_lines, cross_lines, cube_lines, handle_at,
-    pyramid_lines, ray_lines, reach_lines, shapes, square_lines, view_lines,
+    limit_lines, pyramid_lines, ray_lines, reach_lines, shapes, square_lines, view_lines,
+    zone_lines,
 };
 use crate::style::ERROR_COLOR;
 use crate::texts;
@@ -86,6 +87,8 @@ impl SceneViewport {
             cube: renderer.create_lines(&cube_lines())?,
             cross: renderer.create_lines(&cross_lines())?,
             view: renderer.create_lines(&view_lines())?,
+            zone: renderer.create_lines(&zone_lines())?,
+            limit: renderer.create_lines(&limit_lines())?,
             pyramid: renderer.create_lines(&pyramid_lines())?,
             cone: renderer.create_lines(&cone_lines())?,
             reach: renderer.create_lines(&reach_lines())?,

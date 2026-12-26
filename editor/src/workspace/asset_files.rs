@@ -17,8 +17,7 @@ use crate::blueprint_editor::{BlueprintTemplate, new_blueprint_text, new_script_
 use crate::frames_editor::new_frames_text;
 use crate::project::{
     BLUEPRINT_EXTENSION, FRAMES_EXTENSION, KEYFRAMES_EXTENSION, MAX_NAME_LENGTH, ProjectDimension,
-    RUST_EXTENSION, SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, TemplateAction,
-    add_missing_actions,
+    RUST_EXTENSION, SCENE_EXTENSION, SCRIPT_EXTENSION, STATES_EXTENSION, add_actions_read_by,
 };
 use crate::script_editor::ScriptTemplate;
 
@@ -155,10 +154,10 @@ pub(super) fn create(
     write_new(&target, &contents(kind, stem, dimension)?)?;
     match kind {
         NewAsset::Template(template) => {
-            add_template_actions(assets, template.name(), template.actions());
+            add_actions_read_by(assets, template.name(), template.actions());
         }
         NewAsset::ScriptTemplate(template) => {
-            add_template_actions(assets, template.name(), template.actions());
+            add_actions_read_by(assets, template.name(), template.actions());
         }
         _ => {}
     }
@@ -246,25 +245,6 @@ fn write_new(target: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
         .create_new(true)
         .open(target)?;
     io::Write::write_all(&mut file, contents.as_ref())
-}
-
-/// Adds to the project the input `actions` that the template called
-/// `template` reads, if it lacks them. The copy is made either way, so a
-/// failure is only logged: “Compile” then names the actions missing.
-fn add_template_actions(assets: &Path, template: &str, actions: &[TemplateAction]) {
-    let Some(project) = assets.parent() else {
-        return;
-    };
-    match add_missing_actions(project, actions) {
-        Ok(added) if !added.is_empty() => {
-            log::info!(
-                "Added the input actions {} to project.toml",
-                added.join(", ")
-            );
-        }
-        Ok(_) => {}
-        Err(error) => log::warn!("Cannot add the input actions of {template}: {error}"),
-    }
 }
 
 /// What a new `kind` called `stem` starts with.

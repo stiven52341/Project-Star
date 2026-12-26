@@ -131,7 +131,7 @@ impl CameraPreview {
         pixels_per_point: f32,
     ) {
         let Some((scene, (name, camera))) =
-            scene.and_then(|scene| Some((scene, scene.preview_camera()?)))
+            scene.and_then(|scene| Some((scene, scene.preview_camera(screen)?)))
         else {
             self.shown = None;
             return;

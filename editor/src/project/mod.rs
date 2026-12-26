@@ -30,7 +30,8 @@ pub(crate) use creation::{
 };
 pub(crate) use dimension::ProjectDimension;
 pub(crate) use input_actions::{
-    CHARACTER_ACTIONS, MOVEMENT_ACTIONS, PLATFORM_ACTIONS, TemplateAction, add_missing_actions,
+    CHARACTER_ACTIONS, LOOK_ACTIONS, MOVEMENT_ACTIONS, PLATFORM_ACTIONS, TemplateAction,
+    add_actions_read_by, read_action_names,
 };
 pub(crate) use main_scene::{read_main_scene, set_main_scene};
 pub(crate) use manifest::MANIFEST_FILE_NAME;

@@ -66,6 +66,33 @@ pub struct CameraLimits {
     pub top: Option<f32>,
 }
 
+impl CameraLimits {
+    /// The middle of what a camera at `center` that shows `view` (its width
+    /// and height) sees: `center`, or the closest place to it from where
+    /// the view is within the limits; the middle of two limits closer than
+    /// the view is long.
+    #[must_use]
+    pub fn view_center(&self, center: Vec2, view: Vec2) -> Vec2 {
+        Vec2::new(
+            within(center.x, view.x / 2.0, self.left, self.right),
+            within(center.y, view.y / 2.0, self.bottom, self.top),
+        )
+    }
+}
+
+/// The closest place to `center` from where a view that reaches `half` to
+/// each side stays between `low` and `high`. StarScript's games do the same
+/// in `star_script_runtime::cameras`, which depends on no other crate.
+fn within(center: f32, half: f32, low: Option<f32>, high: Option<f32>) -> f32 {
+    if let (Some(low), Some(high)) = (low, high)
+        && high - low < 2.0 * half
+    {
+        return f32::midpoint(low, high);
+    }
+    let center = low.map_or(center, |low| center.max(low + half));
+    high.map_or(center, |high| center.min(high - half))
+}
+
 /// A 2D node the game can be seen from: the window is centered on it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camera2dNode {
@@ -559,6 +586,31 @@ fn camera_error(rule: &str) -> EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn views_stay_within_the_limits() {
+        let limits = CameraLimits {
+            left: Some(0.0),
+            right: Some(10.0),
+            bottom: Some(0.0),
+            top: None,
+        };
+        let view = Vec2::new(4.0, 2.0);
+
+        assert_eq!(
+            limits.view_center(Vec2::new(-3.0, 50.0), view),
+            Vec2::new(2.0, 50.0)
+        );
+        assert_eq!(
+            limits.view_center(Vec2::new(9.0, 0.0), view),
+            Vec2::new(8.0, 1.0)
+        );
+        assert_eq!(
+            limits.view_center(Vec2::new(9.0, 5.0), Vec2::new(20.0, 2.0)),
+            Vec2::new(5.0, 5.0),
+            "a level narrower than the view is seen from its middle"
+        );
+    }
 
     fn camera_2d(text: &str) -> EngineResult<Camera2dNode> {
         toml::from_str::<Camera2dData>(text).unwrap().to_camera()

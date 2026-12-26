@@ -14,23 +14,22 @@ use star_engine::star_render::{
     MIN_SPHERE_SEGMENTS, PixelRegion, SpriteSheet,
 };
 use star_engine::star_scene::{
-    Bone2dNode, Camera2dNode, Camera3dNode, CameraProjection, ImageSettings, Light2dNode,
-    MeshOutline, ModelNode, NodeOutline, SoundPlayerNode, SpriteLook, SpriteOutline,
-    shaped_by_sprite,
+    Bone2dNode, ImageSettings, Light2dNode, MeshOutline, ModelNode, NodeOutline, SoundPlayerNode,
+    SpriteLook, SpriteOutline, shaped_by_sprite,
 };
 
 use super::animation_rows::{AssetFiles, animation_rows};
 use super::animator_rows::edit_animator;
 use super::body_fit::{Shown, fitted};
-use super::camera_profiles::CameraProfile;
+use super::camera_rows::{CameraSurroundings, camera_3d_section, edit_camera_2d};
 use super::components::{
     DEFAULT_CAPSULE_HEIGHT, DEFAULT_RADIUS, LightKind, add_component_menu, new_light, new_light_2d,
 };
 use super::exported_fields::{edit_exported, exported_fields};
 use super::fields::{
-    MIN_SIZE, action_menu_row, angle_row, angle_slider_row, angles_row, checkbox_hint_row,
-    checkbox_row, choice_row, color_row, following_choice_row, fraction_row, number_from_row,
-    number_row, size2_row, size3_row, tags_row, text_row, vec2_row, vec3_row, whole_row,
+    MIN_SIZE, angle_row, angle_slider_row, angles_row, checkbox_hint_row, checkbox_row, choice_row,
+    color_row, following_choice_row, fraction_row, number_from_row, number_row, size2_row,
+    size3_row, tags_row, text_row, vec2_row, vec3_row, whole_row,
 };
 use super::image_settings::give_image_settings;
 use super::key_buttons::{KeyButtons, keyed};
@@ -57,6 +56,8 @@ pub(super) struct NodeContext<'context> {
     pub(super) keys: Option<&'context KeyButtons>,
     /// The project's shadows, which lights may follow.
     pub(super) shadows: &'context ProjectShadows,
+    /// What the node's camera has around it, if it is one.
+    pub(super) camera: &'context CameraSurroundings,
 }
 
 /// Shows the parts of `node` to edit. Returns whether it changed.
@@ -129,9 +130,9 @@ pub(super) fn edit_node(
         edit_body_3d(ui, body, fit)
     });
     changed |= optional_section(ui, texts.camera_2d, &mut node.camera, |ui, camera| {
-        edit_camera_2d(ui, camera, keys)
+        edit_camera_2d(ui, camera, context.camera, keys)
     });
-    changed |= camera_3d_section(ui, node, keys);
+    changed |= camera_3d_section(ui, node, context);
     changed |= optional_section(
         ui,
         texts.sound_player_section(),
@@ -178,7 +179,7 @@ fn exported_section(ui: &mut egui::Ui, node: &mut NodeOutline, context: &NodeCon
 }
 
 /// A part the node may lack: its section has a button that removes it.
-fn optional_section<Part>(
+pub(super) fn optional_section<Part>(
     ui: &mut egui::Ui,
     title: &str,
     part: &mut Option<Part>,
@@ -769,28 +770,6 @@ fn spot_rows(
     ) | fraction_row(ui, keyed(keys, texts.blend, &["blend"]), blend)
 }
 
-/// The narrowest and widest fields of view a 3D camera can be given, in
-/// degrees: scene files take anything between 0 and 180.
-const FIELD_OF_VIEW_DEGREES: std::ops::RangeInclusive<f32> = 1.0..=179.0;
-/// The ways an oblique camera can draw depth, in degrees from the right
-/// towards the top: any way around.
-const OBLIQUE_ANGLE_DEGREES: std::ops::RangeInclusive<f32> = -180.0..=180.0;
-
-fn edit_camera_2d(ui: &mut egui::Ui, camera: &mut Camera2dNode, keys: Option<&KeyButtons>) -> bool {
-    let texts = texts::current();
-    number_from_row(
-        ui,
-        keyed(keys, texts.view_height, &["view_height"]),
-        &mut camera.view_height,
-        MIN_SIZE,
-    ) | checkbox_hint_row(
-        ui,
-        texts.main_camera,
-        &mut camera.main,
-        texts.main_camera_hint,
-    )
-}
-
 /// The rows of a sound player: its sound, among the `sounds` of the
 /// `assets` folder, its volume, whether it loops and plays on start, and
 /// its group, among those of the project.
@@ -889,88 +868,6 @@ fn edit_bone(ui: &mut egui::Ui, bone: &mut Bone2dNode, keys: Option<&KeyButtons>
         &mut bone.length,
         MIN_SIZE,
     )
-}
-
-/// The section of a 3D camera; a profile picked in it turns the node too.
-fn camera_3d_section(ui: &mut egui::Ui, node: &mut NodeOutline, keys: Option<&KeyButtons>) -> bool {
-    let texts = texts::current();
-    let mut profile = None;
-    let mut changed = optional_section(ui, texts.camera_3d, &mut node.camera_3d, |ui, camera| {
-        let (edited, picked) = edit_camera_3d(ui, camera, keys);
-        profile = picked;
-        edited
-    });
-    if let (Some(profile), Some(camera)) = (profile, &mut node.camera_3d) {
-        profile.apply(camera, node.transform_3d.as_mut());
-        changed = true;
-    }
-    changed
-}
-
-/// The camera's projection and the fields it uses, whether it is the main
-/// one, and the profile picked to give it, if any. Returns whether it
-/// changed, and that profile.
-fn edit_camera_3d(
-    ui: &mut egui::Ui,
-    camera: &mut Camera3dNode,
-    keys: Option<&KeyButtons>,
-) -> (bool, Option<CameraProfile>) {
-    let texts = texts::current();
-    let profiles = CameraProfile::ALL.map(|profile| {
-        (
-            profile,
-            texts.camera_profile_name(profile),
-            texts.camera_profile_hint(profile),
-        )
-    });
-    let profile = action_menu_row(
-        ui,
-        texts.camera_profile(),
-        texts.camera_profile_prompt(),
-        &profiles,
-    );
-    let projections =
-        CameraProjection::ALL.map(|projection| (projection, texts.projection_name(projection)));
-    let mut changed = choice_row(
-        ui,
-        keyed(keys, texts.projection(), &["projection"]),
-        &mut camera.projection,
-        &projections,
-    );
-    changed |= match camera.projection {
-        CameraProjection::Perspective => angle_slider_row(
-            ui,
-            keyed(keys, texts.field_of_view, &["fov"]),
-            &mut camera.fov,
-            FIELD_OF_VIEW_DEGREES,
-        ),
-        CameraProjection::Orthographic | CameraProjection::Oblique => number_from_row(
-            ui,
-            keyed(keys, texts.view_size(), &["size"]),
-            &mut camera.size,
-            MIN_SIZE,
-        ),
-    };
-    if camera.projection == CameraProjection::Oblique {
-        changed |= angle_slider_row(
-            ui,
-            keyed(keys, texts.oblique_angle(), &["oblique_angle"]),
-            &mut camera.oblique_angle,
-            OBLIQUE_ANGLE_DEGREES,
-        ) | number_from_row(
-            ui,
-            keyed(keys, texts.oblique_depth(), &["oblique_depth"]),
-            &mut camera.oblique_depth,
-            0.0,
-        );
-    }
-    changed |= checkbox_hint_row(
-        ui,
-        texts.main_camera,
-        &mut camera.main,
-        texts.main_camera_hint,
-    );
-    (changed, profile)
 }
 
 fn edit_light_2d(ui: &mut egui::Ui, light: &mut Light2dNode, keys: Option<&KeyButtons>) -> bool {

@@ -11,6 +11,7 @@ mod animator_rows;
 mod body_drawing;
 mod body_fit;
 mod camera_profiles;
+mod camera_rows;
 mod class_choice;
 mod class_drop;
 mod components;
@@ -44,13 +45,14 @@ use self::animating::write_animations;
 pub(crate) use self::animation_rows::AssetFiles;
 pub(crate) use self::body_drawing::BodyMarks;
 pub(crate) use self::camera_profiles::CameraProfile;
+use self::camera_rows::{CameraSurroundings, add_look_actions, orbited};
 use self::class_choice::{ChoiceOutcome, ClassChoice};
 pub(crate) use self::class_drop::ClassDrop;
 pub(crate) use self::components::LightKind;
 use self::components::NodeTemplate;
 pub(crate) use self::drawing::{
-    GameScreen, Marks, SceneGpu, bone_lines, cone_lines, cross_lines, cube_lines, pyramid_lines,
-    ray_lines, reach_lines, square_lines, view_lines,
+    GameScreen, Marks, SceneGpu, bone_lines, cone_lines, cross_lines, cube_lines, limit_lines,
+    pyramid_lines, ray_lines, reach_lines, square_lines, view_lines, zone_lines,
 };
 pub(crate) use self::dropping::AssetDrop;
 pub(crate) use self::gizmo::{
@@ -218,11 +220,11 @@ impl SceneDocument {
         self.timeline.previewed(outline, animation)
     }
 
-    /// The camera whose view is previewed, with its node's name: the node
+    /// The camera whose view on `screen` is previewed, with its node's name: the node
     /// selected if it is a camera, or else the scene's main camera.
-    pub(crate) fn preview_camera(&self) -> Option<(&str, Camera)> {
+    pub(crate) fn preview_camera(&self, screen: GameScreen) -> Option<(&str, Camera)> {
         let outline = self.content.as_ref().ok()?;
-        let (index, camera) = drawing::preview_camera(outline, self.selected)?;
+        let (index, camera) = drawing::preview_camera(outline, self.selected, screen)?;
         Some((outline.nodes().get(index)?.name.as_str(), camera))
     }
 
@@ -475,6 +477,10 @@ impl SceneDocument {
         shadows: &ProjectShadows,
     ) -> bool {
         let keys = self.key_buttons();
+        let camera = match (&self.content, self.selected) {
+            (Ok(outline), Some(selected)) => CameraSurroundings::of(outline.nodes(), selected),
+            _ => CameraSurroundings::default(),
+        };
         let node = self.content.as_mut().ok().and_then(|outline| {
             self.selected
                 .and_then(|selected| outline.node_mut(selected))
@@ -489,9 +495,14 @@ impl SceneDocument {
             classes,
             keys: keys.as_ref().map(|(keys, _)| keys),
             shadows,
+            camera: &camera,
         };
+        let was_following = orbited(node).is_some();
         let was_main = node.is_main_camera();
         if edit_node(ui, node, &context) {
+            if !was_following && let Some(orbit) = orbited(node) {
+                add_look_actions(&self.assets, orbit);
+            }
             if !was_main && node.is_main_camera() {
                 self.make_only_main_camera();
             }

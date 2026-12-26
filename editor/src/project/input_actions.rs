@@ -38,6 +38,42 @@ pub(crate) const PLATFORM_ACTIONS: [TemplateAction; 3] = [LEFT, RIGHT, JUMP];
 /// The actions of walking in four directions and jumping, in 3D.
 pub(crate) const CHARACTER_ACTIONS: [TemplateAction; 5] = [LEFT, RIGHT, UP, DOWN, JUMP];
 
+/// The actions a 3D camera that follows a node reads unless told otherwise:
+/// the keys around K, free while W, A, S and D move, or the right stick.
+pub(crate) const LOOK_ACTIONS: [TemplateAction; 4] = [
+    ("look_left", &["J", "GamepadRightStickLeft"]),
+    ("look_right", &["L", "GamepadRightStickRight"]),
+    ("look_up", &["I", "GamepadRightStickUp"]),
+    ("look_down", &["K", "GamepadRightStickDown"]),
+];
+
+/// The names of the actions of the project in `directory`; none if its
+/// `project.toml` cannot be read.
+pub(crate) fn read_action_names(directory: &Path) -> Vec<String> {
+    fs::read_to_string(directory.join(MANIFEST_FILE_NAME))
+        .and_then(|text| action_names(&text))
+        .unwrap_or_default()
+}
+
+/// Adds to the project of the `assets` folder the input `actions` that
+/// `reader` reads, if it lacks them. What reads them is made either way, so
+/// a failure is only logged: “Compile” then names the actions missing.
+pub(crate) fn add_actions_read_by(assets: &Path, reader: &str, actions: &[TemplateAction]) {
+    let Some(project) = assets.parent() else {
+        return;
+    };
+    match add_missing_actions(project, actions) {
+        Ok(added) if !added.is_empty() => {
+            log::info!(
+                "Added the input actions {} to project.toml",
+                added.join(", ")
+            );
+        }
+        Ok(_) => {}
+        Err(error) => log::warn!("Cannot add the input actions of {reader}: {error}"),
+    }
+}
+
 /// Adds to the `project.toml` of the project in `directory` each of
 /// `actions` it does not have yet, with its bindings. Returns the names of
 /// those added; the file is not touched if none is missing.
@@ -46,10 +82,7 @@ pub(crate) const CHARACTER_ACTIONS: [TemplateAction; 5] = [LEFT, RIGHT, UP, DOWN
 ///
 /// Fails if the file cannot be read or written, or if its actions are
 /// written in a way this cannot add to (it then stays as it was).
-pub(crate) fn add_missing_actions(
-    directory: &Path,
-    actions: &[(&str, &[&str])],
-) -> io::Result<Vec<String>> {
+fn add_missing_actions(directory: &Path, actions: &[(&str, &[&str])]) -> io::Result<Vec<String>> {
     let file = directory.join(MANIFEST_FILE_NAME);
     let text = fs::read_to_string(&file)?;
     let (new_text, added) = with_actions(&text, actions)?;
@@ -116,6 +149,14 @@ fn action_names(text: &str) -> io::Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cameras_read_the_look_actions_by_default() {
+        assert_eq!(
+            LOOK_ACTIONS.map(|(name, _)| name),
+            star_engine::star_scene::DEFAULT_ORBIT_ACTIONS
+        );
+    }
 
     const MOVE: [(&str, &[&str]); 2] = [("left", &["A"]), ("right", &["D", "ArrowRight"])];
 

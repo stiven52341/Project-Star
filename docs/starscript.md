@@ -1331,6 +1331,9 @@ class World3D extends Game {
   look_up = ["I", "GamepadRightStickUp"]
   look_down = ["K", "GamepadRightStickDown"]
   ```
+
+  The editor adds them, if they are missing, when a `Camera3D` is told to
+  follow a node in its inspector.
 - The `body` of a `Node3D` is a body of the 3D physics: `Body.sphere`,
   `Body.box` (with `depth`), `Body.capsule` (vertical) or `Body.mesh`, and
   it moves in `z`, `pitch` and `yaw` too, with `velocity_z` and

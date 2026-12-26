@@ -13,8 +13,8 @@ use star_engine::prelude::{
 use star_engine::star_assets::AssetPath;
 use star_engine::star_render::PixelRegion;
 use star_engine::star_scene::{
-    Bone2dNode, Camera2dNode, Camera3dNode, CameraProjection, Light2dNode, LightNode, NodeOutline,
-    SpriteOutline,
+    Bone2dNode, Camera2dNode, Camera3dNode, CameraLimits, CameraProjection, Light2dNode, LightNode,
+    NodeOutline, SpriteOutline,
 };
 use star_engine::star_scene::{ModelDrawing, ShownModel, SpriteLook, shaped_by_sprite};
 
@@ -36,6 +36,9 @@ const PLANE_MARK_THICKNESS: f32 = 0.02;
 /// How far from a 3D camera the base of the pyramid it sees is drawn, in
 /// world units.
 const CAMERA_PYRAMID_DEPTH: f32 = 1.0;
+/// How far from the middle of a 2D camera's view its limits are drawn
+/// towards the sides it is free on, in sizes of the view.
+const FREE_SIDE_REACH: f32 = 1.5;
 
 /// The screen the game's cameras are seen on.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -93,6 +96,11 @@ pub(crate) struct Marks {
     /// A square from `(-0.5, -0.5)` to `(0.5, 0.5)`, on the XY plane, in
     /// the color of cameras: what a 2D camera shows.
     pub(crate) view: MeshId,
+    /// As [`Self::view`], fainter: the dead zone of a 2D camera.
+    pub(crate) zone: MeshId,
+    /// A segment from `(0, 0)` to `(1, 0)`, in the color of limits: a side
+    /// the view of a 2D camera never goes past.
+    pub(crate) limit: MeshId,
     /// A pyramid from `(0, 0, 0)` to a base from `(-1, -1, -1)` to
     /// `(1, 1, -1)`, in the color of cameras: what a 3D camera sees.
     pub(crate) pyramid: MeshId,
@@ -219,10 +227,12 @@ fn draw_shown(
 }
 
 /// The camera to preview in `outline`: the node `selected` if it is a
-/// camera, or else the scene's main camera. With the node's position.
+/// camera, or else the scene's main camera, seen on `screen`. With the
+/// node's position.
 pub(crate) fn preview_camera(
     outline: &SceneOutline,
     selected: Option<usize>,
+    screen: GameScreen,
 ) -> Option<(usize, Camera)> {
     let nodes = outline.nodes();
     let is_camera = |index: &usize| {
@@ -237,7 +247,10 @@ pub(crate) fn preview_camera(
     let place = places(nodes).get(index).copied()?;
     let camera = match (&node.camera, place.flat, &node.camera_3d, place.solid) {
         (Some(camera), Some(global), _, _) => Camera::centered_2d(
-            GlobalTransform2D::from_affine(global).position(),
+            camera.limits.view_center(
+                GlobalTransform2D::from_affine(global).position(),
+                view_size_2d(camera, screen),
+            ),
             camera.view_height,
         ),
         (_, _, Some(camera), Some(global)) => {
@@ -368,7 +381,9 @@ fn draw_model(node: &NodeOutline, global: Mat4, gpu: &mut impl SceneGpu, frame: 
 }
 
 /// The rectangle a 2D camera placed at `global` shows on `screen`:
-/// centered on it, neither turned nor scaled, as the game shows it.
+/// centered on it (or as close as its limits let it), neither turned nor
+/// scaled, as the game shows it. With its limits and, if it follows a
+/// node, its dead zone.
 fn draw_camera_2d(
     camera: &Camera2dNode,
     global: Affine2,
@@ -378,11 +393,56 @@ fn draw_camera_2d(
 ) {
     let position = GlobalTransform2D::from_affine(global).position();
     let view = view_size_2d(camera, screen);
-    let size = Vec3::new(view.x, view.y, 1.0);
-    frame.draw(
-        marks.view,
-        Mat4::from_translation(Vec3::new(position.x, position.y, 0.0)) * Mat4::from_scale(size),
+    let center = camera.limits.view_center(position, view);
+    frame.draw(marks.view, rectangle(center, view));
+    let zone = camera.follow.dead_zone;
+    if !camera.follow.target.is_empty() && zone != Vec2::ZERO {
+        // Games never use a dead zone larger than the view.
+        let zone = Vec2::new(zone.x.min(view.x), zone.y.min(view.y));
+        frame.draw(marks.zone, rectangle(position, zone));
+    }
+    for (start, end) in limit_segments(camera.limits, center, view) {
+        frame.draw(marks.limit, segment(start, end));
+    }
+}
+
+/// Where [`Marks::view`] goes to be `size` around `center`.
+fn rectangle(center: Vec2, size: Vec2) -> Mat4 {
+    Mat4::from_translation(Vec3::new(center.x, center.y, 0.0))
+        * Mat4::from_scale(Vec3::new(size.x, size.y, 1.0))
+}
+
+/// Where a segment from `(0, 0)` to `(1, 0)` goes to join `start` and `end`.
+fn segment(start: Vec2, end: Vec2) -> Mat4 {
+    let along = end - start;
+    Mat4::from_translation(Vec3::new(start.x, start.y, 0.0))
+        * Mat4::from_rotation_z(along.y.atan2(along.x))
+        * Mat4::from_scale(Vec3::new(along.length(), 1.0, 1.0))
+}
+
+/// The side of the level each of `limits` marks, from its start to its end.
+/// They meet where two do; on free sides they go on past a view of size
+/// `view` around `center`, by as much as it measures.
+fn limit_segments(
+    limits: CameraLimits,
+    center: Vec2,
+    view: Vec2,
+) -> impl Iterator<Item = (Vec2, Vec2)> {
+    let (low, high) = (
+        center - view * FREE_SIDE_REACH,
+        center + view * FREE_SIDE_REACH,
     );
+    let (left, right) = (limits.left.unwrap_or(low.x), limits.right.unwrap_or(high.x));
+    let (bottom, top) = (limits.bottom.unwrap_or(low.y), limits.top.unwrap_or(high.y));
+    let upright = [limits.left, limits.right]
+        .into_iter()
+        .flatten()
+        .map(move |x| (Vec2::new(x, bottom), Vec2::new(x, top)));
+    let level = [limits.bottom, limits.top]
+        .into_iter()
+        .flatten()
+        .map(move |y| (Vec2::new(left, y), Vec2::new(right, y)));
+    upright.chain(level)
 }
 
 /// The width and height of the world a 2D camera shows on `screen`.
@@ -588,12 +648,36 @@ pub(crate) fn cube_lines() -> Vec<Vertex> {
 /// selected too.
 const CAMERA_COLOR: Color = Color::rgb(0.35, 0.8, 0.85);
 
+/// The color of dead zones: that of cameras, fainter.
+const ZONE_COLOR: Color = Color::rgb(0.2, 0.45, 0.5);
+/// The color of the limits of cameras: unlike what they see, which they
+/// often touch.
+const LIMIT_COLOR: Color = Color::rgb(0.95, 0.35, 0.55);
+
 /// The segments of [`Marks::view`].
 pub(crate) fn view_lines() -> Vec<Vertex> {
+    centered_square(CAMERA_COLOR)
+}
+
+/// The segments of [`Marks::zone`].
+pub(crate) fn zone_lines() -> Vec<Vertex> {
+    centered_square(ZONE_COLOR)
+}
+
+/// The segments of [`Marks::limit`].
+pub(crate) fn limit_lines() -> Vec<Vertex> {
+    vec![
+        Vertex::new(Vec3::ZERO, LIMIT_COLOR),
+        Vertex::new(Vec3::new(1.0, 0.0, 0.0), LIMIT_COLOR),
+    ]
+}
+
+/// A square one unit wide around the origin, on the XY plane.
+fn centered_square(color: Color) -> Vec<Vertex> {
     let half = 0.5;
     let corners = [(-half, -half), (half, -half), (half, half), (-half, half)]
         .map(|(x, y)| Vec3::new(x, y, 0.0));
-    colored_loop(&corners, CAMERA_COLOR)
+    colored_loop(&corners, color)
 }
 
 /// The segments of [`Marks::pyramid`].
@@ -779,6 +863,8 @@ mod tests {
         cube: MeshId::from_index(1),
         cross: MeshId::from_index(2),
         view: MeshId::from_index(3),
+        zone: MeshId::from_index(9),
+        limit: MeshId::from_index(10),
         pyramid: MeshId::from_index(4),
         cone: MeshId::from_index(5),
         reach: MeshId::from_index(6),
@@ -963,12 +1049,12 @@ mod tests {
                        [node.camera]\nmain = true\n";
         let scene = outline(cameras);
 
-        let (selected, eye) = preview_camera(&scene, Some(1)).unwrap();
-        let (main, _) = preview_camera(&scene, Some(0)).unwrap();
+        let (selected, eye) = preview_camera(&scene, Some(1), WIDE).unwrap();
+        let (main, _) = preview_camera(&scene, Some(0), WIDE).unwrap();
 
         assert_eq!((selected, main), (1, 2));
         assert_eq!(eye.target, Vec3::new(1.0, 2.0, 0.0));
-        assert_eq!(preview_camera(&outline(SOLAR), Some(1)), None);
+        assert_eq!(preview_camera(&outline(SOLAR), Some(1), WIDE), None);
     }
 
     #[test]
@@ -1131,6 +1217,58 @@ mod tests {
     }
 
     #[test]
+    fn cameras_2d_show_their_dead_zone_and_their_limits() {
+        let camera = |settings: &str| {
+            let scene = outline(&format!(
+                "[[node]]\nname = \"Eye\"\nposition = [0.0, 0.0]\n[node.camera]\n{settings}"
+            ));
+            draw(&scene, None).0.draw_count()
+        };
+
+        assert_eq!(camera(""), 1);
+        assert_eq!(camera("dead_zone_width = 1.0\n"), 1, "it follows nothing");
+        assert_eq!(camera("follow = \"Hero\"\n"), 1);
+        assert_eq!(camera("follow = \"Hero\"\ndead_zone_width = 1.0\n"), 2);
+        assert_eq!(camera("limit_left = -9.0\nlimit_top = 9.0\n"), 3);
+    }
+
+    #[test]
+    fn limits_meet_and_go_on_past_the_view_on_free_sides() {
+        let limits = CameraLimits {
+            left: Some(-5.0),
+            bottom: Some(-2.0),
+            top: Some(6.0),
+            right: None,
+        };
+
+        let segments: Vec<_> = limit_segments(limits, Vec2::ZERO, Vec2::new(4.0, 2.0)).collect();
+
+        assert_eq!(
+            segments,
+            [
+                (Vec2::new(-5.0, -2.0), Vec2::new(-5.0, 6.0)),
+                (Vec2::new(-5.0, -2.0), Vec2::new(6.0, -2.0)),
+                (Vec2::new(-5.0, 6.0), Vec2::new(6.0, 6.0)),
+            ]
+        );
+        let (start, end) = segments[0];
+        let reached = segment(start, end).transform_point(Vec3::new(1.0, 0.0, 0.0));
+        assert!((reached - Vec3::new(-5.0, 6.0, 0.0)).length() < EPSILON);
+    }
+
+    #[test]
+    fn the_preview_stays_within_the_limits_of_2d_cameras() {
+        let scene = outline(
+            "[[node]]\nname = \"Eye\"\nposition = [0.0, 0.0]\n\
+             [node.camera]\nview_height = 2.0\nlimit_bottom = 0.0\n",
+        );
+
+        let (_, eye) = preview_camera(&scene, Some(0), WIDE).unwrap();
+
+        assert!((eye.position.y - 1.0).abs() < EPSILON);
+    }
+
+    #[test]
     fn parallel_3d_cameras_show_the_frame_around_them() {
         let flat = Camera3dNode {
             projection: CameraProjection::Orthographic,
@@ -1154,7 +1292,7 @@ mod tests {
              [node.camera_3d]\nprojection = \"orthographic\"\nsize = 4.0\n",
         );
 
-        let (_, eye) = preview_camera(&scene, Some(0)).unwrap();
+        let (_, eye) = preview_camera(&scene, Some(0), WIDE).unwrap();
 
         assert!(matches!(
             eye.projection,

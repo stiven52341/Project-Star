@@ -162,6 +162,79 @@ pub(super) fn size3_row<'row>(
     changed
 }
 
+/// A width and a height, each 0 or more, explained by `hint`.
+pub(super) fn extent2_row<'row>(
+    ui: &mut egui::Ui,
+    name: impl Into<RowName<'row>>,
+    value: &mut Vec2,
+    hint: &str,
+) -> bool {
+    label(ui, name);
+    let side = |ui: &mut egui::Ui, value: &mut f32| {
+        let drag = egui::DragValue::new(value)
+            .speed(DRAG_SPEED)
+            .range(0.0..=f32::MAX);
+        ui.add(drag).on_hover_text(hint).changed()
+    };
+    let changed = ui
+        .horizontal(|ui| side(ui, &mut value.x) | side(ui, &mut value.y))
+        .inner;
+    ui.end_row();
+    changed
+}
+
+/// A number within `range` that may be left out: a checkbox, explained by
+/// `hint`, that gives it the value `start`, and the number once it has one.
+pub(super) fn optional_number_row<'row>(
+    ui: &mut egui::Ui,
+    name: impl Into<RowName<'row>>,
+    value: &mut Option<f32>,
+    start: f32,
+    range: std::ops::RangeInclusive<f32>,
+    hint: &str,
+) -> bool {
+    label(ui, name);
+    let changed = ui
+        .horizontal(|ui| {
+            let mut given = value.is_some();
+            let mut changed = ui.checkbox(&mut given, "").on_hover_text(hint).changed();
+            if changed {
+                *value = given.then_some(start);
+            }
+            if let Some(number) = value {
+                let drag = egui::DragValue::new(number).speed(DRAG_SPEED).range(range);
+                changed |= ui.add(drag).changed();
+            }
+            changed
+        })
+        .inner;
+    ui.end_row();
+    changed
+}
+
+/// An angle of 0 or more kept in radians, edited in degrees that change by
+/// `speed` per pixel dragged, explained by `hint`.
+pub(super) fn angle_from_row<'row>(
+    ui: &mut egui::Ui,
+    name: impl Into<RowName<'row>>,
+    radians: &mut f32,
+    speed: f32,
+    hint: &str,
+) -> bool {
+    label(ui, name);
+    let mut degrees = radians.to_degrees();
+    let drag = egui::DragValue::new(&mut degrees)
+        .speed(speed)
+        .range(0.0..=f32::MAX)
+        .suffix("°");
+    let changed = ui.add(drag).on_hover_text(hint).changed();
+    if changed {
+        *radians = degrees.to_radians();
+    }
+    ui.end_row();
+    changed
+}
+
 /// A color with its opacity, picked with egui's color picker. Colors are
 /// sRGB in scenes and in the picker, so only their range changes.
 pub(super) fn color_row<'row>(

@@ -317,6 +317,110 @@ impl Texts {
         }
     }
 
+    /// The node a camera follows.
+    pub(crate) const fn camera_follow(&self) -> &'static str {
+        self.pick("Follow", "Seguir a")
+    }
+
+    pub(crate) const fn follows_nothing(&self) -> &'static str {
+        self.pick("Nothing", "Nada")
+    }
+
+    pub(crate) const fn camera_follow_hint(&self) -> &'static str {
+        self.pick(
+            "The node the camera goes after while the game plays",
+            "El nodo al que la cámara persigue mientras se juega",
+        )
+    }
+
+    pub(crate) const fn camera_orbit_hint(&self) -> &'static str {
+        self.pick("The node the camera looks at and turns around while the game plays. The project gets the look_ input actions that turn it", "El nodo al que la cámara mira y alrededor del que gira mientras se juega. El proyecto recibe las acciones de entrada look_ que la giran")
+    }
+
+    pub(crate) const fn camera_smoothing(&self) -> &'static str {
+        self.pick("Smoothing (s)", "Suavizado (s)")
+    }
+
+    pub(crate) const fn camera_follow_offset(&self) -> &'static str {
+        self.pick("Follow offset", "Desfase al seguir")
+    }
+
+    pub(crate) const fn camera_dead_zone(&self) -> &'static str {
+        self.pick("Dead zone", "Zona muerta")
+    }
+
+    pub(crate) const fn camera_dead_zone_hint(&self) -> &'static str {
+        self.pick("Width and height of the middle of the view, where the node moves without dragging the camera", "Ancho y alto del centro de la vista, donde el nodo se mueve sin arrastrar la cámara")
+    }
+
+    pub(crate) const fn camera_limit_hint(&self) -> &'static str {
+        self.pick(
+            "The view never goes past it, in world units",
+            "La vista nunca lo sobrepasa, en unidades del mundo",
+        )
+    }
+
+    pub(crate) const fn camera_distance(&self) -> &'static str {
+        self.pick("Distance", "Distancia")
+    }
+
+    pub(crate) const fn camera_turn_speed(&self) -> &'static str {
+        self.pick("Turn speed", "Velocidad de giro")
+    }
+
+    pub(crate) const fn camera_turn_speed_hint(&self) -> &'static str {
+        self.pick(
+            "Degrees the input actions turn it in a second",
+            "Grados que la giran las acciones de entrada en un segundo",
+        )
+    }
+
+    pub(crate) const fn camera_mouse_sensitivity(&self) -> &'static str {
+        self.pick("Mouse sensitivity", "Sensibilidad del ratón")
+    }
+
+    pub(crate) const fn camera_mouse_sensitivity_hint(&self) -> &'static str {
+        self.pick("Degrees it turns for each unit the mouse moves, while the game has it captured: Input.capture_mouse(true)", "Grados que gira por cada unidad que se mueve el ratón, mientras el juego lo tiene capturado: Input.capture_mouse(true)")
+    }
+
+    /// The most a camera looks down.
+    pub(crate) const fn camera_min_pitch(&self) -> &'static str {
+        self.pick("Lowest pitch", "Inclinación mínima")
+    }
+
+    /// The most a camera looks up.
+    pub(crate) const fn camera_max_pitch(&self) -> &'static str {
+        self.pick("Highest pitch", "Inclinación máxima")
+    }
+
+    /// A node a camera follows that its scene does not have.
+    pub(crate) fn node_not_in_scene(&self, name: &str) -> String {
+        format!(
+            "{name} ({})",
+            self.pick("not in this scene", "no está en esta escena")
+        )
+    }
+
+    /// The left, right, bottom and top limits of a 2D camera.
+    pub(crate) const fn camera_limits(&self) -> [&'static str; 4] {
+        [
+            self.pick("Left limit", "Límite izquierdo"),
+            self.pick("Right limit", "Límite derecho"),
+            self.pick("Bottom limit", "Límite inferior"),
+            self.pick("Top limit", "Límite superior"),
+        ]
+    }
+
+    /// The actions that make a 3D camera look left, right, up and down.
+    pub(crate) const fn camera_look_actions(&self) -> [&'static str; 4] {
+        [
+            self.pick("Look left action", "Acción mirar a la izquierda"),
+            self.pick("Look right action", "Acción mirar a la derecha"),
+            self.pick("Look up action", "Acción mirar arriba"),
+            self.pick("Look down action", "Acción mirar abajo"),
+        ]
+    }
+
     pub(crate) const fn shadow_limit(&self) -> &'static str {
         self.pick("Max shadow resolution", "Resolución máxima de sombras")
     }

@@ -1410,7 +1410,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         third person, with a mouse/stick camera), each with physics or
         without (moving the transform), as nodes or as script and
         blueprint templates.
-  - [ ] 16c Cameras that help: following a node with smoothing, limits and
+  - [x] 16c Cameras that help: following a node with smoothing, limits and
         a dead zone, screen shake; a 3D orbit camera.
         Plan approved by the owner on 2026-12-21 (decision 101): following
         is part of `Camera2D` and `Camera3D`, not a script template, so
@@ -1450,9 +1450,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           `Input.mouse_motion()`, `Input.capture_mouse(captured)` and
           `Input.is_mouse_captured()` (also for 16b's first person).
           Conformance program `mouse_capture`, and `counting_game`.
-    - [ ] CF6. Editor: the fields in the inspector, the dead zone and
-          the limits drawn over the 2D scene, and the `look_` actions
-          added to a project whose 3D camera follows a node.
+    - [x] CF6. Editor: the fields in the inspector, the dead zone and
+          the limits drawn over the 2D scene (the camera's preview stays
+          within them too), and the `look_` actions added to a project
+          when a 3D camera is told to follow a node.
     - Left for 16d: a 3D camera that comes closer when a wall is in
           between, which needs its ray casts.
   - [ ] 16d Detection and queries: areas that report what enters and
