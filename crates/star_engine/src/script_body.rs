@@ -16,6 +16,8 @@ pub const DYNAMIC: &str = "dynamic";
 pub const STATIC: &str = "static";
 /// How StarScript names [`BodyKind::Kinematic`].
 pub const KINEMATIC: &str = "kinematic";
+/// How StarScript names [`BodyKind::Character`].
+pub const CHARACTER: &str = "character";
 /// How StarScript names circles.
 pub const CIRCLE: &str = "circle";
 /// How StarScript names rectangles.
@@ -151,6 +153,7 @@ impl ScriptBody<'static> {
             BodyKind::Dynamic => DYNAMIC,
             BodyKind::Static => STATIC,
             BodyKind::Kinematic => KINEMATIC,
+            BodyKind::Character => CHARACTER,
         };
         Self {
             kind,
@@ -225,8 +228,9 @@ impl ScriptBody<'_> {
             DYNAMIC => Ok(BodyKind::Dynamic),
             STATIC => Ok(BodyKind::Static),
             KINEMATIC => Ok(BodyKind::Kinematic),
+            CHARACTER => Ok(BodyKind::Character),
             other => Err(EngineError::Physics(format!(
-                "a body is \"{DYNAMIC}\", \"{STATIC}\" or \"{KINEMATIC}\", not \"{other}\""
+                "a body is \"{DYNAMIC}\", \"{STATIC}\", \"{KINEMATIC}\" or \"{CHARACTER}\", not \"{other}\""
             ))),
         }
     }
@@ -265,11 +269,15 @@ mod tests {
                 .with_offset(Vec2::new(1.0, -2.0))
                 .unwrap(),
             Shape2d::capsule(2.0, 0.5).unwrap(),
+            Shape2d::capsule(1.0, 0.25).unwrap(),
         ];
-        for (kind, shape) in [BodyKind::Dynamic, BodyKind::Static, BodyKind::Kinematic]
-            .into_iter()
-            .zip(shapes)
-        {
+        let kinds = [
+            BodyKind::Dynamic,
+            BodyKind::Static,
+            BodyKind::Kinematic,
+            BodyKind::Character,
+        ];
+        for (kind, shape) in kinds.into_iter().zip(shapes) {
             let mut settings = BodySettings::new(kind, shape);
             settings.bounciness = 0.7;
             settings.is_sensor = true;

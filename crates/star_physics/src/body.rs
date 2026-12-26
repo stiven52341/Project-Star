@@ -15,6 +15,11 @@ pub enum BodyKind {
     /// Moved only by its velocity, which the game sets; it pushes dynamic
     /// bodies but nothing pushes it (moving platforms, doors).
     Kinematic,
+    /// Moved by the velocity the game sets and by gravity, sliding along
+    /// the floors, walls and ceilings it meets instead of bouncing or
+    /// tipping over: players, enemies that walk. Nothing pushes it or
+    /// turns it.
+    Character,
 }
 
 /// Friction of a surface when none is given: things slide a little.

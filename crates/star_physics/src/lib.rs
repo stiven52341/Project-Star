@@ -2,8 +2,9 @@
 //!
 //! A [`Physics2d`] holds bodies, each with one [`Shape2d`], and a
 //! [`Physics3d`] the same in space, each with one [`Shape3d`]: dynamic
-//! ones fall and are pushed, static ones never move, and kinematic ones
-//! follow the velocity the game gives them. Time advances in fixed steps,
+//! ones fall and are pushed, static ones never move, kinematic ones
+//! follow the velocity the game gives them, and characters do too, sliding
+//! along what they meet. Time advances in fixed steps,
 //! and the bodies that start or stop touching are reported as
 //! [`Contact`]s, and each body knows the floors, walls and ceilings it
 //! touches ([`Surfaces`]); sensors detect what overlaps them without colliding. The
@@ -11,6 +12,7 @@
 //! behind these types, so they can be replaced freely.
 
 mod body;
+mod character;
 mod contact;
 mod physics_2d;
 mod physics_3d;

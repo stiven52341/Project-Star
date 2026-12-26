@@ -8,6 +8,8 @@ use star_core::{EngineError, EngineResult};
 use star_math::{Quat, Vec3};
 
 use crate::body::check_finite;
+use crate::character::CONTACT_SKIN;
+use crate::character::characters_3d::{Characters, collider_of};
 use crate::contact::ContactLog;
 use crate::shape::scale_factor;
 use crate::step_clock::StepClock;
@@ -32,6 +34,7 @@ pub struct BodyId3d(RigidBodyHandle);
 pub struct Physics3d {
     world: PhysicsWorld,
     contacts: ContactLog<ColliderHandle, BodyId3d>,
+    characters: Characters,
     clock: StepClock,
 }
 
@@ -51,6 +54,7 @@ impl Physics3d {
         Self {
             world,
             contacts: ContactLog::new(),
+            characters: Characters::default(),
             clock: StepClock::default(),
         }
     }
@@ -101,8 +105,8 @@ impl Physics3d {
     /// Adds a body with a [`mesh`](Shape3d::mesh) shape, made of the
     /// triangles of `mesh` stretched by `scale`, as
     /// [`add_body`](Self::add_body) adds the others: static and kinematic
-    /// bodies collide with every triangle, and dynamic ones with the
-    /// convex hull around them, which has a volume to fall and roll with.
+    /// bodies collide with every triangle, and dynamic ones and characters
+    /// with the convex hull around them, which has a volume to move with.
     ///
     /// # Errors
     ///
@@ -128,7 +132,7 @@ impl Physics3d {
             ("rotation", w),
         ])?;
         settings.check()?;
-        let shape = mesh_shape(mesh, scale, settings.kind == BodyKind::Dynamic)?;
+        let shape = mesh_shape(mesh, scale, needs_volume(settings.kind))?;
         Ok(self.insert(settings, shape, position, rotation))
     }
 
@@ -144,6 +148,9 @@ impl Physics3d {
         let (body, collider) = self.world.insert(body, collider_builder(settings, shape));
         let id = BodyId3d(body);
         self.contacts.add_owner(collider, id);
+        if settings.kind == BodyKind::Character {
+            self.characters.add(body);
+        }
         id
     }
 
@@ -152,6 +159,7 @@ impl Physics3d {
     pub fn remove_body(&mut self, body: BodyId3d) {
         if let Some(removed) = self.world.remove_body(body.0) {
             self.contacts.remove_owners(removed.colliders());
+            self.characters.remove(body.0);
         }
     }
 
@@ -181,10 +189,14 @@ impl Physics3d {
         Quat::from_xyzw(rotation.to_array())
     }
 
-    /// How fast `body` moves, in world units per second.
+    /// How fast `body` moves, in world units per second. For a character,
+    /// what the surfaces it met left of its velocity.
     #[must_use]
     pub fn velocity(&self, body: BodyId3d) -> Option<Vec3> {
-        Some(from_vector(self.world.bodies.get(body.0)?.linvel()))
+        let velocity = self.characters.velocity(body.0);
+        velocity
+            .or_else(|| Some(self.world.bodies.get(body.0)?.linvel()))
+            .map(from_vector)
     }
 
     /// Moves `body` to `position` at once, through whatever is in between.
@@ -201,17 +213,25 @@ impl Physics3d {
         }
     }
 
-    /// Changes how fast `body` moves. Kinematic bodies move only this way.
+    /// Changes how fast `body` moves. Kinematic bodies move only this way,
+    /// and characters this way and by gravity.
     pub fn set_velocity(&mut self, body: BodyId3d, velocity: Vec3) {
-        if let Some(body) = self.world.bodies.get_mut(body.0) {
+        if let Some(character) = self.characters.velocity_mut(body.0) {
+            *character = to_vector(velocity);
+        } else if let Some(body) = self.world.bodies.get_mut(body.0) {
             body.set_linvel(to_vector(velocity), true);
         }
     }
 
     /// Pushes `body` at once by `impulse` (mass times velocity), like a
-    /// jump or a hit. Only dynamic bodies are pushed.
+    /// jump or a hit. Only dynamic bodies and characters are
+    /// pushed.
     pub fn apply_impulse(&mut self, body: BodyId3d, impulse: Vec3) {
-        if let Some(body) = self.world.bodies.get_mut(body.0) {
+        if let Some(character) = self.characters.velocity_mut(body.0) {
+            if let Some(collider) = collider_of(&self.world, body.0) {
+                *character += to_vector(impulse) / collider.mass();
+            }
+        } else if let Some(body) = self.world.bodies.get_mut(body.0) {
             body.apply_impulse(to_vector(impulse), true);
         }
     }
@@ -251,7 +271,11 @@ impl Physics3d {
         let Some(rigid_body) = self.world.bodies.get(body.0) else {
             return Ok(());
         };
-        let shape = mesh_shape(mesh, scale, rigid_body.is_dynamic())?;
+        let shape = mesh_shape(
+            mesh,
+            scale,
+            rigid_body.is_dynamic() || self.characters.velocity(body.0).is_some(),
+        )?;
         self.replace_shape(body, &shape);
         Ok(())
     }
@@ -277,9 +301,12 @@ impl Physics3d {
         let Self {
             world,
             contacts,
+            characters,
             clock,
         } = self;
+        let up = up_against(world.gravity);
         clock.advance(elapsed, || {
+            characters.prepare_step(world, up);
             world.step_with_events(&(), contacts.collector());
             contacts.collect_step();
         })
@@ -290,6 +317,9 @@ impl Physics3d {
     /// that is not in this world touches none.
     #[must_use]
     pub fn surfaces(&self, body: BodyId3d) -> Surfaces {
+        if let Some(surfaces) = self.characters.surfaces(body.0) {
+            return surfaces;
+        }
         let mut surfaces = Surfaces::default();
         let Some(rigid) = self.world.bodies.get(body.0) else {
             return surfaces;
@@ -330,7 +360,7 @@ fn body_builder(settings: &BodySettings<Shape3d>) -> RigidBodyBuilder {
     let builder = match settings.kind {
         BodyKind::Dynamic => RigidBodyBuilder::dynamic(),
         BodyKind::Static => RigidBodyBuilder::fixed(),
-        BodyKind::Kinematic => RigidBodyBuilder::kinematic_velocity_based(),
+        BodyKind::Kinematic | BodyKind::Character => RigidBodyBuilder::kinematic_velocity_based(),
     };
     let builder = builder.gravity_scale(settings.gravity_scale);
     if settings.fixed_rotation {
@@ -341,12 +371,18 @@ fn body_builder(settings: &BodySettings<Shape3d>) -> RigidBodyBuilder {
 }
 
 fn collider_builder(settings: &BodySettings<Shape3d>, shape: SharedShape) -> ColliderBuilder {
+    let contact_skin = if settings.kind == BodyKind::Character {
+        CONTACT_SKIN
+    } else {
+        0.0
+    };
     ColliderBuilder::new(shape)
         .translation(to_vector(settings.shape.offset()))
         .friction(settings.friction)
         .restitution(settings.bounciness)
         .density(settings.density)
         .sensor(settings.is_sensor)
+        .contact_skin(contact_skin)
         .active_events(ActiveEvents::COLLISION_EVENTS)
         // Every pair is reported, so a kinematic character also notices
         // static sensors (coins, doors); only dynamic bodies are pushed.
@@ -366,10 +402,16 @@ fn shared_shape(shape: &Shape3d) -> Option<SharedShape> {
     })
 }
 
+/// Whether a mesh body of `kind` moves by itself, so it collides with the
+/// hull of its mesh.
+const fn needs_volume(kind: BodyKind) -> bool {
+    matches!(kind, BodyKind::Dynamic | BodyKind::Character)
+}
+
 /// The collider shape of the triangles of `mesh` stretched by `scale`
-/// (mirrored by a negative factor): the convex hull around them for a
-/// `dynamic` body, the triangles themselves otherwise.
-fn mesh_shape(mesh: &TriangleMesh, scale: Vec3, dynamic: bool) -> EngineResult<SharedShape> {
+/// (mirrored by a negative factor): the convex hull around them if the
+/// body needs a `volume`, the triangles themselves otherwise.
+fn mesh_shape(mesh: &TriangleMesh, scale: Vec3, volume: bool) -> EngineResult<SharedShape> {
     let signed = |factor: f32| scale_factor(factor).map(|size| size.copysign(factor));
     let (x, y, z) = (signed(scale.x)?, signed(scale.y)?, signed(scale.z)?);
     let corners: Vec<Vector> = mesh
@@ -377,12 +419,12 @@ fn mesh_shape(mesh: &TriangleMesh, scale: Vec3, dynamic: bool) -> EngineResult<S
         .iter()
         .map(|corner| Vector::new(corner.x * x, corner.y * y, corner.z * z))
         .collect();
-    if dynamic {
+    if volume {
         SharedShape::convex_hull(&corners)
             .filter(|hull| hull.mass_properties(1.0).mass() > f32::EPSILON)
             .ok_or_else(|| {
                 EngineError::Physics(
-                    "a dynamic mesh body needs a mesh with a volume, not a flat one".to_owned(),
+                    "a mesh body that is dynamic or a character needs a mesh with a volume, not a flat one".to_owned(),
                 )
             })
     } else {

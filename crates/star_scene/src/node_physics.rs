@@ -400,6 +400,29 @@ mod tests {
     }
 
     #[test]
+    fn characters_walk_until_a_wall_and_take_their_nodes_along() {
+        let mut world = world();
+        let floor = body_node(&mut world, "Floor", BodyKind::Static, Vec2::ZERO);
+        world.get_mut::<Transform2D>(floor).unwrap().scale = Vec2::new(20.0, 1.0);
+        body_node(&mut world, "Wall", BodyKind::Static, Vec2::new(4.0, 1.0));
+        let hero = body_node(&mut world, "Hero", BodyKind::Character, Vec2::new(0.0, 1.5));
+
+        for _ in 0..120 {
+            let mut body = world.get_mut::<Body2D>(hero).unwrap();
+            let fall = body.velocity().y;
+            body.set_velocity(Vec2::new(3.0, fall));
+            drop(body);
+            frames(&mut world, 1);
+        }
+
+        let at = position(&world, hero);
+        assert!((at - Vec2::new(3.0, 1.0)).length() < 0.05, "{at:?}");
+        let body = world.get::<Body2D>(hero).unwrap();
+        assert!(body.surfaces().floor && body.surfaces().wall);
+        assert_eq!(body.velocity(), Vec2::ZERO);
+    }
+
+    #[test]
     fn contacts_name_the_nodes() {
         let mut world = world();
         let floor = body_node(&mut world, "Floor", BodyKind::Static, Vec2::ZERO);

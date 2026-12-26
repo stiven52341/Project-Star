@@ -58,6 +58,7 @@ pub(crate) enum KindData {
     Dynamic,
     Static,
     Kinematic,
+    Character,
 }
 
 /// The sizes a shape is written with in a body table.
@@ -338,6 +339,7 @@ impl From<KindData> for BodyKind {
             KindData::Dynamic => Self::Dynamic,
             KindData::Static => Self::Static,
             KindData::Kinematic => Self::Kinematic,
+            KindData::Character => Self::Character,
         }
     }
 }
@@ -348,6 +350,7 @@ impl From<BodyKind> for KindData {
             BodyKind::Dynamic => Self::Dynamic,
             BodyKind::Static => Self::Static,
             BodyKind::Kinematic => Self::Kinematic,
+            BodyKind::Character => Self::Character,
         }
     }
 }
@@ -371,6 +374,17 @@ mod tests {
             settings,
             BodySettings::new(BodyKind::Dynamic, Shape2d::circle(0.5).unwrap())
         );
+    }
+
+    #[test]
+    fn characters_are_written_and_read_back() {
+        let shape = Shape2d::capsule(2.0, 0.5).unwrap();
+        let settings = BodySettings::new(BodyKind::Character, shape);
+
+        let text = toml::to_string(&BodyData::from_settings(&settings)).unwrap();
+
+        assert!(text.contains("kind = \"character\""), "{text}");
+        assert_eq!(parse(&text).unwrap(), settings);
     }
 
     #[test]

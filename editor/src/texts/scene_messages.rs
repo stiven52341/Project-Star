@@ -111,6 +111,7 @@ impl Texts {
             BodyKind::Dynamic => self.pick("Dynamic", "Dinámico"),
             BodyKind::Static => self.pick("Static", "Estático"),
             BodyKind::Kinematic => self.pick("Kinematic", "Cinemático"),
+            BodyKind::Character => self.pick("Character", "Personaje"),
         }
     }
 

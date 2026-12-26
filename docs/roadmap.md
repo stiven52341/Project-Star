@@ -1404,7 +1404,20 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
   - [ ] 16a Character controllers: a body that moves and slides along
         walls and floors (Godot's `CharacterBody2D`/`3D` and
         `move_and_slide`), knowing if it is on the floor, a wall or the
-        ceiling, with slopes and steps.
+        ceiling, with slopes and steps. Plan agreed with the owner on
+        2026-12-25 (decision 102), in four parts:
+    - [x] CC1. `BodyKind::Character` in `star_physics`, 2D and 3D: it
+          follows its velocity and gravity, slides along what it meets,
+          knows its floors, walls and ceilings, stands on slopes and does
+          not climb steep ones; `apply_impulse` moves it by its mass.
+    - [ ] CC2. Its steepest slope and the height of the steps it climbs,
+          staying on the floor when it goes down, moving platforms that
+          carry it, and pushing dynamic bodies by its mass.
+    - [ ] CC3. StarScript, compiled and interpreted, with a conformance
+          program, and the new fields in scene files.
+    - [ ] CC4. The editor: the kind and its fields in the inspector and
+          the "Physics" menu, and the movement script templates with
+          characters.
   - [ ] 16b Ready players: `Player2D` (top-down and platformer, with
         jump, gravity and the project's actions) and `Player3D` (first and
         third person, with a mouse/stick camera), each with physics or
