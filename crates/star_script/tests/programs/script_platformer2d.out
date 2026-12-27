@@ -2,3 +2,18 @@ character capsule 1.0 0.25
 false 0.5 1.0
 0.0 0.0 false
 Platformer2D rectangle 5.0 7.0
+run 3.125
+run 5.0
+stop 1.25
+at once -5.0
+jump 7.0
+cut 3.5
+rising 3.5
+falling -2.0
+early by 1: true
+early by 3: false
+late by 1: true
+late by 3: false
+early by 0: true
+early by 1: false
+late by 1: false

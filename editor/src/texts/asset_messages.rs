@@ -59,8 +59,8 @@ impl Texts {
     pub(crate) const fn script_template_hint(&self, template: ScriptTemplate) -> &'static str {
         match template {
             ScriptTemplate::Platformer2D => self.pick(
-                "A character of a platform game: runs with left and right (A/D, arrows or the left stick) and jumps with jump (Space or the gamepad's lower button) from a floor. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
-                "Un personaje de juego de plataformas: corre con left y right (A/D, flechas o el stick izquierdo) y salta con jump (Espacio o el botón inferior del mando) desde el suelo. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
+                "A character of a platform game: runs with left and right (A/D, arrows or the left stick) and jumps with jump (Space or the gamepad's lower button) from a floor, higher the longer it is held. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
+                "Un personaje de juego de plataformas: corre con left y right (A/D, flechas o el stick izquierdo) y salta con jump (Espacio o el botón inferior del mando) desde el suelo, más alto cuanto más se mantiene. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
             ),
             ScriptTemplate::TopDown2D => self.pick(
                 "A character seen from above: walks in eight directions with left, right, up and down (WASD, arrows or the left stick), no faster diagonally, without gravity. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",

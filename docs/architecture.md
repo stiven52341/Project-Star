@@ -859,7 +859,8 @@ of the StarScript compiler and of the project check stay in English:
    the same for StarScript: the copy's class declaration and the name its
    `init` gives take the name given. `Platformer2D` runs with `left` and
    `right` and jumps with `jump` (Space, the gamepad's lower button) only
-   while `on_floor()` (decision 99); `TopDown2D` walks in eight directions
+   while `on_floor()` (decision 99), or a moment after leaving a floor or
+   before landing on one, lower when `jump` is let go early; `TopDown2D` walks in eight directions
    with `Input.vector`, without gravity. Each makes its own body in
    `start` if its node has none (a capsule of the kind `"character"`,
    decision 102), and its image goes in a `Sprite` under it (an empty `Sprite` would warn of its

@@ -1439,9 +1439,11 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           with the mouse or the `look_` actions when the game has no 3D
           camera once all of it has started; a camera of the game's is left
           as it is, and so is the mouse. It goes through walls until 16d.
-    - [ ] PL3. A better jump in `Platformer2D`: acceleration, a shorter
-          jump when the button is let go, and a margin to jump just after
-          leaving an edge or just before landing.
+    - [x] PL3. A better jump in `Platformer2D`: `acceleration` and
+          `braking`, a shorter jump when the button is let go (`jump_cut`),
+          and a margin to jump just after leaving an edge (`late_jump`) or
+          just before landing (`early_jump`). With all of them at 0 it
+          moves as before.
     - [ ] PL4. Blueprint versions of `Platformer2D` and `TopDown2D`, with
           their bodies.
     - [ ] PL5. "Create > Player" in the editor: the template's copy, its
