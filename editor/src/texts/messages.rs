@@ -2,7 +2,8 @@
 
 use star_blueprint::{
     BRANCH_FALSE, BRANCH_TRUE, CONDITION, CallTarget, ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT,
-    LEFT, LIST, LOOP_BODY, LOOP_DONE, Literal, NodeKind, Operator, RESULT, RIGHT, TARGET, VALUE,
+    FOUND, LEFT, LIST, LOOP_BODY, LOOP_DONE, Literal, MISSING, NodeKind, Operator, PRESENT, RESULT,
+    RIGHT, TARGET, VALUE,
 };
 
 use star_script::semantic::{VEC2_CLASS, VEC3_CLASS};
@@ -85,6 +86,7 @@ impl Texts {
             },
             NodeKind::Operator { operator } => operator.symbol().to_owned(),
             NodeKind::Branch => self.node_branch.to_owned(),
+            NodeKind::IfPresent => self.node_if_present.to_owned(),
             NodeKind::ForEach => self.node_for_each.to_owned(),
             NodeKind::Return => self.node_return.to_owned(),
             NodeKind::MakeVec2 | NodeKind::MakeVec3 => {
@@ -107,6 +109,7 @@ impl Texts {
             NodeKind::Call(_) => self.pick("Call", "Llamada"),
             NodeKind::Operator { .. } => self.menu_operator,
             NodeKind::Branch => self.node_branch,
+            NodeKind::IfPresent => self.node_if_present,
             NodeKind::ForEach => self.node_for_each,
             NodeKind::Return => self.node_return,
             NodeKind::MakeVec2 | NodeKind::MakeVec3 => self.pick("Make vector", "Crear vector"),
@@ -176,6 +179,9 @@ impl Texts {
             LOOP_BODY => self.pick("each", "cada uno"),
             ELEMENT => self.pick("element", "elemento"),
             LOOP_DONE => self.pick("done", "al terminar"),
+            PRESENT => self.pick("present", "existe"),
+            FOUND => self.pick("the value", "el valor"),
+            MISSING => self.pick("missing", "no existe"),
             VALUE => self.pick("value", "valor"),
             RESULT => self.pick("result", "resultado"),
             TARGET => self.pick("object", "objeto"),

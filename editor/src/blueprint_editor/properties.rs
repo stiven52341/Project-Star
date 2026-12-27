@@ -43,6 +43,7 @@ pub(super) fn show_node_properties(
             NodeKind::Entry
             | NodeKind::Branch
             | NodeKind::ForEach
+            | NodeKind::IfPresent
             | NodeKind::Return
             | NodeKind::MakeVec2
             | NodeKind::MakeVec3 => false,

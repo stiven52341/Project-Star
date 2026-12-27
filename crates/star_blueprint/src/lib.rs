@@ -28,8 +28,8 @@ pub use model::{
 };
 pub use pins::{
     BRANCH_FALSE, BRANCH_TRUE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, CONDITION, Direction,
-    ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, LEFT, LIST, LOOP_BODY, LOOP_DONE, Pin, PinKind,
-    RESULT, RIGHT, TARGET, VALUE,
+    ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, FOUND, LEFT, LIST, LOOP_BODY, LOOP_DONE, MISSING,
+    PRESENT, Pin, PinKind, RESULT, RIGHT, TARGET, VALUE,
 };
 pub use translation::{Origin, Translation, translate};
 pub use validation::{BlueprintError, BlueprintErrorKind, is_valid_name, validate};

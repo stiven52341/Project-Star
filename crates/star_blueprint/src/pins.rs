@@ -22,6 +22,15 @@ pub const ELEMENT: &str = "element";
 /// The execution output a [`NodeKind::ForEach`] follows once it went
 /// through the whole list.
 pub const LOOP_DONE: &str = "done";
+/// The execution output a [`NodeKind::IfPresent`] follows when its value is
+/// not `null`.
+pub const PRESENT: &str = "present";
+/// The value of a [`NodeKind::IfPresent`], known not to be `null` while its
+/// [`PRESENT`] path runs.
+pub const FOUND: &str = "found";
+/// The execution output a [`NodeKind::IfPresent`] follows when its value is
+/// `null`.
+pub const MISSING: &str = "missing";
 /// The value of literals and variables, the value a variable is given, the
 /// value returned and the single operand of unary operators.
 pub const VALUE: &str = "value";
@@ -169,6 +178,13 @@ impl Node {
                 Pin::data_output(ELEMENT),
                 Pin::execution_output(LOOP_DONE),
             ],
+            NodeKind::IfPresent => vec![
+                Pin::execution_input(),
+                Pin::data_input(VALUE),
+                Pin::execution_output(PRESENT),
+                Pin::data_output(FOUND),
+                Pin::execution_output(MISSING),
+            ],
             NodeKind::Return if graph.returns.is_some() => {
                 vec![Pin::execution_input(), Pin::data_input(VALUE)]
             }
@@ -199,6 +215,7 @@ impl Node {
             | NodeKind::SetVariable { .. }
             | NodeKind::Branch
             | NodeKind::ForEach
+            | NodeKind::IfPresent
             | NodeKind::Return => true,
             NodeKind::Call(call) => !call.pure,
             NodeKind::Literal { .. }

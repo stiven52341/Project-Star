@@ -316,6 +316,9 @@ pub(crate) struct Texts {
     pub(crate) math: &'static str,
     pub(crate) menu_operator: &'static str,
     pub(crate) node_branch: &'static str,
+    /// The node that checks a value that may be `null`, and what it does.
+    pub(crate) node_if_present: &'static str,
+    pub(crate) node_if_present_hint: &'static str,
     pub(crate) node_for_each: &'static str,
     pub(crate) node_return: &'static str,
     pub(crate) other_name: &'static str,

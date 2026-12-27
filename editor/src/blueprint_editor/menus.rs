@@ -149,6 +149,13 @@ fn new_node_menu(ui: &mut egui::Ui, names: &BlueprintNames) -> Option<NodeKind> 
     if ui.button(texts::current().node_branch).clicked() {
         chosen = Some(NodeKind::Branch);
     }
+    if ui
+        .button(texts::current().node_if_present)
+        .on_hover_text(texts::current().node_if_present_hint)
+        .clicked()
+    {
+        chosen = Some(NodeKind::IfPresent);
+    }
     if ui.button(texts::current().node_for_each).clicked() {
         chosen = Some(NodeKind::ForEach);
     }

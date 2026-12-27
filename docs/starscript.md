@@ -1579,6 +1579,7 @@ values.
 | `operator` (`add`, `subtract`, `multiply`, `divide`, `remainder`, `equal`, `not_equal`, `less`, `less_or_equal`, `greater`, `greater_or_equal`, `and`, `or`, `not`, `negate`) | `left` and `right`, or `value` for `not` and `negate` | `result` |
 | `make_vec2`, `make_vec3` (`Vec2(x, y)`, `Vec3(x, y, z)`) | `x`, `y` and, for `make_vec3`, `z` | `result` |
 | `branch` (an `if`) | execution `in`, `condition` | execution `true`, `false` |
+| `if_present` (an `if value != null`) | execution `in`, `value` | execution `present`, `found` (the value, not `null`), execution `missing` |
 | `for_each` (a `for` loop) | execution `in`, `list` | execution `body`, `element`, execution `done` |
 | `return` | execution `in`, `value` (if the graph returns one) | — |
 
@@ -1688,6 +1689,11 @@ class Player extends Sprite {
   follows it, as the flow is a tree. A `for_each` is `for element_N in
   list { … }` with the path of its `body` inside, and goes on with the path
   of `done`; its `element` only exists inside the body.
+- An `if_present` checks a value that may be `null`, such as a node's
+  `body`: `const present_N = body` and `if present_N != null { … } else
+  { … }` (or `if present_N == null` when only `missing` is wired). As after
+  a `branch`, nothing follows it, and its `found` only exists in the path
+  of `present`.
 - Values are written where they are used: literals, variables, operators and
   pure calls. Operators inside other expressions get parentheses.
 - The result of a call that runs in order is kept in a constant named after

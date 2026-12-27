@@ -183,6 +183,10 @@ pub enum NodeKind {
     /// Runs its `body` once for each element of a list, which its
     /// `element` pin gives meanwhile, and then goes on: a `for` loop.
     ForEach,
+    /// Takes a value that may be `null` and goes one way if it is there,
+    /// giving it on its `found` pin meanwhile, and the other way if it is
+    /// `null`: `if value != null`.
+    IfPresent,
     /// Ends the method, giving back a value if the method returns one.
     Return,
     /// Makes a `Vec2` of the values given to its `x` and `y` pins.

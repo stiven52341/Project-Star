@@ -439,3 +439,70 @@ to = { node = 3, pin = "y" }
 [[graph.link]]
 from = { node = 3, pin = "result" }
 to = { node = 2, pin = "value" }
+
+[[graph]]
+name = "above"
+returns = "string"
+
+[[graph.node]]
+id = 1
+kind = "entry"
+
+[[graph.node]]
+id = 2
+kind = "if_present"
+
+[[graph.node]]
+id = 3
+kind = "call"
+target = "self"
+method = "parent"
+returns_value = true
+pure = true
+
+[[graph.node]]
+id = 4
+kind = "return"
+
+[[graph.node]]
+id = 5
+kind = "get_variable"
+variable = "name"
+of_value = true
+
+[[graph.node]]
+id = 6
+kind = "return"
+
+[[graph.node]]
+id = 7
+kind = "literal"
+value = "nobody"
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 3, pin = "result" }
+to = { node = 2, pin = "value" }
+
+[[graph.link]]
+from = { node = 2, pin = "present" }
+to = { node = 4, pin = "in" }
+
+[[graph.link]]
+from = { node = 2, pin = "found" }
+to = { node = 5, pin = "target" }
+
+[[graph.link]]
+from = { node = 5, pin = "value" }
+to = { node = 4, pin = "value" }
+
+[[graph.link]]
+from = { node = 2, pin = "missing" }
+to = { node = 6, pin = "in" }
+
+[[graph.link]]
+from = { node = 7, pin = "value" }
+to = { node = 6, pin = "value" }

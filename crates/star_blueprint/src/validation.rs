@@ -260,6 +260,7 @@ impl<'check> GraphCheck<'check> {
                 | NodeKind::MakeVec3
                 | NodeKind::Branch
                 | NodeKind::ForEach
+                | NodeKind::IfPresent
                 | NodeKind::Return => {}
             }
         }

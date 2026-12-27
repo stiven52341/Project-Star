@@ -218,6 +218,8 @@ pub(super) static ENGLISH: Texts = Texts {
     math: "Math",
     menu_operator: "Operator",
     node_branch: "If",
+    node_if_present: "If present",
+    node_if_present_hint: "For a value that may be missing (null), such as a node's body: goes one way with the value if it is there, and the other way if not",
     node_for_each: "For each",
     node_return: "Return",
     other_name: "Other…",

@@ -7,8 +7,8 @@ use super::writer::SourceWriter;
 use super::{Origin, literal_code};
 use crate::model::{Call, CallTarget, Graph, NodeId, NodeKind, PinRef};
 use crate::pins::{
-    BRANCH_FALSE, BRANCH_TRUE, CONDITION, ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, LEFT, LIST,
-    LOOP_BODY, LOOP_DONE, RESULT, RIGHT, TARGET, VALUE,
+    BRANCH_FALSE, BRANCH_TRUE, CONDITION, ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, FOUND, LEFT,
+    LIST, LOOP_BODY, LOOP_DONE, MISSING, PRESENT, RESULT, RIGHT, TARGET, VALUE,
 };
 use crate::validation::{BlueprintError, BlueprintErrorKind};
 
@@ -23,9 +23,9 @@ pub(super) struct GraphTranslator<'graph, 'out> {
     next: HashMap<(NodeId, &'graph str), NodeId>,
     /// Calls that run in order and whose result some node uses.
     used_results: HashSet<NodeId>,
-    /// Calls whose result already has a name, and loops whose element is
-    /// known, by nesting level: a name given inside an `if` or a `for` is
-    /// not known after it.
+    /// Calls whose result already has a name, loops whose element is known
+    /// and values found not to be `null`, by nesting level: a name given
+    /// inside an `if` or a `for` is not known after it.
     named_results: Vec<HashSet<NodeId>>,
     /// Names of the method's parameters, which hide members of the class.
     parameters: HashSet<&'graph str>,
@@ -145,6 +145,10 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
                 self.branch(id);
                 None
             }
+            NodeKind::IfPresent => {
+                self.if_present(id);
+                None
+            }
             NodeKind::ForEach => {
                 self.for_each(id);
                 self.next.get(&(id, LOOP_DONE)).copied()
@@ -179,17 +183,17 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
             self.input(id, CONDITION, false);
             self.writer.write(" {");
             self.writer.newline();
-            self.block(id, BRANCH_TRUE);
+            self.block(id, BRANCH_TRUE, HashSet::new());
             if has_false {
                 self.writer.line("} else {");
-                self.block(id, BRANCH_FALSE);
+                self.block(id, BRANCH_FALSE, HashSet::new());
             }
         } else {
             self.writer.write("!");
             self.input(id, CONDITION, true);
             self.writer.write(" {");
             self.writer.newline();
-            self.block(id, BRANCH_FALSE);
+            self.block(id, BRANCH_FALSE, HashSet::new());
         }
         self.writer.line("}");
     }
@@ -202,18 +206,40 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
         self.input(id, LIST, false);
         self.writer.write(" {");
         self.writer.newline();
-        self.writer.open();
-        self.named_results.push(HashSet::from([id]));
-        self.statements(id, LOOP_BODY);
-        self.named_results.pop();
-        self.writer.close();
+        self.block(id, LOOP_BODY, HashSet::from([id]));
         self.writer.line("}");
     }
 
-    /// The statements after `pin` of `node`, one level deeper.
-    fn block(&mut self, node: NodeId, pin: &str) {
+    /// `const present_N = value` and `if present_N != null { … } else { … }`;
+    /// with only its `missing` path, `if present_N == null { … }`. The value
+    /// is known where it is not `null`.
+    fn if_present(&mut self, id: NodeId) {
+        let name = present_name(id);
+        self.writer.indent();
+        self.writer.write(&format!("const {name} = "));
+        self.input(id, VALUE, false);
+        self.writer.newline();
+        let has_present = self.next.contains_key(&(id, PRESENT));
+        let has_missing = self.next.contains_key(&(id, MISSING));
+        if has_present || !has_missing {
+            self.writer.line(&format!("if {name} != null {{"));
+            self.block(id, PRESENT, HashSet::from([id]));
+            if has_missing {
+                self.writer.line("} else {");
+                self.block(id, MISSING, HashSet::new());
+            }
+        } else {
+            self.writer.line(&format!("if {name} == null {{"));
+            self.block(id, MISSING, HashSet::new());
+        }
+        self.writer.line("}");
+    }
+
+    /// The statements after `pin` of `node`, one level deeper, where the
+    /// values of `named` are known too.
+    fn block(&mut self, node: NodeId, pin: &str, named: HashSet<NodeId>) {
         self.writer.open();
-        self.named_results.push(HashSet::new());
+        self.named_results.push(named);
         self.statements(node, pin);
         self.named_results.pop();
         self.writer.close();
@@ -310,9 +336,16 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
                 }
                 self.writer.write(&element_name(id));
             }
+            NodeKind::IfPresent if source.pin == FOUND => {
+                if !self.is_named(id) {
+                    self.error(id, BlueprintErrorKind::ValueNotReady);
+                }
+                self.writer.write(&present_name(id));
+            }
             NodeKind::SetVariable { .. }
             | NodeKind::Branch
             | NodeKind::ForEach
+            | NodeKind::IfPresent
             | NodeKind::Return => {}
         }
         self.record_node(start, id);
@@ -334,7 +367,7 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
     }
 
     /// Whether the value of node `id` has a name here: a call already run,
-    /// or a loop this code is inside of.
+    /// a loop this code is inside of, or a value known not to be `null`.
     fn is_named(&self, id: NodeId) -> bool {
         self.named_results.iter().any(|names| names.contains(&id))
     }
@@ -359,6 +392,12 @@ impl<'graph, 'out> GraphTranslator<'graph, 'out> {
 /// The name of the element of a loop: `element_4`.
 fn element_name(id: NodeId) -> String {
     format!("{ELEMENT}_{}", id.0)
+}
+
+/// The name of the constant that keeps a value that may be `null`:
+/// `present_4`.
+fn present_name(id: NodeId) -> String {
+    format!("{PRESENT}_{}", id.0)
 }
 
 /// The name of the constant that keeps the result of a call that runs in

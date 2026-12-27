@@ -41,6 +41,15 @@ class Tally extends Node {
     func flat(across: float) -> Vec2 {
         return Vec2(across, 0.0)
     }
+
+    func above() -> string {
+        const present_2 = parent()
+        if present_2 != null {
+            return present_2.name
+        } else {
+            return "nobody"
+        }
+    }
 }
 
 class Main {
@@ -56,5 +65,6 @@ class Main {
         Debug.print(tally.count.to_string() + " " + tally.x.to_string() + " " + tally.y.to_string())
         Debug.print(tally.drift().to_string())
         Debug.print(tally.lift(2.5).to_string() + " " + tally.flat(-1.0).to_string())
+        Debug.print(tally.above() + " " + Tally().above())
     }
 }

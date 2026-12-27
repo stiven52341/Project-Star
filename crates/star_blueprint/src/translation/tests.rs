@@ -5,8 +5,8 @@ use crate::model::{
     Call, CallTarget, Graph, InspectorOptions, Link, Node, NodeKind, Operator, Parameter, PinRef,
 };
 use crate::pins::{
-    BRANCH_FALSE, BRANCH_TRUE, CONDITION, ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, LEFT, LIST,
-    LOOP_BODY, LOOP_DONE, RESULT, RIGHT, TARGET, VALUE,
+    BRANCH_FALSE, BRANCH_TRUE, CONDITION, ELEMENT, EXECUTION_INPUT, EXECUTION_OUTPUT, FOUND, LEFT,
+    LIST, LOOP_BODY, LOOP_DONE, MISSING, PRESENT, RESULT, RIGHT, TARGET, VALUE,
 };
 
 const PLAYER: &str = include_str!("../../examples/player.blueprint");
@@ -373,6 +373,101 @@ fn elements_used_after_their_loop_are_rejected() {
         errors,
         [BlueprintError {
             graph: Some("clear".to_owned()),
+            node: Some(NodeId(2)),
+            kind: BlueprintErrorKind::ValueNotReady,
+        }]
+    );
+}
+
+/// Stops the node's body if it has one, or else gives it one, along the
+/// paths of `paths`.
+fn checking_the_body(paths: &[&str]) -> Graph {
+    let mut builder = GraphBuilder::new("settle", &[], None)
+        .node(2, NodeKind::IfPresent)
+        .node(3, variable("body", false))
+        .link((1, EXECUTION_OUTPUT), (2, EXECUTION_INPUT))
+        .link((3, VALUE), (2, VALUE));
+    if paths.contains(&PRESENT) {
+        builder = builder
+            .node(
+                4,
+                NodeKind::SetVariable {
+                    variable: "velocity_x".to_owned(),
+                    of_value: true,
+                },
+            )
+            .node(5, literal(Literal::Float(0.0)))
+            .link((2, PRESENT), (4, EXECUTION_INPUT))
+            .link((2, FOUND), (4, TARGET))
+            .link((5, VALUE), (4, VALUE));
+    }
+    if paths.contains(&MISSING) {
+        let circle = call(
+            CallTarget::Class("Body".to_owned()),
+            "circle",
+            &["kind", "radius"],
+            true,
+        );
+        builder = builder
+            .node(6, variable("body", true))
+            .node(7, circle)
+            .node(8, literal(Literal::String("dynamic".to_owned())))
+            .node(9, literal(Literal::Float(0.5)))
+            .link((2, MISSING), (6, EXECUTION_INPUT))
+            .link((7, RESULT), (6, VALUE))
+            .link((8, VALUE), (7, "kind"))
+            .link((9, VALUE), (7, "radius"));
+    }
+    builder.build()
+}
+
+#[test]
+fn values_that_may_be_missing_are_checked_before_their_use() {
+    let code = checked_code(&ship(checking_the_body(&[PRESENT, MISSING])));
+
+    assert_eq!(
+        method_lines(&code),
+        [
+            "const present_2 = body",
+            "if present_2 != null {",
+            "present_2.velocity_x = 0.0",
+            "} else {",
+            "body = Body.circle(\"dynamic\", 0.5)",
+            "}",
+        ]
+    );
+}
+
+#[test]
+fn only_the_missing_path_is_an_if_null() {
+    let code = checked_code(&ship(checking_the_body(&[MISSING])));
+
+    assert_eq!(
+        method_lines(&code),
+        [
+            "const present_2 = body",
+            "if present_2 == null {",
+            "body = Body.circle(\"dynamic\", 0.5)",
+            "}",
+        ]
+    );
+}
+
+#[test]
+fn missing_values_cannot_be_used() {
+    let mut graph = checking_the_body(&[PRESENT]);
+    for link in &mut graph.links {
+        if link.from.pin == PRESENT {
+            MISSING.clone_into(&mut link.from.pin);
+        }
+    }
+
+    let errors = translate(&ship(graph)).expect_err("there is no value there");
+
+    assert_eq!(
+        errors,
+        [BlueprintError {
+            graph: Some("settle".to_owned()),
             node: Some(NodeId(2)),
             kind: BlueprintErrorKind::ValueNotReady,
         }]

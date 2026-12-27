@@ -218,6 +218,8 @@ pub(super) static SPANISH: Texts = Texts {
     math: "Matemáticas",
     menu_operator: "Operador",
     node_branch: "Si",
+    node_if_present: "Si existe",
+    node_if_present_hint: "Para un valor que puede faltar (null), como el cuerpo de un nodo: sigue un camino con el valor si está, y el otro si no",
     node_for_each: "Para cada",
     node_return: "Devolver",
     other_name: "Otra…",
