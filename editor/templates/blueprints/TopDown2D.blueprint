@@ -1,0 +1,258 @@
+# A character seen from above: it walks in eight directions with left, right, up and down.
+format = 1
+class = "TopDown2D"
+extends = "Node"
+base_arguments = ["TopDown2D"]
+
+[[variable]]
+name = "speed"
+default = 4.0
+export = true
+inspector = { tooltip = "How fast it walks, in units a second." }
+
+[[graph]]
+name = "start"
+override = true
+
+[[graph.node]]
+id = 1
+position = [-320.0, 0.0]
+kind = "entry"
+
+[[graph.node]]
+id = 2
+position = [0.0, 0.0]
+kind = "if_present"
+
+[[graph.node]]
+id = 3
+position = [-240.0, 100.0]
+kind = "get_variable"
+variable = "body"
+
+[[graph.node]]
+id = 4
+position = [280.0, 220.0]
+kind = "call"
+target = { class = "Body" }
+method = "capsule"
+arguments = ["kind", "height", "radius"]
+returns_value = true
+
+[[graph.node]]
+id = 5
+position = [40.0, 240.0]
+kind = "literal"
+value = "character"
+
+[[graph.node]]
+id = 6
+position = [40.0, 320.0]
+kind = "literal"
+value = 1.0
+
+[[graph.node]]
+id = 7
+position = [40.0, 400.0]
+kind = "literal"
+value = 0.25
+
+[[graph.node]]
+id = 8
+position = [280.0, 0.0]
+kind = "set_variable"
+variable = "gravity_scale"
+of_value = true
+
+[[graph.node]]
+id = 9
+position = [280.0, 120.0]
+kind = "literal"
+value = 0.0
+
+[[graph.node]]
+id = 10
+position = [560.0, 220.0]
+kind = "set_variable"
+variable = "gravity_scale"
+of_value = true
+
+[[graph.node]]
+id = 11
+position = [820.0, 220.0]
+kind = "set_variable"
+variable = "body"
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 3, pin = "value" }
+to = { node = 2, pin = "value" }
+
+[[graph.link]]
+from = { node = 5, pin = "value" }
+to = { node = 4, pin = "kind" }
+
+[[graph.link]]
+from = { node = 6, pin = "value" }
+to = { node = 4, pin = "height" }
+
+[[graph.link]]
+from = { node = 7, pin = "value" }
+to = { node = 4, pin = "radius" }
+
+[[graph.link]]
+from = { node = 2, pin = "present" }
+to = { node = 8, pin = "in" }
+
+[[graph.link]]
+from = { node = 2, pin = "found" }
+to = { node = 8, pin = "target" }
+
+[[graph.link]]
+from = { node = 9, pin = "value" }
+to = { node = 8, pin = "value" }
+
+[[graph.link]]
+from = { node = 2, pin = "missing" }
+to = { node = 4, pin = "in" }
+
+[[graph.link]]
+from = { node = 4, pin = "then" }
+to = { node = 10, pin = "in" }
+
+[[graph.link]]
+from = { node = 4, pin = "result" }
+to = { node = 10, pin = "target" }
+
+[[graph.link]]
+from = { node = 9, pin = "value" }
+to = { node = 10, pin = "value" }
+
+[[graph.link]]
+from = { node = 10, pin = "then" }
+to = { node = 11, pin = "in" }
+
+[[graph.link]]
+from = { node = 4, pin = "result" }
+to = { node = 11, pin = "value" }
+
+[[graph]]
+name = "update"
+override = true
+parameters = [{ name = "delta", type = "float" }]
+
+[[graph.node]]
+id = 1
+position = [-320.0, 0.0]
+kind = "entry"
+
+[[graph.node]]
+id = 2
+position = [0.0, 0.0]
+kind = "if_present"
+
+[[graph.node]]
+id = 3
+position = [-240.0, 100.0]
+kind = "get_variable"
+variable = "body"
+
+[[graph.node]]
+id = 4
+position = [560.0, 0.0]
+kind = "set_variable"
+variable = "velocity"
+of_value = true
+
+[[graph.node]]
+id = 5
+position = [360.0, 160.0]
+kind = "operator"
+operator = "multiply"
+
+[[graph.node]]
+id = 6
+position = [100.0, 180.0]
+kind = "call"
+target = { class = "Input" }
+method = "vector"
+arguments = ["left", "right", "up", "down"]
+returns_value = true
+pure = true
+
+[[graph.node]]
+id = 7
+position = [-120.0, 200.0]
+kind = "literal"
+value = "left"
+
+[[graph.node]]
+id = 8
+position = [-120.0, 280.0]
+kind = "literal"
+value = "right"
+
+[[graph.node]]
+id = 9
+position = [-120.0, 360.0]
+kind = "literal"
+value = "up"
+
+[[graph.node]]
+id = 10
+position = [-120.0, 440.0]
+kind = "literal"
+value = "down"
+
+[[graph.node]]
+id = 11
+position = [100.0, 400.0]
+kind = "get_variable"
+variable = "speed"
+
+[[graph.link]]
+from = { node = 1, pin = "then" }
+to = { node = 2, pin = "in" }
+
+[[graph.link]]
+from = { node = 3, pin = "value" }
+to = { node = 2, pin = "value" }
+
+[[graph.link]]
+from = { node = 7, pin = "value" }
+to = { node = 6, pin = "left" }
+
+[[graph.link]]
+from = { node = 8, pin = "value" }
+to = { node = 6, pin = "right" }
+
+[[graph.link]]
+from = { node = 9, pin = "value" }
+to = { node = 6, pin = "up" }
+
+[[graph.link]]
+from = { node = 10, pin = "value" }
+to = { node = 6, pin = "down" }
+
+[[graph.link]]
+from = { node = 2, pin = "present" }
+to = { node = 4, pin = "in" }
+
+[[graph.link]]
+from = { node = 2, pin = "found" }
+to = { node = 4, pin = "target" }
+
+[[graph.link]]
+from = { node = 5, pin = "result" }
+to = { node = 4, pin = "value" }
+
+[[graph.link]]
+from = { node = 6, pin = "result" }
+to = { node = 5, pin = "left" }
+
+[[graph.link]]
+from = { node = 11, pin = "value" }
+to = { node = 5, pin = "right" }

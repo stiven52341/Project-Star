@@ -1444,8 +1444,13 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           and a margin to jump just after leaving an edge (`late_jump`) or
           just before landing (`early_jump`). With all of them at 0 it
           moves as before.
-    - [ ] PL4. Blueprint versions of `Platformer2D` and `TopDown2D`, with
-          their bodies.
+    - [x] PL4. Blueprint versions of `Platformer2D` and `TopDown2D`, with
+          their bodies (conformance programs `blueprint_platformer2d` and
+          `blueprint_topdown2d`). They needed the blueprint node
+          `if_present` (decision 103), to use a `body` that may be `null`.
+          The platformer runs and jumps from a floor; the margins and the
+          shorter jump of PL3 are only in the script, as they would make a
+          graph hard to read.
     - [ ] PL5. "Create > Player" in the editor: the template's copy, its
           actions, and a node with its script, body, a stand-in look and
           its camera.

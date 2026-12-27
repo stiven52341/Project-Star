@@ -32,6 +32,14 @@ impl Texts {
                 "Moves the node over the ground with the actions left, right, up (forward) and down (back). Adds the actions the project lacks.",
                 "Mueve el nodo por el suelo con las acciones left, right, up (adelante) y down (atrás). Añade al proyecto las acciones que le falten.",
             ),
+            BlueprintTemplate::Platformer2D => self.pick(
+                "A character of a platform game: runs with left and right and jumps with jump from a floor. It makes its own body if the node has none; put its image in a Sprite under it. The script of the same name jumps better. Adds the actions the project lacks.",
+                "Un personaje de juego de plataformas: corre con left y right y salta con jump desde el suelo. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. El script del mismo nombre salta mejor. Añade al proyecto las acciones que le falten.",
+            ),
+            BlueprintTemplate::TopDown2D => self.pick(
+                "A character seen from above: walks in eight directions with left, right, up and down, sliding along walls, without gravity. It makes its own body if the node has none; put its image in a Sprite under it. Adds the actions the project lacks.",
+                "Un personaje visto desde arriba: camina en ocho direcciones con left, right, up y down, deslizándose por las paredes y sin gravedad. Se crea su propio cuerpo si el nodo no tiene; pon su imagen en un Sprite debajo. Añade al proyecto las acciones que le falten.",
+            ),
             BlueprintTemplate::Spinner2D => self.pick(
                 "Turns the node all the time, speed radians a second.",
                 "Gira el nodo sin parar, speed radianes por segundo.",

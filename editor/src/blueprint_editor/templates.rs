@@ -1,18 +1,20 @@
 //! Ready-made blueprints a project can start from: moving with the
-//! player's input, turning, flying straight, disappearing after a while.
+//! player's input, characters with a body, turning, flying straight, disappearing after a while.
 //!
 //! Each one is copied into the project under the name the user gives it,
 //! so it is the project's own to change, as a new blueprint is.
 
 use star_blueprint::{Blueprint, Literal};
 
-use crate::project::{MOVEMENT_ACTIONS, ProjectDimension, TemplateAction};
+use crate::project::{MOVEMENT_ACTIONS, PLATFORM_ACTIONS, ProjectDimension, TemplateAction};
 
 /// A ready-made blueprint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BlueprintTemplate {
     Movement2D,
     Movement3D,
+    Platformer2D,
+    TopDown2D,
     Spinner2D,
     Spinner3D,
     Mover2D,
@@ -22,9 +24,11 @@ pub(crate) enum BlueprintTemplate {
 
 impl BlueprintTemplate {
     /// Every template, in the order the menu lists them.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Movement2D,
         Self::Movement3D,
+        Self::Platformer2D,
+        Self::TopDown2D,
         Self::Spinner2D,
         Self::Spinner3D,
         Self::Mover2D,
@@ -44,6 +48,8 @@ impl BlueprintTemplate {
         match self {
             Self::Movement2D => "Movement2D",
             Self::Movement3D => "Movement3D",
+            Self::Platformer2D => "Platformer2D",
+            Self::TopDown2D => "TopDown2D",
             Self::Spinner2D => "Spinner2D",
             Self::Spinner3D => "Spinner3D",
             Self::Mover2D => "Mover2D",
@@ -55,7 +61,11 @@ impl BlueprintTemplate {
     /// The kind of project it is made for; `None` if it fits both.
     const fn dimension(self) -> Option<ProjectDimension> {
         match self {
-            Self::Movement2D | Self::Spinner2D | Self::Mover2D => Some(ProjectDimension::TwoD),
+            Self::Movement2D
+            | Self::Platformer2D
+            | Self::TopDown2D
+            | Self::Spinner2D
+            | Self::Mover2D => Some(ProjectDimension::TwoD),
             Self::Movement3D | Self::Spinner3D | Self::Mover3D => Some(ProjectDimension::ThreeD),
             Self::Lifetime => None,
         }
@@ -65,7 +75,8 @@ impl BlueprintTemplate {
     /// project does not have them yet.
     pub(crate) const fn actions(self) -> &'static [TemplateAction] {
         match self {
-            Self::Movement2D | Self::Movement3D => &MOVEMENT_ACTIONS,
+            Self::Movement2D | Self::Movement3D | Self::TopDown2D => &MOVEMENT_ACTIONS,
+            Self::Platformer2D => &PLATFORM_ACTIONS,
             Self::Spinner2D | Self::Spinner3D | Self::Mover2D | Self::Mover3D | Self::Lifetime => {
                 &[]
             }
@@ -76,6 +87,8 @@ impl BlueprintTemplate {
         match self {
             Self::Movement2D => include_str!("../../templates/blueprints/Movement2D.blueprint"),
             Self::Movement3D => include_str!("../../templates/blueprints/Movement3D.blueprint"),
+            Self::Platformer2D => include_str!("../../templates/blueprints/Platformer2D.blueprint"),
+            Self::TopDown2D => include_str!("../../templates/blueprints/TopDown2D.blueprint"),
             Self::Spinner2D => include_str!("../../templates/blueprints/Spinner2D.blueprint"),
             Self::Spinner3D => include_str!("../../templates/blueprints/Spinner3D.blueprint"),
             Self::Mover2D => include_str!("../../templates/blueprints/Mover2D.blueprint"),

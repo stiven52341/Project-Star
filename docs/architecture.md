@@ -847,7 +847,8 @@ of the StarScript compiler and of the project check stay in English:
    files in `editor/templates/blueprints/`) are ready-made blueprints copied
    into the project under the name given, so they are the project's own:
    `Movement2D` and `Movement3D` (the actions `left`, `right`, `up` and
-   `down`, through `Input.axis`), `Spinner2D` and `Spinner3D`, `Mover2D` and
+   `down`, through `Input.axis`), `Platformer2D` and `TopDown2D` (characters
+   with a body, simpler than the scripts of the same names), `Spinner2D` and `Spinner3D`, `Mover2D` and
    `Mover3D` (straight lines), and `Lifetime` (removes the node after some
    seconds). The menu lists those of the project's kind. A template that
    reads input actions adds those the project lacks to `project.toml`
