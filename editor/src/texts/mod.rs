@@ -177,6 +177,9 @@ pub(crate) struct Texts {
     pub(crate) static_body: &'static str,
     pub(crate) rigid_body: &'static str,
     pub(crate) kinematic_body: &'static str,
+    /// A node ready to play, and the node under it that shows it.
+    pub(crate) player: &'static str,
+    pub(crate) player_look: &'static str,
     pub(crate) character_body: &'static str,
     pub(crate) area: &'static str,
     pub(crate) camera_3d: &'static str,

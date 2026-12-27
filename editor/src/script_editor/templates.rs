@@ -45,7 +45,7 @@ impl ScriptTemplate {
     }
 
     /// The kind of project it is made for.
-    const fn dimension(self) -> ProjectDimension {
+    pub(crate) const fn dimension(self) -> ProjectDimension {
         match self {
             Self::Platformer2D | Self::TopDown2D => ProjectDimension::TwoD,
             Self::Character3D | Self::FirstPerson3D => ProjectDimension::ThreeD,

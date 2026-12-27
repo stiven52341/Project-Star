@@ -7,7 +7,8 @@
 // tall that slides along walls and climbs slopes and steps.
 // When the game has no 3D camera it makes one that turns around it with the
 // mouse, which the game captures, or with the actions look_left, look_right,
-// look_up and look_down; pause lets the mouse go, and captures it again.
+// look_up and look_down; pause lets the mouse go, and captures it again. A
+// main camera that follows it is used the same way.
 class Character3D extends Node3D {
     // How fast it walks, in units a second.
     export var speed = 5.0
@@ -28,7 +29,7 @@ class Character3D extends Node3D {
         if body == null {
             body = Body.capsule("character", 2.0, 0.5)
         }
-        make_missing_camera()
+        find_camera()
     }
 
     override func update(delta: float) {
@@ -42,14 +43,20 @@ class Character3D extends Node3D {
         }
     }
 
-    // Makes a camera if the game has none once all of it has started: its own
-    // may start after the character.
-    private async func make_missing_camera() {
+    // Takes the game's camera if it follows the character, or makes one if
+    // there is none, once all of the game has started: its camera may start
+    // after the character.
+    private async func find_camera() {
         await Time.next_frame()
-        if Scene.camera_3d() == null {
+        const seen_from = Scene.camera_3d()
+        if seen_from == null {
             const camera = orbit_camera()
-            orbit = camera
             add_child(camera)
+            orbit = camera
+        } else if seen_from.follow == name {
+            orbit = seen_from
+        }
+        if orbit != null {
             Input.capture_mouse(true)
         }
     }

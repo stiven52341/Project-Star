@@ -24,6 +24,7 @@ mod history;
 mod image_settings;
 mod key_buttons;
 mod picking;
+mod players;
 mod properties;
 mod region_window;
 mod reparenting;
@@ -61,6 +62,7 @@ pub(crate) use self::gizmo::{
 use self::history::{KeyframeFiles, Now, SceneHistory, Snapshot};
 use self::image_settings::give_node_image_settings;
 pub(crate) use self::picking::Ray;
+pub(crate) use self::players::AskedPlayer;
 use self::properties::{NodeContext, edit_node};
 use self::timeline::{Change, Timeline, TimelineFile};
 use self::tree_view::{MenuContext, TreeAction, TreeState, TreeView};
@@ -92,6 +94,9 @@ pub(crate) struct SceneDocument {
     tree: TreeState,
     /// The classes of a script dropped on a node, to choose from.
     class_choice: Option<ClassChoice>,
+    /// The player asked for in the tree's menu, until its script is in the
+    /// project.
+    asked_player: Option<AskedPlayer>,
     /// The `.anim` files of its animators read so far, as they are now:
     /// they change and are saved with the scene.
     animations: KeyframeFiles,
@@ -130,6 +135,7 @@ impl SceneDocument {
             save_error: None,
             tree: TreeState::default(),
             class_choice: None,
+            asked_player: None,
             animations: KeyframeFiles::new(),
             written_animations: KeyframeFiles::new(),
             unreadable_animations: BTreeMap::new(),
@@ -456,8 +462,36 @@ impl SceneDocument {
             TreeAction::Delete(index) => editor.delete(index),
             TreeAction::Move { node, parent } => editor.reparent(node, parent),
             TreeAction::SetClass { node, class } => editor.set_class(node, class),
+            TreeAction::CreatePlayer(player) => {
+                self.asked_player = Some(player);
+                false
+            }
         };
         if changed {
+            self.mark_changed();
+            self.tree.reveal_selected();
+        }
+    }
+
+    /// The player asked for in the tree's menu, once: the project has to get
+    /// its script before [`Self::add_player`].
+    pub(crate) const fn take_asked_player(&mut self) -> Option<AskedPlayer> {
+        self.asked_player.take()
+    }
+
+    /// Adds the `player` asked for, whose script declares `class`, and
+    /// selects it.
+    pub(crate) fn add_player(&mut self, player: AskedPlayer, class: String) {
+        let Ok(outline) = &mut self.content else {
+            return;
+        };
+        let mut editor = TreeEditor {
+            outline,
+            selected: &mut self.selected,
+            dimension: self.dimension,
+            assets: &self.assets,
+        };
+        if editor.add_player(player, class) {
             self.mark_changed();
             self.tree.reveal_selected();
         }
@@ -769,11 +803,17 @@ fn unique_child_name(outline: &SceneOutline, parent: usize, base: &str) -> Strin
             .iter()
             .any(|node| node.parent == Some(parent) && node.name == name)
     };
+    first_free_name(base, outline.nodes().len(), taken)
+}
+
+/// `base`, or `base2`, `base3`… : the first that is not `taken` by any of
+/// `count` nodes.
+fn first_free_name(base: &str, count: usize, taken: impl Fn(&str) -> bool) -> String {
     if !taken(base) {
         return base.to_owned();
     }
     // Among one more name than there are nodes, one is free.
-    (2..=outline.nodes().len() + 1)
+    (2..=count + 1)
         .map(|number| format!("{base}{number}"))
         .find(|name| !taken(name))
         .unwrap_or_else(|| base.to_owned())

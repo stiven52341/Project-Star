@@ -164,6 +164,26 @@ pub(super) fn create(
     Ok(path)
 }
 
+/// The class of the ready-made script `template` in the `assets` folder,
+/// which is copied there if no script or blueprint declares it yet: every
+/// player it moves shares it.
+///
+/// # Errors
+///
+/// Fails if something else has its file's name, or the disk refuses.
+pub(super) fn class_of_template(
+    assets: &Path,
+    template: ScriptTemplate,
+    dimension: ProjectDimension,
+) -> Result<String, AssetFileError> {
+    let class = template.name();
+    if !is_class_taken(assets, class, None) {
+        let kind = NewAsset::ScriptTemplate(template);
+        create(assets, "", kind, class, dimension)?;
+    }
+    Ok(class.to_owned())
+}
+
 /// Creates a `.frames` file called `name` in `folder` of the `assets`
 /// folder, of the image at `image` (whole, without clips), and returns its
 /// path. It never overwrites anything.
@@ -564,6 +584,30 @@ mod tests {
         assert!(
             manifest.contains("left = [\"A\", \"ArrowLeft\""),
             "{manifest}"
+        );
+    }
+
+    #[test]
+    fn players_share_the_script_that_moves_them() {
+        let assets = TestDirectory::new("asset_files_player_script");
+        let ask = || {
+            class_of_template(
+                assets.path(),
+                ScriptTemplate::Platformer2D,
+                ProjectDimension::TwoD,
+            )
+            .unwrap()
+        };
+
+        assert_eq!(ask(), "Platformer2D");
+        let script = assets.path().join("Platformer2D.star");
+        fs::write(&script, "// Changed.\nclass Platformer2D extends Node {}\n").unwrap();
+
+        assert_eq!(ask(), "Platformer2D");
+        assert!(
+            fs::read_to_string(script)
+                .unwrap()
+                .starts_with("// Changed.")
         );
     }
 

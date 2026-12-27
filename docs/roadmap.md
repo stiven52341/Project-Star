@@ -1422,7 +1422,7 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           the "Physics" menu, and the movement script templates with
           characters (scripts already copied into a project stay as they
           are).
-  - [ ] 16b Ready players: `Player2D` (top-down and platformer, with
+  - [x] 16b Ready players: `Player2D` (top-down and platformer, with
         jump, gravity and the project's actions) and `Player3D` (first and
         third person, with a mouse/stick camera), each with physics or
         without (moving the transform), as nodes or as script and
@@ -1451,9 +1451,12 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           The platformer runs and jumps from a floor; the margins and the
           shorter jump of PL3 are only in the script, as they would make a
           graph hard to read.
-    - [ ] PL5. "Create > Player" in the editor: the template's copy, its
-          actions, and a node with its script, body, a stand-in look and
-          its camera.
+    - [x] PL5. "Create > Player" in the scene's tree: a node of the class
+          of one of the movement scripts (platformer or top-down; third or
+          first person), with its body, a stand-in look and its camera, if
+          the scene has no main one. The script is copied to the assets,
+          with its actions, if the project does not have it. `Character3D`
+          also captures the mouse for a main camera that follows it.
   - [x] 16c Cameras that help: following a node with smoothing, limits and
         a dead zone, screen shake; a 3D orbit camera.
         Plan approved by the owner on 2026-12-21 (decision 101): following

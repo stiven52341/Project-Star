@@ -13,7 +13,7 @@ use star_engine::star_assets::{ImageFormat, ModelFormat, SoundFormat};
 use star_engine::star_scene::IMAGE_SETTINGS_EXTENSION;
 
 use super::asset_actions::{AssetActions, Choice, Outcome, Target};
-use super::asset_files::NewAsset;
+use super::asset_files::{AssetFileError, NewAsset, class_of_template};
 use super::asset_icons::{AssetKind, paint_icon};
 use super::thumbnails::Thumbnails;
 use crate::blueprint_editor::BlueprintTemplate;
@@ -208,6 +208,21 @@ impl AssetsPanel {
         self.models = model_paths(&self.contents);
         self.sounds = sound_paths(&self.contents);
         self.thumbnails.clear();
+    }
+
+    /// The class of the ready-made script `template`, copied into the
+    /// folder if the project does not have it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the script cannot be written.
+    pub(crate) fn class_of_template(
+        &mut self,
+        template: ScriptTemplate,
+    ) -> Result<String, AssetFileError> {
+        let class = class_of_template(&self.directory, template, self.actions.dimension())?;
+        self.refresh();
+        Ok(class)
     }
 
     /// The images of the folder (those the engine can load), as paths

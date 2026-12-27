@@ -87,6 +87,8 @@ pub(super) static ENGLISH: Texts = Texts {
     static_body: "Static body",
     rigid_body: "Rigid body",
     kinematic_body: "Kinematic body",
+    player: "Player",
+    player_look: "Look",
     character_body: "Character",
     area: "Area",
     camera_3d: "3D camera",

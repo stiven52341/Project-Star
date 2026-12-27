@@ -897,6 +897,25 @@ impl EditorWindow {
                 ui.weak(texts::current().no_scene_open);
             }
         }
+        self.add_asked_player();
+    }
+
+    /// Adds the player asked for in the tree's menu, if one was, after
+    /// copying its script into the project.
+    fn add_asked_player(&mut self) {
+        let Some(scene) = self.documents.scene_mut() else {
+            return;
+        };
+        let Some(player) = scene.take_asked_player() else {
+            return;
+        };
+        match self.assets.class_of_template(player.template) {
+            Ok(class) => {
+                scene.add_player(player, class);
+                self.live_check.request();
+            }
+            Err(error) => log::warn!("{}", texts::current().asset_file_error(&error)),
+        }
     }
 
     fn show_status_bar(&mut self, ui: &mut egui::Ui) {

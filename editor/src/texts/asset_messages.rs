@@ -85,6 +85,29 @@ impl Texts {
         }
     }
 
+    /// What “Create > Player” calls the player that `template` moves.
+    pub(crate) const fn player_name(&self, template: ScriptTemplate) -> &'static str {
+        match template {
+            ScriptTemplate::Platformer2D => self.pick("Platformer", "De plataformas"),
+            ScriptTemplate::TopDown2D => self.pick("Top-down", "Visto desde arriba"),
+            ScriptTemplate::Character3D => self.pick("Third person", "En tercera persona"),
+            ScriptTemplate::FirstPerson3D => self.pick("First person", "En primera persona"),
+        }
+    }
+
+    /// What “Create > Player” makes for the player that `template` moves.
+    pub(crate) fn player_hint(&self, template: ScriptTemplate) -> String {
+        let name = template.name();
+        match self.language {
+            Language::English => format!(
+                "A node ready to play, with its body, a stand-in for its look and a camera if the scene has no main one. The script {name} moves it: it is copied to the assets, with the actions it reads, if the project does not have it."
+            ),
+            Language::Spanish => format!(
+                "Un nodo listo para jugar, con su cuerpo, un aspecto provisional y una cámara si la escena no tiene una principal. Lo mueve el script {name}: se copia a los recursos, con las acciones que lee, si el proyecto no lo tiene."
+            ),
+        }
+    }
+
     /// The label of the field that names a new file of `kind`.
     pub(crate) const fn name_of_new(&self, kind: NewAsset) -> &'static str {
         match kind {

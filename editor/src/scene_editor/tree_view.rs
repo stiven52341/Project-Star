@@ -18,9 +18,11 @@ use super::ROOT;
 use super::class_drop::ClassDrop;
 use super::components::{BodyTemplate, NodeTemplate};
 use super::dropping::AssetDrop;
+use super::players::AskedPlayer;
 use super::tree::{can_move, children_of};
 use crate::drag_drop::released;
 use crate::project::ProjectDimension;
+use crate::script_editor::ScriptTemplate;
 use crate::texts;
 
 const ROW_HEIGHT: f32 = 22.0;
@@ -145,6 +147,8 @@ pub(super) enum TreeAction {
     Move { node: usize, parent: usize },
     /// Build `node` as `class`.
     SetClass { node: usize, class: String },
+    /// Add a player, once the project has its script.
+    CreatePlayer(AskedPlayer),
 }
 
 /// What a row carries while it is dragged: the position of its node.
@@ -510,6 +514,18 @@ fn create_menu(
                 *action = Some(TreeAction::Create { parent, template });
             }
         }
+        ui.menu_button(texts.player, |ui| {
+            for template in ScriptTemplate::of(menu.dimension) {
+                if ui
+                    .button(texts.player_name(template))
+                    .on_hover_text(texts.player_hint(template))
+                    .clicked()
+                {
+                    let player = AskedPlayer { parent, template };
+                    *action = Some(TreeAction::CreatePlayer(player));
+                }
+            }
+        });
         ui.menu_button(texts.physics, |ui| {
             for body in BodyTemplate::ALL {
                 let template = NodeTemplate::Body(body);
