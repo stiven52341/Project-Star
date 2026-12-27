@@ -29,6 +29,9 @@ const DOWN: TemplateAction = ("down", &["S", "ArrowDown", "GamepadLeftStickDown"
 /// `jump`: the space bar or the gamepad's lower face button.
 const JUMP: TemplateAction = ("jump", &["Space", "GamepadSouth"]);
 
+/// `pause`: Escape or the gamepad's start button.
+const PAUSE: TemplateAction = ("pause", &["Escape", "GamepadStart"]);
+
 /// The actions of moving in four directions.
 pub(crate) const MOVEMENT_ACTIONS: [TemplateAction; 4] = [LEFT, RIGHT, UP, DOWN];
 
@@ -45,6 +48,21 @@ pub(crate) const LOOK_ACTIONS: [TemplateAction; 4] = [
     ("look_right", &["L", "GamepadRightStickRight"]),
     ("look_up", &["I", "GamepadRightStickUp"]),
     ("look_down", &["K", "GamepadRightStickDown"]),
+];
+
+/// The actions of a 3D character seen through its own eyes: walking,
+/// jumping, looking around and letting the mouse go.
+pub(crate) const FIRST_PERSON_ACTIONS: [TemplateAction; 10] = [
+    LEFT,
+    RIGHT,
+    UP,
+    DOWN,
+    JUMP,
+    LOOK_ACTIONS[0],
+    LOOK_ACTIONS[1],
+    LOOK_ACTIONS[2],
+    LOOK_ACTIONS[3],
+    PAUSE,
 ];
 
 /// The names of the actions of the project in `directory`; none if its

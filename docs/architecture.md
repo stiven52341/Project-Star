@@ -868,9 +868,13 @@ of the StarScript compiler and of the project check stay in English:
    the platformer does, and turns the 3D nodes under it, cameras aside,
    to face where it walks. It never turns itself: a camera under it, or
    its own turn, says where “away” is, so turning with each step would
-   make it walk in circles. Each has a conformance program that starts
+   make it walk in circles. `FirstPerson3D`, also for 3D projects, does
+   turn: the captured mouse or the `look_` actions turn it to the sides
+   and the camera under it (its own, made in `start` if there is none) up
+   and down, it walks where it looks, and `pause` (Escape, the gamepad's
+   start) lets the mouse go and captures it again. Each has a conformance program that starts
    with it as it is (`script_platformer2d`, `script_topdown2d`,
-   `script_character3d`). Names are given in a
+   `script_character3d`, `script_firstperson3d`). Names are given in a
    row over the grid; `asset_files.rs` checks them and never overwrites.
    Scripts and blueprints are one program, so a new one, or one renamed,
    cannot take the name of a class that already exists: the engine's or

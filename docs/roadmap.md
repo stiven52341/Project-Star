@@ -1426,7 +1426,25 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
         jump, gravity and the project's actions) and `Player3D` (first and
         third person, with a mouse/stick camera), each with physics or
         without (moving the transform), as nodes or as script and
-        blueprint templates.
+        blueprint templates. Plan approved by the owner on 2026-12-27:
+        templates, not engine nodes, so the code is the project's own; in
+        five parts, one per go. Without physics, the blueprints
+        `Movement2D` and `Movement3D` are enough:
+    - [x] PL1. First person: the script template `FirstPerson3D` (the
+          captured mouse or the `look_` actions turn it, it walks where it
+          looks, jumps, and `pause` lets the mouse go), which makes its own
+          body and camera if it has none. Conformance program
+          `script_firstperson3d`.
+    - [ ] PL2. Third person: `Character3D` makes a camera that orbits it
+          when the game has no 3D camera.
+    - [ ] PL3. A better jump in `Platformer2D`: acceleration, a shorter
+          jump when the button is let go, and a margin to jump just after
+          leaving an edge or just before landing.
+    - [ ] PL4. Blueprint versions of `Platformer2D` and `TopDown2D`, with
+          their bodies.
+    - [ ] PL5. "Create > Player" in the editor: the template's copy, its
+          actions, and a node with its script, body, a stand-in look and
+          its camera.
   - [x] 16c Cameras that help: following a node with smoothing, limits and
         a dead zone, screen shake; a 3D orbit camera.
         Plan approved by the owner on 2026-12-21 (decision 101): following

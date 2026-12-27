@@ -70,6 +70,10 @@ impl Texts {
                 "A character of a 3D game: walks with left, right, up and down (WASD, arrows or the left stick) as the game's 3D camera sees them, and jumps with jump (Space or the gamepad's lower button) from a floor. It makes its own body if the node has none; put its model in a 3D node under it, which turns to face where it walks. Adds the actions the project lacks.",
                 "Un personaje de un juego 3D: camina con left, right, up y down (WASD, flechas o el stick izquierdo) según los ve la cámara 3D del juego, y salta con jump (Espacio o el botón inferior del mando) desde el suelo. Se crea su propio cuerpo si el nodo no tiene; pon su modelo en un nodo 3D debajo, que gira hacia donde camina. Añade al proyecto las acciones que le falten.",
             ),
+            ScriptTemplate::FirstPerson3D => self.pick(
+                "A character of a 3D game seen through its own eyes: looks around with the mouse, which the game captures, or with look_left, look_right, look_up and look_down (JKLI or the right stick), walks where it looks with left, right, up and down (WASD, arrows or the left stick), jumps with jump (Space or the gamepad's lower button) from a floor, and lets the mouse go with pause (Escape or start). It makes its own body and camera if the node has none. Adds the actions the project lacks.",
+                "Un personaje de un juego 3D visto por sus propios ojos: mira alrededor con el ratón, que el juego captura, o con look_left, look_right, look_up y look_down (JKLI o el stick derecho), camina hacia donde mira con left, right, up y down (WASD, flechas o el stick izquierdo), salta con jump (Espacio o el botón inferior del mando) desde el suelo y suelta el ratón con pause (Escape o start). Se crea su propio cuerpo y su cámara si el nodo no los tiene. Añade al proyecto las acciones que le falten.",
+            ),
         }
     }
 
