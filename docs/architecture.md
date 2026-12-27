@@ -868,7 +868,9 @@ of the StarScript compiler and of the project check stay in English:
    the platformer does, and turns the 3D nodes under it, cameras aside,
    to face where it walks. It never turns itself: a camera under it, or
    its own turn, says where “away” is, so turning with each step would
-   make it walk in circles. `FirstPerson3D`, also for 3D projects, does
+   make it walk in circles. If the game has no 3D camera once all of it
+   has started, it makes one that orbits it and captures the mouse, which
+   `pause` lets go. `FirstPerson3D`, also for 3D projects, does
    turn: the captured mouse or the `look_` actions turn it to the sides
    and the camera under it (its own, made in `start` if there is none) up
    and down, it walks where it looks, and `pause` (Escape, the gamepad's

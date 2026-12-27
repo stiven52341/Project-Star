@@ -38,9 +38,6 @@ pub(crate) const MOVEMENT_ACTIONS: [TemplateAction; 4] = [LEFT, RIGHT, UP, DOWN]
 /// The actions of running sideways and jumping.
 pub(crate) const PLATFORM_ACTIONS: [TemplateAction; 3] = [LEFT, RIGHT, JUMP];
 
-/// The actions of walking in four directions and jumping, in 3D.
-pub(crate) const CHARACTER_ACTIONS: [TemplateAction; 5] = [LEFT, RIGHT, UP, DOWN, JUMP];
-
 /// The actions a 3D camera that follows a node reads unless told otherwise:
 /// the keys around K, free while W, A, S and D move, or the right stick.
 pub(crate) const LOOK_ACTIONS: [TemplateAction; 4] = [
@@ -50,9 +47,9 @@ pub(crate) const LOOK_ACTIONS: [TemplateAction; 4] = [
     ("look_down", &["K", "GamepadRightStickDown"]),
 ];
 
-/// The actions of a 3D character seen through its own eyes: walking,
-/// jumping, looking around and letting the mouse go.
-pub(crate) const FIRST_PERSON_ACTIONS: [TemplateAction; 10] = [
+/// The actions of a 3D character: walking, jumping, looking around and
+/// letting the mouse go.
+pub(crate) const CHARACTER_ACTIONS: [TemplateAction; 10] = [
     LEFT,
     RIGHT,
     UP,

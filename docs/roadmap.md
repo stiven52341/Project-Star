@@ -1435,8 +1435,10 @@ Work advances in phases; every phase leaves the engine compiling with its tests 
           looks, jumps, and `pause` lets the mouse go), which makes its own
           body and camera if it has none. Conformance program
           `script_firstperson3d`.
-    - [ ] PL2. Third person: `Character3D` makes a camera that orbits it
-          when the game has no 3D camera.
+    - [x] PL2. Third person: `Character3D` makes a camera that orbits it
+          with the mouse or the `look_` actions when the game has no 3D
+          camera once all of it has started; a camera of the game's is left
+          as it is, and so is the mouse. It goes through walls until 16d.
     - [ ] PL3. A better jump in `Platformer2D`: acceleration, a shorter
           jump when the button is let go, and a margin to jump just after
           leaving an edge or just before landing.

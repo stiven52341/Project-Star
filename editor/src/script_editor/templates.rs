@@ -6,8 +6,7 @@
 //! so it is the project's own to change, as a new script is.
 
 use crate::project::{
-    CHARACTER_ACTIONS, FIRST_PERSON_ACTIONS, MOVEMENT_ACTIONS, PLATFORM_ACTIONS, ProjectDimension,
-    TemplateAction,
+    CHARACTER_ACTIONS, MOVEMENT_ACTIONS, PLATFORM_ACTIONS, ProjectDimension, TemplateAction,
 };
 
 /// A ready-made script.
@@ -59,8 +58,7 @@ impl ScriptTemplate {
         match self {
             Self::Platformer2D => &PLATFORM_ACTIONS,
             Self::TopDown2D => &MOVEMENT_ACTIONS,
-            Self::Character3D => &CHARACTER_ACTIONS,
-            Self::FirstPerson3D => &FIRST_PERSON_ACTIONS,
+            Self::Character3D | Self::FirstPerson3D => &CHARACTER_ACTIONS,
         }
     }
 

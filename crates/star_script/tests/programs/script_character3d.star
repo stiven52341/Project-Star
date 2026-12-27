@@ -5,11 +5,20 @@
 // walks. The character itself never turns, so its camera can be under it too.
 // Without a body of its own it makes a "character" one: a capsule two units
 // tall that slides along walls and climbs slopes and steps.
+// When the game has no 3D camera it makes one that turns around it with the
+// mouse, which the game captures, or with the actions look_left, look_right,
+// look_up and look_down; pause lets the mouse go, and captures it again.
 class Character3D extends Node3D {
     // How fast it walks, in units a second.
     export var speed = 5.0
     // How fast it leaves the floor when it jumps, in units a second.
     export var jump_speed = 6.0
+    // How far the camera it makes is from it, in units.
+    export var camera_distance = 5.0
+    // How high over its middle that camera looks, in units.
+    export var camera_height = 0.7
+
+    private var orbit: Camera3D? = null
 
     init() {
         super.init("Character3D")
@@ -19,14 +28,41 @@ class Character3D extends Node3D {
         if body == null {
             body = Body.capsule("character", 2.0, 0.5)
         }
+        make_missing_camera()
     }
 
     override func update(delta: float) {
+        if orbit != null && Input.just_pressed("pause") {
+            Input.capture_mouse(!Input.is_mouse_captured())
+        }
         walk(Input.vector("left", "right", "up", "down"))
         const solid = body
         if solid != null && Input.just_pressed("jump") && solid.on_floor() {
             solid.velocity_y = jump_speed
         }
+    }
+
+    // Makes a camera if the game has none once all of it has started: its own
+    // may start after the character.
+    private async func make_missing_camera() {
+        await Time.next_frame()
+        if Scene.camera_3d() == null {
+            const camera = orbit_camera()
+            orbit = camera
+            add_child(camera)
+            Input.capture_mouse(true)
+        }
+    }
+
+    // A camera that turns around the character, seen a little from above.
+    func orbit_camera() -> Camera3D {
+        const camera = Camera3D("Orbit")
+        camera.follow = name
+        camera.follow_y = camera_height
+        camera.distance = camera_distance
+        camera.pitch = -0.3
+        camera.main = true
+        return camera
     }
 
     // Walks where the player points: x to the right, y away from the camera.
@@ -75,7 +111,7 @@ class Character3D extends Node3D {
 
 // Without a window no action is held, so it is told where to walk.
 class Main {
-    static func main() {
+    static async func main() {
         const hero = Character3D()
         const model = Node3D("Model")
         const eye = Camera3D("Eye")
@@ -120,6 +156,36 @@ class Main {
         rolling.body = Body.sphere("dynamic", 0.5)
         rolling.start()
         Debug.print(rolling.body?.shape ?? "none")
+
+        // The game has a camera, so nobody makes another. Only what is in its
+        // tree goes on after a wait.
+        game.add_child(platform)
+        game.add_child(rolling)
+        await Time.next_frame()
+        await Time.next_frame()
+        Main.report_camera(hero)
+        Main.report_camera(rolling)
+
+        // Without one, the character makes it and the mouse is captured.
+        game.camera_3d = null
+        const alone = Character3D()
+        alone.name = "Alone"
+        alone.camera_distance = 8.0
+        game.add_child(alone)
+        alone.start()
+        Main.report_camera(alone)
+        await Time.next_frame()
+        await Time.next_frame()
+        Main.report_camera(alone)
+        for child in alone.children() {
+            if child is Camera3D {
+                Debug.print(child.name + " " + child.follow + " " + child.distance.to_string() + " " + child.follow_y.to_string() + " " + child.main.to_string())
+            }
+        }
+    }
+
+    static func report_camera(hero: Character3D) {
+        Debug.print(hero.children().length().to_string() + " under it, captured " + Input.is_mouse_captured().to_string())
     }
 
     // The velocity and the turn of the model, in hundredths.
